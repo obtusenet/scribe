@@ -88,7 +88,7 @@ that were ever lost.
 /usr/local/share/examples/scribe/       for the administrator to copy:
   scribe.yaml                           the sample configuration
   hooks/, signet/, themes/              hooks, a signet claims hook, themes
-  web-servers/                          Caddy and nginx configurations
+  web-servers/                          Caddy, nginx and httpd configurations
 ```
 
 It depends on `devel/git`: scribe runs git for every change.

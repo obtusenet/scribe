@@ -22,29 +22,56 @@ import (
 // path, and the body is the body.  These are the things a FastCGI
 // proxy could get wrong, and the things the editor would break on.
 
-// The proxy's parameters are what the identity header arrives as.
-func TestFastCGIDeliversTheIdentityHeader(t *testing.T) {
+// userOverFastCGI is the X-Forwarded-User the handler sees for a
+// request with these extra parameters.
+func userOverFastCGI(t *testing.T, extra map[string]string) string {
+	t.Helper()
 	var seen string
 	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		seen = r.Header.Get("X-Forwarded-User")
 		w.Write([]byte("ok"))
 	})
-	answer := askOverFastCGI(t, h, fcgiRequest{
-		method: "GET",
-		url:    "/api/pages",
-		params: map[string]string{
-			"REQUEST_METHOD":        "GET",
-			"SERVER_PROTOCOL":       "HTTP/1.1",
-			"HTTP_HOST":             "edit.example.com",
-			"HTTP_X_FORWARDED_USER": "alice",
-			"REQUEST_URI":           "/api/pages",
-		},
-	})
+	params := map[string]string{
+		"REQUEST_METHOD":  "GET",
+		"SERVER_PROTOCOL": "HTTP/1.1",
+		"HTTP_HOST":       "edit.example.com",
+		"REQUEST_URI":     "/api/pages",
+	}
+	for k, v := range extra {
+		params[k] = v
+	}
+	answer := askOverFastCGI(t, h, fcgiRequest{method: "GET", url: "/api/pages", params: params})
 	if answer.status != 200 {
 		t.Fatalf("the status is %d", answer.status)
 	}
-	if seen != "alice" {
-		t.Errorf("the handler saw the user %q, want alice", seen)
+	return seen
+}
+
+// The web server's REMOTE_USER, who it logged in, is the name the
+// editor is given.
+func TestFastCGITakesTheUserFromRemoteUser(t *testing.T) {
+	if u := userOverFastCGI(t, map[string]string{"REMOTE_USER": "alice"}); u != "alice" {
+		t.Errorf("the handler saw the user %q, want alice", u)
+	}
+}
+
+// Over FastCGI an HTTP_* parameter is the client's own header (OpenBSD
+// httpd passes them all on), so an X-Forwarded-User there is not
+// believed.
+func TestFastCGIDropsAClientsXForwardedUser(t *testing.T) {
+	if u := userOverFastCGI(t, map[string]string{"HTTP_X_FORWARDED_USER": "mallory"}); u != "" {
+		t.Errorf("the handler saw the user %q, want none", u)
+	}
+}
+
+// And with both, the login wins over the header.
+func TestFastCGIRemoteUserWinsOverTheHeader(t *testing.T) {
+	u := userOverFastCGI(t, map[string]string{
+		"REMOTE_USER":           "alice",
+		"HTTP_X_FORWARDED_USER": "mallory",
+	})
+	if u != "alice" {
+		t.Errorf("the handler saw the user %q, want alice", u)
 	}
 }
 

@@ -104,8 +104,9 @@ untracked `local.mk`.
 - **Drafts:** the builder reads `pages/` only, so a working copy is
   never published by accident.  The site is swapped in whole.
 - **Identity:** a session and `X-Forwarded-User` that disagree are
-  refused.  `--dev-user` logs a warning.  Publishing and the page list
-  ask signet again, with no cache.
+  refused.  Over FastCGI the name is `REMOTE_USER` only: a client's
+  `X-Forwarded-User` is dropped.  `--dev-user` logs a warning.
+  Publishing and the page list ask signet again, with no cache.
 - **Roles:** no `role` claim is a publisher; any value that is not
   exactly `publisher`, `editor` or `contributor` is a contributor.  The
   server refuses with 403; the client only hides.

@@ -98,6 +98,30 @@ JavaScript to be read.  It needs node and Playwright, which scribe does
 not depend on: set `PLAYWRIGHT` to Playwright's `index.mjs`.
 `SHOTS=dir` keeps the screenshots.
 
+### The web server examples
+
+```sh
+make web-servers-check            # all three systems
+make web-servers-check-openbsd    # OBSDBOX: Caddy, nginx and httpd
+make web-servers-check-freebsd    # FBSDBOX: Caddy and nginx
+make web-servers-check-debian     # a Debian 13 container: Caddy and nginx
+```
+
+Each runs `examples/web-servers/` against scribe built from the tree
+(`scripts/web-servers-box.sh`, then `scripts/web-servers-check.sh` as
+root on the system).  Every web server runs from its shipped example,
+with only the paths, scribe's port and the password hashes put in, on
+the example's own ports, with its own scribe: over HTTP behind Caddy,
+over FastCGI behind nginx and httpd.  For each, the editor needs the
+password, a publish through it is committed as the user who logged in
+even when the client sends its own `X-Forwarded-User`, the site serves
+it, and the uploads get the sandbox and `nosniff`.  Nothing in `/etc`
+is touched, and everything is removed at the end.  The boxes need
+Caddy, nginx, curl and git installed; httpd needs OpenBSD 8.0 or later.
+The Debian container installs its own from Debian's packages, so it
+needs the network.  Run it after changing an example, the listener, or
+how the user is taken from a request.
+
 `docs/manual-test-editor.md` is the checklist for testing the editor in
 a browser by hand.
 

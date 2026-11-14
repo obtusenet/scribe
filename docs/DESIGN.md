@@ -119,9 +119,16 @@ sources, and when both are present they must name the same person:
   as a client registered with an API key.  A good answer is cached for
   `cache` (a minute by default).  The page list and publishing are
   checked again without the cache, so a revoked session cannot publish.
-- **`X-Forwarded-User`**, set by the proxy after its own sign-in.
-  Scribe trusts it completely, which is why a TCP listener must stay on
-  the loopback, or the socket be reachable only by the proxy.
+- **The proxy's name for the user**, after its own sign-in:
+  `X-Forwarded-User` over HTTP, `REMOTE_USER` over FastCGI.  Scribe
+  trusts it completely, which is why a TCP listener must stay on the
+  loopback, or the socket be reachable only by the proxy.  Over FastCGI
+  the `HTTP_*` parameters are the client's own headers (OpenBSD httpd
+  passes them all on, and cannot set one of its own), so an
+  `X-Forwarded-User` there is dropped, and `REMOTE_USER`, which the web
+  server sends only for a request it authenticated (RFC 3875 §4.1.11),
+  takes its place.  The FastCGI listener does this before the request
+  reaches the API, so the rest of the server sees one header either way.
 
 `--dev-user` skips both, for development only, and logs a warning.
 

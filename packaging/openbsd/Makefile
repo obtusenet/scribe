@@ -109,6 +109,7 @@ do-install:
 	${INSTALL_DATA_DIR} ${EXDIR} ${EXDIR}/hooks ${EXDIR}/signet ${EXDIR}/web-servers
 	${INSTALL_DATA} ${WRKSRC}/examples/web-servers/Caddyfile ${EXDIR}/web-servers/Caddyfile
 	${INSTALL_DATA} ${WRKSRC}/examples/web-servers/nginx.conf ${EXDIR}/web-servers/nginx.conf
+	${INSTALL_DATA} ${WRKSRC}/examples/web-servers/httpd.conf ${EXDIR}/web-servers/httpd.conf
 	# The sample configuration; @sample copies it to ${SYSCONFDIR}.
 	${INSTALL_DATA} ${WRKBUILD}/scribe.yaml ${EXDIR}/scribe.yaml
 	# The hooks keep their execute bit, so a copy of one is a hook.

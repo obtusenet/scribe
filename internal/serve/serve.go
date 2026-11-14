@@ -166,6 +166,7 @@ func runFastCGI(ctx context.Context, l net.Listener, handler http.Handler) error
 	counted := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		flight.add(1)
 		defer flight.add(-1)
+		fastCGIIdentity(r)
 		handler.ServeHTTP(w, r)
 	})
 	go func() {
@@ -175,6 +176,24 @@ func runFastCGI(ctx context.Context, l net.Listener, handler http.Handler) error
 	err := stopped(fcgi.Serve(l, counted))
 	flight.wait(drainTimeout)
 	return err
+}
+
+// fastCGIIdentity puts the web server's REMOTE_USER where the editor
+// looks for the user's name, X-Forwarded-User.
+//
+// Over FastCGI the HTTP_* parameters are the client's own request
+// headers: OpenBSD httpd passes every one of them on, and cannot set
+// one of its own from the login.  So an X-Forwarded-User that arrives
+// over FastCGI may have been written by the client, and it is dropped.
+// REMOTE_USER is the web server's own record of who logged in (RFC
+// 3875 §4.1.11), sent only when it authenticated the request; that is
+// the name the editor is given.  With no REMOTE_USER there is no name,
+// and the session cookie, when signet is configured, is all there is.
+func fastCGIIdentity(r *http.Request) {
+	r.Header.Del("X-Forwarded-User")
+	if u := strings.TrimSpace(fcgi.ProcessEnv(r)["REMOTE_USER"]); u != "" {
+		r.Header.Set("X-Forwarded-User", u)
+	}
 }
 
 // inFlight counts the requests being answered.

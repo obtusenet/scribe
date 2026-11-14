@@ -24,9 +24,10 @@ Setting up
    It installs the basic theme.  Others are in
    ${TRUEPREFIX}/share/examples/scribe/themes; see scribe-themes(5).
 
-3. Put a proxy in front of it: TLS and authentication belong there.
-   Examples for Caddy and nginx are in
-   ${TRUEPREFIX}/share/examples/scribe/web-servers.  The proxy serves the built site
+3. Put a web server in front of it: TLS and authentication belong
+   there.  Examples for Caddy, nginx and httpd(8) are in
+   ${TRUEPREFIX}/share/examples/scribe/web-servers; the one for httpd
+   needs OpenBSD 8.0 or later.  The web server serves the built site
    from site-out.
 
 4. Enable and start it:
@@ -67,8 +68,12 @@ inherits it:
 
 	# install -d -o _scribe -g www -m 2770 ${LOCALSTATEDIR}/www/run/scribe
 
-It is under ${LOCALSTATEDIR}/www because the nginx package chroots
-there; nginx then names unix:/run/scribe/fcgi.sock.
+It is under ${LOCALSTATEDIR}/www because httpd and the nginx package
+chroot there; they then name /run/scribe/fcgi.sock.
+
+Over FastCGI the user's name is the web server's REMOTE_USER, the name
+it checked the password for; an X-Forwarded-User header is not
+believed there.  The httpd and nginx examples send it.
 
 A site made before this package
 ===============================

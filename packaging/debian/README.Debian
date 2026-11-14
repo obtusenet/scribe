@@ -26,6 +26,11 @@ Setting up
    Examples for Caddy and nginx are in
    /usr/share/doc/scribe/examples/web-servers.
    The proxy serves the built site from /var/lib/scribe/site-out.
+   The Caddy example needs Caddy 2.8 or later, and Debian 13's caddy
+   package is 2.6: install Caddy from Caddy's own Debian repository
+   (https://caddyserver.com/docs/install#debian-ubuntu-raspbian).
+   Over FastCGI, nginx must send the user as REMOTE_USER, as its
+   example does.
 
 4. Enable and start it:
 

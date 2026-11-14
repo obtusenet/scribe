@@ -15,6 +15,7 @@ FBSDBOX ?=
 need = @test -n "$(1)" || { echo "$(2) is not set: give $(2)=user@host or set it in local.mk" >&2; exit 1; }
 
 .PHONY: build test vet e2e themes-check openbsd sbom vuln test-go-current build-current vuln-current web-build web-test web-install all clean distfile check-dist release deploy-box \
+	web-servers-check web-servers-check-openbsd web-servers-check-freebsd web-servers-check-debian \
 	pkg-openbsd pkg-freebsd pkg-debian debian-check docker docker-check
 
 # The Go build needs no node: the client bundle is vendored in
@@ -104,6 +105,23 @@ release:
 deploy-box:
 	$(call need,$(or $(BOX),$(TESTBOX)),TESTBOX)
 	BOX="$(or $(BOX),$(TESTBOX))" SERVICES="$(SERVICES)" ./scripts/deploy-box.sh
+
+# Run the web server examples against scribe built from the tree: Caddy,
+# nginx and httpd on OBSDBOX, Caddy and nginx on FBSDBOX and in a
+# Debian 13 container (docs/CONTRIBUTING.md).  The boxes need the web
+# servers installed, and doas.
+web-servers-check: web-servers-check-openbsd web-servers-check-freebsd web-servers-check-debian
+
+web-servers-check-openbsd:
+	$(call need,$(or $(BOX),$(OBSDBOX)),OBSDBOX)
+	./scripts/web-servers-box.sh "$(or $(BOX),$(OBSDBOX))"
+
+web-servers-check-freebsd:
+	$(call need,$(or $(BOX),$(FBSDBOX)),FBSDBOX)
+	./scripts/web-servers-box.sh "$(or $(BOX),$(FBSDBOX))"
+
+web-servers-check-debian:
+	./scripts/web-servers-box.sh debian
 
 # --- packages ---
 #

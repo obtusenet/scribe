@@ -1,8 +1,10 @@
 # Putting nginx in front of the editor over FastCGI
 
 This is the recipe proved on OpenBSD with scribe 0.11.1 and nginx
-1.30.5.  It adds a second editor instance on a Unix socket; the
-existing HTTP/Caddy instance is untouched.
+1.30.5, and checked since by `make web-servers-check`.  It adds a
+second editor instance on a Unix socket; the existing HTTP/Caddy
+instance is untouched.  OpenBSD's httpd works the same way, with
+`examples/web-servers/httpd.conf`.
 
 ## 1. One address, and it is a socket
 
@@ -55,15 +57,17 @@ Do not interpolate the hash into a double-quoted `sh -c` string: the
 `$` in the `$apr1$...` hash is expanded, the file is silently garbage,
 and nginx answers 403 to every request.
 
-`/etc/nginx/scribe.conf` (the sample is `examples/web-servers/nginx.conf`) needs the
-three parameters that matter:
+`/etc/nginx/scribe.conf` (the sample is `examples/web-servers/nginx.conf`)
+needs the three parameters that matter.  Over FastCGI scribe takes the
+user's name from `REMOTE_USER` and nothing else, and nginx's stock
+`fastcgi_params` does not send it:
 
 ```nginx
 location / {
 	include fastcgi_params;
 	fastcgi_param SCRIPT_NAME "";
 	fastcgi_param PATH_INFO $uri;
-	fastcgi_param HTTP_X_FORWARDED_USER $remote_user;
+	fastcgi_param REMOTE_USER $remote_user;
 	fastcgi_param HTTP_X_FORWARDED_PROTO $scheme;
 	fastcgi_pass unix:/run/scribe/fcgi.sock;
 }
@@ -79,18 +83,18 @@ http {
 ```
 
 If port 80 keeps the package's default server, give the editor another
-port (8082 here) and the published site another (8083).
+port and the published site another: the example uses 8281 and 8280.
 
 ## 4. Check the contract
 
 ```sh
-curl -u alice:the-password -o /dev/null -w '%{http_code}\n' http://host:8082/
-curl -s -o /dev/null -w '%{http_code}\n' http://host:8082/            # 401
-curl -s -u alice:the-password http://host:8082/api/pages
+curl -u alice:the-password -o /dev/null -w '%{http_code}\n' http://host:8281/
+curl -s -o /dev/null -w '%{http_code}\n' http://host:8281/            # 401
+curl -s -u alice:the-password http://host:8281/api/pages
 ```
 
 Then create, save and publish a page through nginx.  The commit author
-proves the identity header arrived:
+proves the user's name arrived:
 
 ```sh
 git -C /var/www/scribe-fcgi/content log -1 --format='%an <%ae> %s'
@@ -107,6 +111,7 @@ It should name the basic-auth user, not a placeholder.
 | 502 after fixing the password | nginx chrooted and cannot see `/var/run/scribe/fcgi.sock` |
 | auth never succeeds, hash looks short | the `$apr1$...` hash was expanded by a shell |
 | API 404 while `/` works | `SCRIPT_NAME`/`PATH_INFO` wrong; the app's routes are absolute |
+| 401 with the right password | `REMOTE_USER` not sent: nginx's `fastcgi_params` leaves it out, and an `X-Forwarded-User` is dropped over FastCGI |
 
 <!-- Copyright (c) 2026 Obtuse Networking LLC
      SPDX-License-Identifier: MIT -->

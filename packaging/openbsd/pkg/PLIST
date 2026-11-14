@@ -90,4 +90,5 @@ share/examples/scribe/themes/news/templates/tags.html
 share/examples/scribe/themes/news/theme.yaml
 share/examples/scribe/web-servers/
 share/examples/scribe/web-servers/Caddyfile
+share/examples/scribe/web-servers/httpd.conf
 share/examples/scribe/web-servers/nginx.conf

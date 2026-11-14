@@ -197,12 +197,12 @@ Caddy does not accept plain text.
 A port-based layout works too, and is useful when no DNS record can be
 created:
 .Bd -literal -offset indent
-:8080 {
+:8180 {
 	root * /var/www/scribe/site-out
 	file_server
 }
 
-:8081 {
+:8181 {
 	basic_auth {
 		alice $2a$14$REPLACE...
 	}
@@ -215,11 +215,12 @@ created:
 The server can answer FastCGI instead of HTTP, for a proxy that speaks
 it.
 Everything else is the same: the same handler serves the editor, the
-API and the assets, the identity still comes in
-.Ev X-Forwarded-User ,
-and the session is still checked against the authentication service.
+API and the assets, and the session is still checked against the
+authentication service.
 FastCGI is a different envelope around the same application, not a
 different one.
+The one difference is where the user's name comes from, described
+below.
 .Pp
 The address is named in the
 .Pa listen
@@ -239,7 +240,7 @@ socket that is opened.
 .Pp
 On OpenBSD the socket is put under
 .Pa /var/www ,
-because the nginx package chroots there; a socket at
+because httpd and the nginx package chroot there; a socket at
 .Pa /var/run/scribe
 would be invisible to it.
 .Pp
@@ -252,14 +253,28 @@ FastCGI over a TCP address is not offered: a TCP address is the HTTP
 server.  A proxy on another machine should reach the HTTP server over
 the loopback or a private network, not FastCGI.
 .Pp
-The proxy must set
-.Ev X-Forwarded-User
-exactly as it does over HTTP.
-nginx passes a header as the parameter
-.Ev HTTP_X_FORWARDED_USER ,
-and the standard library turns every
+Over FastCGI the user's name is the
+.Ev REMOTE_USER
+parameter, the name the web server checked the password for
+(RFC 3875 \(sc4.1.11), and nothing else.
+The
 .Ev HTTP_
-parameter back into a header, so nothing about the contract changes.
+parameters are the client's own request headers: OpenBSD
+.Xr httpd 8
+passes every one of them on and cannot set one of its own, so an
+.Ev X-Forwarded-User
+that arrives over FastCGI may have been written by the client, and it
+is dropped.
+With
+.Ev REMOTE_USER
+the request goes on as if the proxy had sent that name in
+.Ev X-Forwarded-User
+over HTTP: it must agree with the session, when the authentication
+service is configured.
+Without it there is no name, and the session cookie is all there is.
+nginx does not send
+.Ev REMOTE_USER
+unless it is told to, so its configuration sets it.
 .Pp
 The proxy must also send the path correctly.
 The editor serves the client at
@@ -272,19 +287,21 @@ By default it gets its own hostname; with
 set it can be mounted under that prefix instead, and the proxy forwards
 the prefix unchanged.
 .Pp
-On OpenBSD the nginx package chroots to
+On OpenBSD,
+.Xr httpd 8
+and the nginx package chroot to
 .Pa /var/www .
-Every path in the nginx configuration is then the path inside that
+Every path in their configuration is then the path inside that
 chroot.
 The socket is therefore named
 .Pa /var/www/run/scribe/fcgi.sock
 on the scribe side and
 .Pa /run/scribe/fcgi.sock
-in the nginx configuration, and an
-.Pa auth_basic
-file goes under
-.Pa /var/www/etc/nginx/ .
-The example below shows the chrooted paths.
+in the web server's configuration, and a password file goes under
+.Pa /var/www
+too.
+The examples below show the chrooted paths; elsewhere nginx is not
+chrooted, and the paths are the full ones.
 .Pp
 With nginx, the configuration is:
 .Bd -literal -offset indent
@@ -295,25 +312,54 @@ server {
 		include fastcgi_params;
 		fastcgi_param SCRIPT_NAME "";
 		fastcgi_param PATH_INFO $uri;
-		fastcgi_param HTTP_X_FORWARDED_USER $remote_user;
+		fastcgi_param REMOTE_USER $remote_user;
 		fastcgi_param HTTP_X_FORWARDED_PROTO $scheme;
 		fastcgi_pass unix:/run/scribe/fcgi.sock;
 	}
 }
 .Ed
 .Pp
-The
-.Ev X-Forwarded-User
+.Ev REMOTE_USER
 is the whole contract: it is what the server believes about who is
 asking, and it becomes the author of the git commit.
-It has to come from something that authenticated the request, and the
-example above takes it from the user name nginx put in the password
-file.
+The example above takes it from the user name nginx checked against
+the password file.
 .Pp
-A complete example, with the public site and the authentication, is in
-.Pa examples/web-servers/nginx.conf
-in the source repository, and is installed as
-.Pa /usr/local/share/examples/scribe/web-servers/nginx.conf .
+With OpenBSD
+.Xr httpd 8 ,
+8.0 or later, which checks the password itself and sends
+.Ev REMOTE_USER
+on its own:
+.Bd -literal -offset indent
+server "editor" {
+	listen on * port 8381
+	header block "X-Forwarded-User" "*" 400
+
+	location "/*" {
+		authenticate "scribe" with "/conf/scribe.htpasswd"
+		fastcgi socket "/run/scribe/fcgi.sock"
+	}
+}
+.Ed
+.Pp
+The
+.Ic header block
+line turns away a client that sends its own
+.Ev X-Forwarded-User ;
+scribe would drop it anyway.
+.Pp
+Complete examples, with the public site and the upload headers, are in
+.Pa examples/web-servers/
+in the source repository:
+.Pa Caddyfile
+(Caddy over HTTP, site on port 8180 and editor on 8181),
+.Pa nginx.conf
+(nginx over FastCGI, 8280 and 8281) and
+.Pa httpd.conf
+(httpd over FastCGI, 8380 and 8381).
+They are installed under
+.Pa /usr/local/share/examples/scribe/web-servers/ ;
+the httpd one with the OpenBSD package only.
 .Sh OPERATION
 The server reads the content repository on demand; it keeps no state of
 its own beyond the open git repository.
@@ -586,8 +632,14 @@ The examples on the BSDs;
 on Debian, and
 .Pa /usr/share/scribe/examples/
 in the Docker image.
+.It Pa /usr/local/share/examples/scribe/web-servers/Caddyfile
+A Caddy configuration for the site and the editor over HTTP.
 .It Pa /usr/local/share/examples/scribe/web-servers/nginx.conf
-An nginx configuration for the editor over FastCGI.
+An nginx configuration for the site and the editor over FastCGI.
+.It Pa /usr/local/share/examples/scribe/web-servers/httpd.conf
+An OpenBSD
+.Xr httpd 8
+configuration for the site and the editor over FastCGI.
 .It Pa /usr/local/share/examples/scribe/signet/signet-claims-roles.sh
 A signet claims hook that gives the role from a file.
 .It Pa /usr/local/share/examples/scribe/signet/scribe-roles.csv

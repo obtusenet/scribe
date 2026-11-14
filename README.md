@@ -199,8 +199,9 @@ Scribe does no TLS and no rate limiting, and does not check passwords.
 The proxy is the only thing that may reach it, and it must:
 - terminate TLS;
 - sign the editors in;
-- pass the signed-in user in `X-Forwarded-User`, or forward Signet's
-  session cookie (see "Signing in").
+- pass the signed-in user in `X-Forwarded-User` over HTTP, or in
+  `REMOTE_USER` over FastCGI, or forward Signet's session cookie (see
+  "Signing in").
 
 Scribe trusts `X-Forwarded-User` completely: it becomes the author of
 the git commit.  Anyone who can reach the server directly can write as
@@ -213,7 +214,8 @@ an SVG with a sandbox `Content-Security-Policy`, so a script in it never
 runs when the file is opened on its own, and every upload with
 `X-Content-Type-Options: nosniff`.  An `<img>` still shows the SVG.
 
-With Caddy (`examples/web-servers/Caddyfile` is the full example):
+With Caddy 2.8 or later (`examples/web-servers/Caddyfile` is the full
+example):
 
 ```
 (uploads) {
@@ -238,11 +240,20 @@ edit.example.com {
 }
 ```
 
-With nginx, scribe answers FastCGI on a Unix socket: give `listen` a
-path, and nginx `fastcgi_pass` to it.
-`examples/web-servers/nginx.conf` is the full example, with the public
-site and the uploads' headers, and `docs/deploy-nginx-fastcgi.md` is
-the recipe for OpenBSD, where nginx is chrooted to `/var/www`.
+With nginx or OpenBSD's httpd, scribe answers FastCGI on a Unix
+socket: give `listen` a path, and point the web server at it.  Over
+FastCGI the user is the web server's `REMOTE_USER`, the name it checked
+the password for.  An `X-Forwarded-User` that arrives over FastCGI is
+the client's own header (httpd passes them all on), so scribe drops it.
+`examples/web-servers/nginx.conf` and `examples/web-servers/httpd.conf`
+(OpenBSD 8.0 or later) are the full examples, with the public site and
+the uploads' headers.  `docs/deploy-nginx-fastcgi.md` is the recipe
+for OpenBSD, where both are chrooted to `/var/www`.
+
+The three examples use their own ports, so they can run side by side:
+Caddy serves the site on 8180 and the editor on 8181, nginx on 8280
+and 8281, httpd on 8380 and 8381.  `make web-servers-check` runs each
+of them against scribe on OpenBSD, FreeBSD and Debian.
 
 ## Signing in
 
@@ -250,7 +261,8 @@ Scribe takes the user from one of two places, and when both are given
 they have to agree.
 
 **The proxy's own login.**  The proxy checks the password and sets
-`X-Forwarded-User`, as in the Caddy example above.  Every user is a
+`X-Forwarded-User` (over FastCGI, `REMOTE_USER`), as in the examples
+above.  Every user is a
 publisher.
 
 **Signet.**  The browser holds Signet's session cookie, and scribe asks
@@ -475,6 +487,11 @@ hooks, written to be handed to an LLM.
 
 ## Upgrading
 
+- **From before 0.21.0, over FastCGI:** the user's name comes from
+  `REMOTE_USER` only, and an `X-Forwarded-User` header is dropped.  In
+  nginx, replace `fastcgi_param HTTP_X_FORWARDED_USER $remote_user;`
+  with `fastcgi_param REMOTE_USER $remote_user;`.  With Signet alone
+  nothing changes.
 - **From before 0.19.0:** sites kept `templates/` and `static/` at the
   root, which no longer builds.  Move them into `themes/<name>/`, write
   a `theme.yaml` and set `theme:`; `scribe-themes(5)` has the steps.
@@ -511,7 +528,7 @@ docs/SECURITY.md             reporting a vulnerability
 ```
 
 And working samples in `examples/`: `themes/`, `hooks/`, `signet/` and
-`web-servers/`.
+`web-servers/` (Caddy, nginx and OpenBSD httpd).
 
 ## Software bill of materials
 
