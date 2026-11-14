@@ -1,0 +1,148 @@
+// Copyright (c) 2026 Obtuse Networking LLC
+// SPDX-License-Identifier: MIT
+
+package config
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"gopkg.in/yaml.v3"
+)
+
+// Site is the content-repo site configuration (site.yaml).
+type Site struct {
+	Title     string `yaml:"title"`
+	BaseURL   string `yaml:"base_url"`
+	Author    string `yaml:"author,omitempty"`
+	Language  string `yaml:"language,omitempty"`
+	OutputDir string `yaml:"output_dir,omitempty"`
+	// Theme is the directory in themes/ the site is built with
+	// (scribe-themes(5)).
+	Theme  string   `yaml:"theme,omitempty"`
+	Nav    []string `yaml:"nav,omitempty"`
+	Images Images   `yaml:"images,omitempty"`
+}
+
+// Images is how the pages' images are written into the site.
+type Images struct {
+	// Sizes is the sizes attribute of an image that has several sizes:
+	// how wide the theme shows it, so the browser can pick the file.
+	// Like "(max-width: 760px) 100vw, 760px".  Empty is 100vw.
+	Sizes string `yaml:"sizes,omitempty"`
+}
+
+// OutputPath resolves the configured output directory. A relative
+// output_dir is interpreted relative to the content repo, so the generated
+// site can live outside the repo (the usual choice).
+func (s Site) OutputPath(contentDir string) string {
+	if s.OutputDir == "" {
+		return ""
+	}
+	if filepath.IsAbs(s.OutputDir) {
+		return s.OutputDir
+	}
+	return filepath.Join(contentDir, s.OutputDir)
+}
+
+// Load reads and validates <contentDir>/site.yaml.
+func Load(contentDir string) (Site, error) {
+	var s Site
+	b, err := os.ReadFile(filepath.Join(contentDir, "site.yaml"))
+	if err != nil {
+		return s, fmt.Errorf("config: %w", err)
+	}
+	if err := yaml.Unmarshal(b, &s); err != nil {
+		return s, fmt.Errorf("config: site.yaml: %w", err)
+	}
+	if s.Title == "" {
+		return s, errors.New("config: site.yaml: title is required")
+	}
+	if s.BaseURL == "" {
+		return s, errors.New("config: site.yaml: base_url is required")
+	}
+	s.BaseURL = strings.TrimRight(s.BaseURL, "/")
+	if s.Language == "" {
+		s.Language = "en"
+	}
+	return s, nil
+}
+
+// RenameNavSlug rewrites a nav entry of site.yaml in place, so that a
+// renamed page stays in the navigation.  The rest of the file, comments
+// included, is left as it is.  It reports whether the file changed.
+func RenameNavSlug(contentDir, oldSlug, newSlug string) (bool, error) {
+	return editNav(contentDir, oldSlug, func(indent, comment string) (string, bool) {
+		return indent + "- " + newSlug + comment, true
+	})
+}
+
+// RemoveNavSlug drops a nav entry of site.yaml, so that a deleted page
+// leaves the navigation: an entry that names no page stops the build.
+// It reports whether the file changed.
+func RemoveNavSlug(contentDir, slug string) (bool, error) {
+	return editNav(contentDir, slug, func(string, string) (string, bool) {
+		return "", false
+	})
+}
+
+// editNav finds the nav entries of site.yaml that name slug and passes
+// each to edit, which answers the replacement line and whether to keep
+// a line at all.  The file is edited as text so its comments survive.
+func editNav(contentDir, slug string, edit func(indent, comment string) (string, bool)) (bool, error) {
+	path := filepath.Join(contentDir, "site.yaml")
+	b, err := os.ReadFile(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return false, nil
+		}
+		return false, err
+	}
+	lines := strings.Split(string(b), "\n")
+	out := make([]string, 0, len(lines))
+	changed := false
+	inNav := false
+	for _, line := range lines {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
+			out = append(out, line)
+			continue
+		}
+		// A top-level key ends the nav block.
+		if !strings.HasPrefix(line, " ") && !strings.HasPrefix(line, "-") && strings.Contains(line, ":") {
+			inNav = trimmed == "nav:"
+			out = append(out, line)
+			continue
+		}
+		// A list item: "  - slug" (optionally with a trailing comment).
+		if !inNav || !strings.HasPrefix(trimmed, "- ") {
+			out = append(out, line)
+			continue
+		}
+		item := strings.TrimSpace(strings.TrimPrefix(trimmed, "- "))
+		comment := ""
+		if i := strings.Index(item, "#"); i >= 0 {
+			comment = " " + item[i:]
+			item = strings.TrimSpace(item[:i])
+		}
+		if item != slug {
+			out = append(out, line)
+			continue
+		}
+		indent := line[:len(line)-len(strings.TrimLeft(line, " "))]
+		if repl, keep := edit(indent, comment); keep {
+			out = append(out, repl)
+		}
+		changed = true
+	}
+	if !changed {
+		return false, nil
+	}
+	if err := os.WriteFile(path, []byte(strings.Join(out, "\n")), 0o644); err != nil {
+		return false, err
+	}
+	return true, nil
+}

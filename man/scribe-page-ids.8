@@ -1,0 +1,79 @@
+.\" Copyright (c) 2026 Obtuse Networking LLC
+.\" SPDX-License-Identifier: MIT
+.\" $OpenBSD: man,scribe-page-ids 8
+.Dd $Mdocdate$
+.Dt SCRIBE-PAGE-IDS 8
+.Os
+.Sh NAME
+.Nm scribe-page-ids
+.Nd give an ID to the pages that have none
+.Sh SYNOPSIS
+.Nm scribe page-ids
+.Op Fl dry-run
+.Op Fl content Ar dir
+.Op Ar dir
+.Sh DESCRIPTION
+Every page has an
+.Cm id
+in its front matter: a version 4 UUID that
+.Xr scribe-serve 8
+gives a page when it is created, or when it is first published, and
+never changes
+.Pq Xr scribe-content 5 .
+Add-ons, such as a comment engine, key on it, because it survives a
+change of slug, a restore and republishing.
+.Pp
+Pages from before scribe 0.18.0, and pages written by hand, have none
+until they are published.
+.Nm
+gives one to every page in
+.Pa pages/
+and
+.Pa drafts/
+that has none, in one commit,
+.Dq page-ids: N pages ,
+and prints
+.Dq slug id
+for each.
+A page with a working copy and a live file gets the same ID in both:
+the one either of them already has, or a new one.
+An ID a page has is never changed, so running it again does nothing.
+.Pp
+A page whose front matter cannot be read stops it before anything is
+written; the error names the file.
+.Pp
+The content repository is named with
+.Fl content
+or as the one argument, as for
+.Xr scribe-init 8 ,
+and is
+.Pa content
+in the current directory otherwise.
+The commit is made under the name in
+.Ev USER .
+.Sh OPTIONS
+.Bl -tag -width Ds
+.It Fl content Ar dir
+The content repository.
+.It Fl dry-run
+Print the pages that would be given an ID, and the IDs, and write
+nothing.
+.El
+.Sh EXIT STATUS
+0 when it worked, including when no page needed an ID; 1 when the
+repository could not be read or written; 2 for a usage error.
+.Sh EXAMPLES
+Before an add-on that relies on the ID is set up for a site:
+.Bd -literal -offset indent
+$ scribe page-ids -dry-run /var/www/scribe/content
+about 0b8f5f8e-3c1a-4d2e-9f00-1a2b3c4d5e6f
+hello 6f1c2d3e-4b5a-4c6d-8e7f-001122334455
+$ scribe page-ids /var/www/scribe/content
+.Ed
+.Pp
+Run it as the user that owns the content repository, so the files keep
+their owner.
+.Sh SEE ALSO
+.Xr scribe 1 ,
+.Xr scribe-content 5 ,
+.Xr scribe-serve 8

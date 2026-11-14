@@ -1,0 +1,9 @@
+# Copyright (c) 2026 Obtuse Networking LLC
+# SPDX-License-Identifier: MIT
+
+title: Test Site
+base_url: https://example.test
+author: Tester
+nav:
+  - hello
+theme: test

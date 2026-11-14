@@ -1,0 +1,66 @@
+/* Copyright (c) 2026 Obtuse Networking LLC
+   SPDX-License-Identifier: MIT */
+
+/* The basic theme.  It follows the browser's light or dark mode. */
+:root {
+  color-scheme: light dark;
+  --bg: #fbfbf9;
+  --fg: #1c1c1a;
+  --muted: #5f5f5a;
+  --accent: #2a6648;
+  --rule: #e2e2dd;
+  --code: rgba(127, 127, 127, .1);
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #16181a; --fg: #e8e6e1; --muted: #a29f97; --accent: #86d0a8; --rule: #2f3236; }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  padding: 0 1.25rem;
+  background: var(--bg);
+  color: var(--fg);
+  font: 1.0625rem/1.65 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  overflow-wrap: break-word;
+}
+header.site, footer.site, main { max-width: 44rem; margin: 0 auto; }
+.skip { position: absolute; left: -999px; }
+.skip:focus { left: 1rem; top: 1rem; background: var(--bg); padding: .4rem .7rem; }
+header.site {
+  display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; align-items: baseline;
+  padding: 2rem 0 1rem; border-bottom: 1px solid var(--rule);
+}
+header.site .brand { font-weight: 700; color: var(--fg); text-decoration: none; }
+header.site nav { display: flex; flex-wrap: wrap; gap: .25rem 1rem; }
+header.site nav a { color: var(--muted); text-decoration: none; }
+header.site nav a:hover { color: var(--accent); }
+main { padding: 1.5rem 0 3rem; }
+h1 { font-size: clamp(1.6rem, 5vw, 2rem); line-height: 1.2; margin: 0 0 .75rem; }
+h2 { font-size: 1.35rem; margin: 2rem 0 .6rem; }
+a { color: var(--accent); }
+.byline { color: var(--muted); margin: 0 0 1.5rem; font-size: .95rem; }
+img, video { max-width: 100%; height: auto; }
+code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .9em; }
+pre { background: var(--code); padding: .8rem 1rem; overflow-x: auto; border-radius: 6px; }
+code { background: var(--code); padding: .1rem .3rem; border-radius: 4px; }
+pre code { background: none; padding: 0; }
+blockquote { margin: 1rem 0; padding: .2rem 1rem; border-left: 3px solid var(--rule); color: var(--muted); }
+table { border-collapse: collapse; display: block; overflow-x: auto; margin: 1rem 0; }
+th, td { border: 1px solid var(--rule); padding: .45rem .6rem; text-align: left; }
+th { background: var(--code); }
+hr { border: 0; border-top: 1px solid var(--rule); margin: 2rem 0; }
+ul.pages { list-style: none; padding: 0; }
+ul.pages li { padding: .7rem 0; border-bottom: 1px solid var(--rule); }
+ul.pages time { color: var(--muted); font-size: .85rem; margin-left: .5rem; white-space: nowrap; }
+ul.pages p { margin: .3rem 0 0; color: var(--muted); }
+ul.pages .empty { color: var(--muted); }
+p.tags { display: flex; flex-wrap: wrap; gap: .4rem; margin: 1.5rem 0; }
+p.tags a { padding: .1rem .55rem; border: 1px solid var(--rule); border-radius: 999px; font-size: .85rem; text-decoration: none; }
+p.tags a:hover { border-color: var(--accent); }
+footer.site { border-top: 1px solid var(--rule); padding: 1rem 0 2.5rem; color: var(--muted); font-size: .9rem; }
+@media print {
+  header.site nav, .skip, footer.site a { display: none; }
+  body { background: #fff; color: #000; }
+  a { color: inherit; }
+}

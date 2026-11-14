@@ -1,0 +1,8 @@
+# Copyright (c) 2026 Obtuse Networking LLC
+# SPDX-License-Identifier: MIT
+#
+# The hook is POSIX sh; the "function" and "[[" lintian sees are in the
+# awk program it runs.
+scribe: bash-term-in-posix-shell * [usr/share/doc/scribe/examples/hooks/post-build-search-index:*]
+# Go calls no fortifiable libc functions of its own.
+scribe: hardening-no-fortify-functions [usr/bin/scribe]

@@ -1,0 +1,71 @@
+#!/bin/sh
+#
+# Copyright (c) 2026 Obtuse Networking LLC
+# SPDX-License-Identifier: MIT
+#
+# PROVIDE: scribe
+# REQUIRE: LOGIN NETWORKING
+# KEYWORD: shutdown
+#
+# scribe, the editor and its API.  In /etc/rc.conf:
+#
+# scribe_enable (bool):	YES to start it.  Default: NO.
+# scribe_config (path):	Its configuration.
+#			Default: %%PREFIX%%/etc/scribe/scribe.yaml
+# scribe_profiles (str):	More instances, by name.  Each reads
+#			%%PREFIX%%/etc/scribe/<name>.yaml, and has its own
+#			scribe_<name>_enable and scribe_<name>_config.
+#
+# It runs as %%SCRIBE_USER%%, under daemon(8), which sends its output to
+# syslog (daemon.info, /var/log/daemon.log) tagged with the instance's
+# name.  Its PATH includes %%LOCALBASE%%/bin: scribe runs git, and
+# hooks run what they need, from there.
+
+. /etc/rc.subr
+
+name=scribe
+rcvar=scribe_enable
+
+load_rc_config $name
+
+: ${scribe_enable:=NO}
+: ${scribe_config:=%%PREFIX%%/etc/scribe/scribe.yaml}
+
+instance=scribe
+if [ -n "$2" ]; then
+	if [ -z "${scribe_profiles}" ]; then
+		echo "$0: no scribe_profiles; \"$2\" ignored"
+	else
+		instance="$2"
+		eval scribe_enable="\${scribe_${instance}_enable:-NO}"
+		eval scribe_config="\${scribe_${instance}_config:-%%PREFIX%%/etc/scribe/${instance}.yaml}"
+	fi
+fi
+
+rundir=/var/run/scribe
+pidfile=${rundir}/${instance}.pid
+procname=%%PREFIX%%/sbin/scribe
+: ${scribe_user:=%%SCRIBE_USER%%}
+: ${scribe_env:="PATH=/sbin:/bin:/usr/sbin:/usr/bin:%%LOCALBASE%%/sbin:%%LOCALBASE%%/bin"}
+command=/usr/sbin/daemon
+command_args="-f -S -l daemon -s info -T ${instance} -p ${pidfile} \
+	${procname} serve --config ${scribe_config}"
+required_files="${scribe_config}"
+start_precmd=scribe_precmd
+
+scribe_precmd()
+{
+	install -d -o %%SCRIBE_USER%% -g %%SCRIBE_USER%% -m 0755 ${rundir}
+}
+
+# With profiles and no name given: the main instance, then each profile.
+if [ -z "$2" ] && [ -n "${scribe_profiles}" ] && [ -n "$1" ]; then
+	run_rc_command "$1"
+	for profile in ${scribe_profiles}; do
+		echo "===> scribe profile: ${profile}"
+		%%PREFIX%%/etc/rc.d/scribe "$1" "${profile}"
+	done
+	exit 0
+fi
+
+run_rc_command "$1"

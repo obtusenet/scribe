@@ -1,0 +1,11 @@
+# Copyright (c) 2026 Obtuse Networking LLC
+# SPDX-License-Identifier: MIT
+man/scribe.1
+man/scribe-content.5
+man/scribe-themes.5
+man/scribe-api.8
+man/scribe-build.8
+man/scribe-hooks.8
+man/scribe-init.8
+man/scribe-page-ids.8
+man/scribe-serve.8

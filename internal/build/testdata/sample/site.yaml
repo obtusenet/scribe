@@ -1,0 +1,13 @@
+# Copyright (c) 2026 Obtuse Networking LLC
+# SPDX-License-Identifier: MIT
+
+# The sample site every example theme is built with (themes_test.go).
+# theme: is set by the test.
+title: Field Notes
+base_url: https://sample.test
+author: Rowan Hale
+nav:
+  - about
+  - getting-started
+  - harbour-survey
+  - configuration

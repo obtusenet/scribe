@@ -1,0 +1,14 @@
+WYSIWYG editor and static site generator for small sites.
+
+scribe keeps a site's content as Markdown files in a git repository, edits
+them in the browser through a WYSIWYG editor, and builds a static site from
+them.  Every save and every publish is one git commit, so the history of a
+site is a readable audit trail.
+
+The editor is served by the scribe binary itself and talks to a small JSON
+API.  The server does not implement authentication: it is meant to run
+behind a reverse proxy (Caddy, for instance) that terminates TLS,
+authenticates the editors, and passes the authenticated username in the
+X-Forwarded-User header.
+
+WWW: https://github.com/obtusenet/scribe/

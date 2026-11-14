@@ -1,0 +1,12 @@
+# Copyright (c) 2026 Obtuse Networking LLC
+# SPDX-License-Identifier: MIT
+
+# scribe's roles, read by signet-claims-roles.sh at sign-in.
+# One "email,role" line per user; the role is publisher, editor or
+# contributor.  "*" is everyone not listed; without it, an address not
+# listed is a publisher.  A change applies at the user's next sign-in.
+#
+# email,role
+alice@example.com,publisher
+bob@example.com,editor
+*,contributor

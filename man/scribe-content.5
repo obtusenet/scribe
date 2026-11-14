@@ -1,0 +1,258 @@
+.\" Copyright (c) 2026 Obtuse Networking LLC
+.\" SPDX-License-Identifier: MIT
+.\" $OpenBSD: man,scribe-content 5
+.Dd $Mdocdate$
+.Dt SCRIBE-CONTENT 5
+.Os
+.Sh NAME
+.Nm scribe-content
+.Nd the layout of a scribe content repository
+.Sh DESCRIPTION
+A content repository is a git repository holding the pages of a site, the
+assets that go with them, the theme, and the configuration.
+It is the whole site: the editor in the browser and the files on disk are
+the same thing.
+.Pp
+The layout is:
+.Bd -literal -offset indent
+content/
+├── site.yaml          configuration
+├── pages/             the live version of each published page
+├── drafts/            the working copy of each page being written
+├── assets/            uploaded files, one directory per page
+├── themes/<name>/     the theme: templates and static files
+├── static/            the site's own files, copied to the root of the
+│                      generated site over the theme's
+└── hooks/             hook programs
+.Ed
+.Sh FILES
+.Ss Page files
+Each page is a file
+.Pa pages/<slug>.md
+whose name is its slug: the file name is the address of the page, and the
+slug is permanent unless the page is renamed.
+A slug is lowercase letters, digits and dashes, at most 64 characters.
+.Pp
+A page starts with YAML front matter, followed by the body in Markdown:
+.Bd -literal -offset indent
+---
+title: Hello, world
+published: true
+date: 2026-10-20T00:00:00Z
+updated: 2026-10-20T12:00:00Z
+id: 0b8f5f8e-3c1a-4d2e-9f00-1a2b3c4d5e6f
+description: Your first page.
+author: Your Name
+template: page
+tags:
+  - getting-started
+---
+
+The body of the page.
+.Ed
+.Pp
+The front matter fields are:
+.Bl -tag -width Ds -compact
+.It Cm title
+The title of the page.
+Required.
+.It Cm published
+Whether the page is part of the generated site.
+Only the publish and unpublish endpoints may change it.
+.It Cm date
+The date of the page, in RFC 3339.
+.It Cm updated
+When the page was last saved.
+.It Cm id
+The page's own ID: a version 4 UUID, in lowercase, given by scribe when
+the page is created, or when it is first published if it has none.
+It never changes: a save keeps it whatever the editor sends, and it
+survives a rename, a restore, unpublishing and publishing again.
+It is what add-ons, such as a comment engine, key on, so that what they
+keep for a page follows the page.
+.Pp
+It is not edited by hand.
+A value that is not a lowercase version 4 UUID is an error, which makes
+the page unreadable until the file is fixed.
+Two published pages with the same ID fail the build, naming both files,
+and a page whose ID another page has is not published
+.Pq a file copied by hand .
+A page deleted and created again gets a new ID.
+.Xr scribe-page-ids 8
+gives one to the pages from before IDs.
+.It Cm description
+A one line summary, used in the index and in the feed.
+.It Cm author
+The author of the page.
+.It Cm template
+The page type: which of the theme's templates renders the page.
+Defaults to
+.Cm page .
+A type the theme does not declare fails the build
+.Pq Xr scribe-themes 5 .
+.It Cm tags
+Labels for the page.
+They are normalized like slugs:
+.Cm Web Dev
+becomes
+.Cm web-dev .
+They produce one index page per tag, and are listed in the feed.
+.El
+.Pp
+An unknown field is an error, so a typo in a hand-edited file is reported
+instead of being silently dropped.
+This is also why a version of scribe older than 0.18.0 cannot read pages
+that carry an
+.Cm id .
+.Pp
+The body is Markdown: CommonMark, plus tables, strikethrough and task
+lists.
+Raw HTML is not rendered, and footnotes are not supported, so that the
+editor and the generated site always agree.
+.Ss site.yaml
+The file
+.Pa site.yaml
+holds the settings of the site:
+.Bd -literal -offset indent
+title: My Site
+base_url: https://example.com
+author: Your Name
+language: en
+theme: basic
+output_dir: ../site-out
+nav:
+  - hello
+  - about
+images:
+  sizes: "(max-width: 760px) 100vw, 760px"
+.Ed
+.Bl -tag -width Ds -compact
+.It Cm title
+The name of the site.
+Required.
+.It Cm base_url
+The address the site is served from.
+Required; used for the links in the feed and the sitemap.
+.It Cm author
+The default author.
+.It Cm language
+The language of the site.
+Defaults to
+.Cm en .
+.It Cm theme
+The theme: the name of a directory in
+.Pa themes .
+Required.
+.Xr scribe-init 8
+installs
+.Cm basic
+and sets it here.
+.It Cm output_dir
+Where the generated site is written.
+A relative path is resolved against the content repository, so
+.Cm ../site-out
+keeps the generated site outside the repository and out of git.
+.It Cm nav
+The pages shown in the navigation, in order, by slug.
+A slug that names no page is an error: a page that is renamed takes its
+place in the navigation with it.
+A page in the navigation that is not published is left out of it.
+.It Cm images.sizes
+How wide the theme shows an image, as the
+.Cm sizes
+attribute of an HTML image: the browser reads it to choose among the
+sizes of the image.
+Defaults to
+.Cm 100vw .
+.El
+.Ss Image sizes
+An image of a page,
+.Pa assets/<slug>/<name>.<ext> ,
+may have sizes beside it:
+.Pa <name>-<width>w.<ext> ,
+such as
+.Pa ab12cd34-cat-600w.jpg .
+The builder does not make them; a hook does, like the sample
+.Pa pre-publish-image-sizes
+.Pq Xr scribe-hooks 8 .
+When there are some, the image in the page gets a
+.Cm srcset
+listing each with its width, and the original with its own when it is a
+JPEG, PNG or GIF, and the
+.Cm sizes
+of
+.Cm images.sizes ;
+the browser fetches the smallest that is sharp enough for the screen.
+The sizes are copied into the site with the image.
+An image without sizes is written as it is.
+.Sh DRAFTS AND PUBLISHED PAGES
+A page has two possible homes.
+.Pa pages/<slug>.md
+is the live version: what the builder reads, and what the site serves.
+.Pa drafts/<slug>.md
+is the working copy: what the editor writes.
+.Pp
+A page that is only in
+.Pa drafts
+is a draft and is not on the site.
+A page that is only in
+.Pa pages
+is published.
+A page that is in both has changes that are not published yet: the site
+keeps serving the live version until the page is published again.
+.Pp
+The builder reads
+.Pa pages
+and nothing else, so a draft can never be published by accident.
+The editor always works on the working copy, so editing a published page
+does not change the site until it is published.
+.Pp
+Unpublishing a page takes it off the site and keeps the working copy, so
+the work is not lost.
+The assets of a page are shared by both versions: they live in
+.Pa assets/<slug>
+and the names carry a hash, so a file never changes under a name.
+Only the assets that the published pages refer to are copied to the site.
+.Sh THE PUBLISHED TAG
+When a page is published, a git tag named
+.Pa published/<slug>
+is moved to the commit that holds it.
+It is a record of what was live and when; nothing is built from it, and
+the site does not depend on it.
+.Pp
+The tag answers questions the history cannot:
+which version of a page was on the site on a given day, and what did it
+look like then.
+.Xr git-show 1
+and
+.Xr git-log 1
+read it like any other tag:
+.Bd -literal -offset indent
+$ git show published/hello
+$ git log --oneline published/hello
+.Ed
+.Pp
+The tag is dropped when a page is unpublished or deleted, and it follows
+a page that is renamed.
+.Sh THEMES
+How the site looks is its theme's: a directory in
+.Pa themes ,
+named by
+.Cm theme
+in
+.Pa site.yaml .
+It holds the templates that turn the pages into HTML, the feed and the
+sitemap, the page types an author picks from with
+.Cm template ,
+and the stylesheets and scripts copied to the site.
+.Xr scribe-themes 5
+describes how a theme is made, the data its templates receive, and the
+themes that come with scribe.
+.Sh SEE ALSO
+.Xr scribe 1 ,
+.Xr scribe-api 8 ,
+.Xr scribe-build 8 ,
+.Xr scribe-hooks 8 ,
+.Xr scribe-init 8 ,
+.Xr scribe-serve 8 ,
+.Xr scribe-themes 5

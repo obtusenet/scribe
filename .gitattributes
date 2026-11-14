@@ -1,0 +1,10 @@
+# Copyright (c) 2026 Obtuse Networking LLC
+# SPDX-License-Identifier: MIT
+
+# What the release tarball (git archive, scripts/mkdistfile.sh) leaves
+# out: the agents' guide and the material pulled from elsewhere.  The
+# tarball is the app: its source, its documentation and its examples,
+# nothing about any one site or host.
+AGENTS.md		export-ignore
+references/		export-ignore
+.gitattributes		export-ignore

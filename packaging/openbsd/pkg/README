@@ -1,0 +1,90 @@
++-------------------------------------------------------------------------------
+| Running ${PKGSTEM} on OpenBSD
++-------------------------------------------------------------------------------
+
+The package installs the program, the rc script and a sample
+configuration.  It does not make a site, enable the service or touch a
+proxy: those are the administrator's.
+
+Setting up
+==========
+
+1. Edit ${SYSCONFDIR}/scribe.yaml.  It says where the content repository
+   and the built site are (${LOCALSTATEDIR}/www/scribe/content and
+   ${LOCALSTATEDIR}/www/scribe/site-out), where to listen
+   (127.0.0.1:8080), and how users are checked; see scribe-serve(8).
+   If it names a signet API key file, make that file owned by
+   root:_scribe, mode 0640, and keep the key out of scribe.yaml.
+
+2. Make the content repository, as the service user:
+
+	# su -s /bin/sh _scribe -c \
+	    "${TRUEPREFIX}/sbin/scribe init ${LOCALSTATEDIR}/www/scribe/content"
+
+   It installs the basic theme.  Others are in
+   ${TRUEPREFIX}/share/examples/scribe/themes; see scribe-themes(5).
+
+3. Put a proxy in front of it: TLS and authentication belong there.
+   Examples for Caddy and nginx are in
+   ${TRUEPREFIX}/share/examples/scribe/web-servers.  The proxy serves the built site
+   from site-out.
+
+4. Enable and start it:
+
+	# rcctl enable scribe
+	# rcctl start scribe
+
+   Its output goes to ${LOCALSTATEDIR}/log/daemon.
+
+More than one instance
+======================
+
+Each instance is a link to the rc script, and reads the configuration
+file named after it:
+
+	# cp ${SYSCONFDIR}/scribe.yaml ${SYSCONFDIR}/scribefcgi.yaml
+	# chown root:_scribe ${SYSCONFDIR}/scribefcgi.yaml
+	# chmod 0640 ${SYSCONFDIR}/scribefcgi.yaml
+	  (give it its own listen, content and out)
+	# ln -s scribe ${SYSCONFDIR}/rc.d/scribefcgi
+	# rcctl enable scribefcgi
+	# rcctl start scribefcgi
+
+Flags set with "rcctl set scribefcgi flags ..." replace the default
+"serve --config ${SYSCONFDIR}/scribefcgi.yaml".  Two instances with the
+same flags cannot be told apart, and stopping one stops both.
+
+An rc service name may hold letters, digits and underscores, but no
+dashes.
+
+FastCGI on a Unix socket
+------------------------
+
+An instance that answers FastCGI, with
+listen: ${LOCALSTATEDIR}/www/run/scribe/fcgi.sock, needs the socket's
+directory, group-owned by the proxy's group and setgid, so the socket
+inherits it:
+
+	# install -d -o _scribe -g www -m 2770 ${LOCALSTATEDIR}/www/run/scribe
+
+It is under ${LOCALSTATEDIR}/www because the nginx package chroots
+there; nginx then names unix:/run/scribe/fcgi.sock.
+
+A site made before this package
+===============================
+
+A site whose files belong to another user (made by hand before the
+package created _scribe) keeps running as that user with:
+
+	# rcctl set scribe user scribe
+
+or by giving its files to _scribe:
+
+	# chown -R _scribe:_scribe ${LOCALSTATEDIR}/www/scribe
+
+Licenses
+========
+
+scribe is under the MIT license.  The other projects' code it contains is
+listed in ${TRUEPREFIX}/share/doc/scribe/sbom.spdx.json, with the
+license texts in THIRD-PARTY-NOTICES beside it.

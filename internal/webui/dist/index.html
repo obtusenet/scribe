@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<!-- Copyright (c) 2026 Obtuse Networking LLC
+     SPDX-License-Identifier: MIT -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>scribe</title>
+  <script type="module" crossorigin src="/assets/index-DWUADc4R.js"></script>
+  <link rel="stylesheet" crossorigin href="/assets/index-D2CFTRR8.css">
+</head>
+<body>
+<div id="layout">
+  <aside id="sidebar">
+    <div class="sidebar-head">
+      <span class="brand">scribe</span>
+      <button type="button" id="btn-new" title="New page">New page</button>
+    </div>
+    <div class="sidebar-search">
+      <input type="search" id="search-input" placeholder="Search pages"
+             aria-label="Search pages" autocomplete="off" spellcheck="false">
+    </div>
+    <!-- The filters narrow the list; they never change its order. -->
+    <div class="sidebar-filter" role="group" aria-label="Filter pages">
+      <select id="filter-state" aria-label="Filter by state"></select>
+      <select id="filter-author" aria-label="Filter by author"></select>
+      <select id="filter-tag" aria-label="Filter by tag"></select>
+      <div class="filter-summary" id="filter-summary" hidden>
+        <span id="filter-count" aria-live="polite"></span>
+        <button type="button" id="filter-clear">Clear</button>
+      </div>
+    </div>
+    <ul id="page-list"></ul>
+    <div class="sidebar-foot">
+      <span id="app-user"></span>
+      <span class="sidebar-foot-right">
+        <button type="button" id="btn-logout" hidden>Sign out</button>
+      </span>
+    </div>
+  </aside>
+
+  <!-- The divider between the page list and the editor.  Drag it to
+       make the page list wider or narrower. -->
+  <div id="sidebar-resize" role="separator" aria-orientation="vertical"
+       aria-label="Resize the page list" tabindex="0"></div>
+
+  <main id="main">
+    <header id="topbar">
+      <h1 id="page-title">No page selected</h1>
+      <div class="actions">
+        <div class="zoom" role="group" aria-label="Zoom">
+          <button type="button" id="btn-zoom-out" title="Zoom out"
+                  aria-label="Zoom out">&minus;</button>
+          <span id="zoom-level">100%</span>
+          <button type="button" id="btn-zoom-in" title="Zoom in"
+                  aria-label="Zoom in">+</button>
+        </div>
+        <span id="published-state" data-published="false">draft</span>
+        <button type="button" id="btn-save">Save</button>
+        <button type="button" id="btn-publish">Publish</button>
+        <button type="button" id="btn-history">History</button>
+        <button type="button" id="btn-reload">Reload</button>
+        <button type="button" id="btn-delete" class="danger">Delete</button>
+      </div>
+    </header>
+
+    <div id="draft-banner" class="banner" hidden></div>
+
+    <section id="meta">
+      <label>Title <input type="text" id="fm-title"></label>
+      <label>Slug <input type="text" id="fm-slug" placeholder="derived from the title"></label>
+      <label>Date <input type="date" id="fm-date"></label>
+      <label>Description <input type="text" id="fm-description"></label>
+      <label>Author <input type="text" id="fm-author"></label>
+      <label>Page type <select id="fm-template"></select>
+        <small id="fm-template-hint" class="meta-hint"></small></label>
+      <label>Tags <input type="text" id="fm-tags" placeholder="news, tech"></label>
+      <!-- The page's ID: scribe gives it and never changes it, and the
+           add-ons (comments, ...) key on it.  Shown, never edited. -->
+      <div class="meta-id" id="fm-id-field" hidden>
+        <label for="fm-id">ID</label>
+        <span class="meta-id-row">
+          <input type="text" id="fm-id" readonly spellcheck="false"
+                 title="The page's ID: given once, never changed">
+          <button type="button" id="btn-copy-id" title="Copy the ID">Copy</button>
+        </span>
+      </div>
+    </section>
+
+    <div id="toolbar"></div>
+
+    <div id="editor"></div>
+
+    <footer id="statusbar">
+      <div id="status"></div>
+      <span id="app-version"></span>
+    </footer>
+  </main>
+</div>
+
+<input type="file" id="image-input" accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml" hidden>
+</body>
+</html>

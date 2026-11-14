@@ -1,0 +1,2014 @@
+{
+  "spdxVersion": "SPDX-2.3",
+  "dataLicense": "CC0-1.0",
+  "SPDXID": "SPDXRef-DOCUMENT",
+  "name": "scribe-0.19.1",
+  "documentNamespace": "https://github.com/obtusenet/scribe/spdx/scribe-0.19.1",
+  "creationInfo": {
+    "created": "2026-11-13T04:04:37Z",
+    "creators": [
+      "Organization: Obtuse Networking LLC",
+      "Tool: scripts/sbom.mjs"
+    ]
+  },
+  "packages": [
+    {
+      "name": "scribe",
+      "SPDXID": "SPDXRef-scribe",
+      "versionInfo": "0.19.1",
+      "supplier": "Organization: Obtuse Networking LLC",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2026 Obtuse Networking LLC"
+    },
+    {
+      "name": "github.com/yuin/goldmark",
+      "SPDXID": "SPDXRef-golang-github.com-yuin-goldmark-v1.8.6",
+      "versionInfo": "v1.8.6",
+      "downloadLocation": "https://github.com/yuin/goldmark",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2019 Yusuke Inuzuka",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:golang/github.com/yuin/goldmark@v1.8.6"
+        }
+      ]
+    },
+    {
+      "name": "gopkg.in/yaml.v3",
+      "SPDXID": "SPDXRef-golang-gopkg.in-yaml.v3-v3.0.1",
+      "versionInfo": "v3.0.1",
+      "downloadLocation": "https://gopkg.in/yaml.v3",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT AND Apache-2.0",
+      "copyrightText": "Copyright (c) 2006-2010 Kirill Simonov\nCopyright (c) 2006-2011 Kirill Simonov\nCopyright (c) 2011-2019 Canonical Ltd\nCopyright 2011-2016 Canonical Ltd.",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:golang/gopkg.in/yaml.v3@v3.0.1"
+        }
+      ]
+    },
+    {
+      "name": "@milkdown/core",
+      "SPDXID": "SPDXRef-npm--milkdown-core-7.22.3",
+      "versionInfo": "7.22.3",
+      "downloadLocation": "https://registry.npmjs.org/@milkdown/core/-/core-7.22.3.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2020-present Mirone",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/%40milkdown/core@7.22.3"
+        }
+      ]
+    },
+    {
+      "name": "@milkdown/ctx",
+      "SPDXID": "SPDXRef-npm--milkdown-ctx-7.22.3",
+      "versionInfo": "7.22.3",
+      "downloadLocation": "https://registry.npmjs.org/@milkdown/ctx/-/ctx-7.22.3.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2020-present Mirone",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/%40milkdown/ctx@7.22.3"
+        }
+      ]
+    },
+    {
+      "name": "@milkdown/exception",
+      "SPDXID": "SPDXRef-npm--milkdown-exception-7.22.3",
+      "versionInfo": "7.22.3",
+      "downloadLocation": "https://registry.npmjs.org/@milkdown/exception/-/exception-7.22.3.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2020-present Mirone",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/%40milkdown/exception@7.22.3"
+        }
+      ]
+    },
+    {
+      "name": "@milkdown/kit",
+      "SPDXID": "SPDXRef-npm--milkdown-kit-7.22.3",
+      "versionInfo": "7.22.3",
+      "downloadLocation": "https://registry.npmjs.org/@milkdown/kit/-/kit-7.22.3.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2020-present Mirone",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/%40milkdown/kit@7.22.3"
+        }
+      ]
+    },
+    {
+      "name": "@milkdown/plugin-cursor",
+      "SPDXID": "SPDXRef-npm--milkdown-plugin-cursor-7.22.3",
+      "versionInfo": "7.22.3",
+      "downloadLocation": "https://registry.npmjs.org/@milkdown/plugin-cursor/-/plugin-cursor-7.22.3.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2020-present Mirone",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/%40milkdown/plugin-cursor@7.22.3"
+        }
+      ]
+    },
+    {
+      "name": "@milkdown/plugin-history",
+      "SPDXID": "SPDXRef-npm--milkdown-plugin-history-7.22.3",
+      "versionInfo": "7.22.3",
+      "downloadLocation": "https://registry.npmjs.org/@milkdown/plugin-history/-/plugin-history-7.22.3.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2020-present Mirone",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/%40milkdown/plugin-history@7.22.3"
+        }
+      ]
+    },
+    {
+      "name": "@milkdown/plugin-listener",
+      "SPDXID": "SPDXRef-npm--milkdown-plugin-listener-7.22.3",
+      "versionInfo": "7.22.3",
+      "downloadLocation": "https://registry.npmjs.org/@milkdown/plugin-listener/-/plugin-listener-7.22.3.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2020-present Mirone",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/%40milkdown/plugin-listener@7.22.3"
+        }
+      ]
+    },
+    {
+      "name": "@milkdown/preset-commonmark",
+      "SPDXID": "SPDXRef-npm--milkdown-preset-commonmark-7.22.3",
+      "versionInfo": "7.22.3",
+      "downloadLocation": "https://registry.npmjs.org/@milkdown/preset-commonmark/-/preset-commonmark-7.22.3.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2020-present Mirone",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/%40milkdown/preset-commonmark@7.22.3"
+        }
+      ]
+    },
+    {
+      "name": "@milkdown/preset-gfm",
+      "SPDXID": "SPDXRef-npm--milkdown-preset-gfm-7.22.3",
+      "versionInfo": "7.22.3",
+      "downloadLocation": "https://registry.npmjs.org/@milkdown/preset-gfm/-/preset-gfm-7.22.3.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2020-present Mirone",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/%40milkdown/preset-gfm@7.22.3"
+        }
+      ]
+    },
+    {
+      "name": "@milkdown/prose",
+      "SPDXID": "SPDXRef-npm--milkdown-prose-7.22.3",
+      "versionInfo": "7.22.3",
+      "downloadLocation": "https://registry.npmjs.org/@milkdown/prose/-/prose-7.22.3.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2020-present Mirone",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/%40milkdown/prose@7.22.3"
+        }
+      ]
+    },
+    {
+      "name": "@milkdown/transformer",
+      "SPDXID": "SPDXRef-npm--milkdown-transformer-7.22.3",
+      "versionInfo": "7.22.3",
+      "downloadLocation": "https://registry.npmjs.org/@milkdown/transformer/-/transformer-7.22.3.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2020-present Mirone",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/%40milkdown/transformer@7.22.3"
+        }
+      ]
+    },
+    {
+      "name": "@milkdown/utils",
+      "SPDXID": "SPDXRef-npm--milkdown-utils-7.22.3",
+      "versionInfo": "7.22.3",
+      "downloadLocation": "https://registry.npmjs.org/@milkdown/utils/-/utils-7.22.3.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2020-present Mirone",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/%40milkdown/utils@7.22.3"
+        }
+      ]
+    },
+    {
+      "name": "@ocavue/utils",
+      "SPDXID": "SPDXRef-npm--ocavue-utils-1.9.0",
+      "versionInfo": "1.9.0",
+      "downloadLocation": "https://registry.npmjs.org/@ocavue/utils/-/utils-1.9.0.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2025 ocavue",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/%40ocavue/utils@1.9.0"
+        }
+      ]
+    },
+    {
+      "name": "bail",
+      "SPDXID": "SPDXRef-npm-bail-2.0.2",
+      "versionInfo": "2.0.2",
+      "downloadLocation": "https://registry.npmjs.org/bail/-/bail-2.0.2.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2015 Titus Wormer <tituswormer@gmail.com>",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/bail@2.0.2"
+        }
+      ]
+    },
+    {
+      "name": "ccount",
+      "SPDXID": "SPDXRef-npm-ccount-2.0.1",
+      "versionInfo": "2.0.1",
+      "downloadLocation": "https://registry.npmjs.org/ccount/-/ccount-2.0.1.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2015 Titus Wormer <tituswormer@gmail.com>",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/ccount@2.0.1"
+        }
+      ]
+    },
+    {
+      "name": "decode-named-character-reference",
+      "SPDXID": "SPDXRef-npm-decode-named-character-reference-1.3.0",
+      "versionInfo": "1.3.0",
+      "downloadLocation": "https://registry.npmjs.org/decode-named-character-reference/-/decode-named-character-reference-1.3.0.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/decode-named-character-reference@1.3.0"
+        }
+      ]
+    },
+    {
+      "name": "devlop",
+      "SPDXID": "SPDXRef-npm-devlop-1.1.0",
+      "versionInfo": "1.1.0",
+      "downloadLocation": "https://registry.npmjs.org/devlop/-/devlop-1.1.0.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2023 Titus Wormer <tituswormer@gmail.com>",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/devlop@1.1.0"
+        }
+      ]
+    },
+    {
+      "name": "escape-string-regexp",
+      "SPDXID": "SPDXRef-npm-escape-string-regexp-5.0.0",
+      "versionInfo": "5.0.0",
+      "downloadLocation": "https://registry.npmjs.org/escape-string-regexp/-/escape-string-regexp-5.0.0.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Sindre Sorhus <sindresorhus@gmail.com> (https://sindresorhus.com)",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/escape-string-regexp@5.0.0"
+        }
+      ]
+    },
+    {
+      "name": "extend",
+      "SPDXID": "SPDXRef-npm-extend-3.0.2",
+      "versionInfo": "3.0.2",
+      "downloadLocation": "https://registry.npmjs.org/extend/-/extend-3.0.2.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2014 Stefan Thomas",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/extend@3.0.2"
+        }
+      ]
+    },
+    {
+      "name": "is-plain-obj",
+      "SPDXID": "SPDXRef-npm-is-plain-obj-4.1.0",
+      "versionInfo": "4.1.0",
+      "downloadLocation": "https://registry.npmjs.org/is-plain-obj/-/is-plain-obj-4.1.0.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Sindre Sorhus <sindresorhus@gmail.com> (https://sindresorhus.com)",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/is-plain-obj@4.1.0"
+        }
+      ]
+    },
+    {
+      "name": "lodash-es",
+      "SPDXID": "SPDXRef-npm-lodash-es-4.18.1",
+      "versionInfo": "4.18.1",
+      "downloadLocation": "https://registry.npmjs.org/lodash-es/-/lodash-es-4.18.1.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright OpenJS Foundation and other contributors <https://openjsf.org/>\nCopyright and related rights for sample code are waived via CC0. Sample",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/lodash-es@4.18.1"
+        }
+      ]
+    },
+    {
+      "name": "longest-streak",
+      "SPDXID": "SPDXRef-npm-longest-streak-3.1.0",
+      "versionInfo": "3.1.0",
+      "downloadLocation": "https://registry.npmjs.org/longest-streak/-/longest-streak-3.1.0.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2015 Titus Wormer <mailto:tituswormer@gmail.com>",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/longest-streak@3.1.0"
+        }
+      ]
+    },
+    {
+      "name": "markdown-table",
+      "SPDXID": "SPDXRef-npm-markdown-table-3.0.4",
+      "versionInfo": "3.0.4",
+      "downloadLocation": "https://registry.npmjs.org/markdown-table/-/markdown-table-3.0.4.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/markdown-table@3.0.4"
+        }
+      ]
+    },
+    {
+      "name": "mdast-util-definitions",
+      "SPDXID": "SPDXRef-npm-mdast-util-definitions-6.0.0",
+      "versionInfo": "6.0.0",
+      "downloadLocation": "https://registry.npmjs.org/mdast-util-definitions/-/mdast-util-definitions-6.0.0.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2015-2016 Titus Wormer <tituswormer@gmail.com>",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/mdast-util-definitions@6.0.0"
+        }
+      ]
+    },
+    {
+      "name": "mdast-util-find-and-replace",
+      "SPDXID": "SPDXRef-npm-mdast-util-find-and-replace-3.0.3",
+      "versionInfo": "3.0.3",
+      "downloadLocation": "https://registry.npmjs.org/mdast-util-find-and-replace/-/mdast-util-find-and-replace-3.0.3.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/mdast-util-find-and-replace@3.0.3"
+        }
+      ]
+    },
+    {
+      "name": "mdast-util-from-markdown",
+      "SPDXID": "SPDXRef-npm-mdast-util-from-markdown-2.1.0",
+      "versionInfo": "2.1.0",
+      "downloadLocation": "https://registry.npmjs.org/mdast-util-from-markdown/-/mdast-util-from-markdown-2.1.0.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/mdast-util-from-markdown@2.1.0"
+        }
+      ]
+    },
+    {
+      "name": "mdast-util-gfm",
+      "SPDXID": "SPDXRef-npm-mdast-util-gfm-3.1.0",
+      "versionInfo": "3.1.0",
+      "downloadLocation": "https://registry.npmjs.org/mdast-util-gfm/-/mdast-util-gfm-3.1.0.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/mdast-util-gfm@3.1.0"
+        }
+      ]
+    },
+    {
+      "name": "mdast-util-gfm-autolink-literal",
+      "SPDXID": "SPDXRef-npm-mdast-util-gfm-autolink-literal-2.0.1",
+      "versionInfo": "2.0.1",
+      "downloadLocation": "https://registry.npmjs.org/mdast-util-gfm-autolink-literal/-/mdast-util-gfm-autolink-literal-2.0.1.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2020 Titus Wormer <tituswormer@gmail.com>",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/mdast-util-gfm-autolink-literal@2.0.1"
+        }
+      ]
+    },
+    {
+      "name": "mdast-util-gfm-footnote",
+      "SPDXID": "SPDXRef-npm-mdast-util-gfm-footnote-2.1.0",
+      "versionInfo": "2.1.0",
+      "downloadLocation": "https://registry.npmjs.org/mdast-util-gfm-footnote/-/mdast-util-gfm-footnote-2.1.0.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/mdast-util-gfm-footnote@2.1.0"
+        }
+      ]
+    },
+    {
+      "name": "mdast-util-gfm-strikethrough",
+      "SPDXID": "SPDXRef-npm-mdast-util-gfm-strikethrough-2.0.1",
+      "versionInfo": "2.0.1",
+      "downloadLocation": "https://registry.npmjs.org/mdast-util-gfm-strikethrough/-/mdast-util-gfm-strikethrough-2.0.1.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/mdast-util-gfm-strikethrough@2.0.1"
+        }
+      ]
+    },
+    {
+      "name": "mdast-util-gfm-table",
+      "SPDXID": "SPDXRef-npm-mdast-util-gfm-table-2.0.0",
+      "versionInfo": "2.0.0",
+      "downloadLocation": "https://registry.npmjs.org/mdast-util-gfm-table/-/mdast-util-gfm-table-2.0.0.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2020 Titus Wormer <tituswormer@gmail.com>",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/mdast-util-gfm-table@2.0.0"
+        }
+      ]
+    },
+    {
+      "name": "mdast-util-gfm-task-list-item",
+      "SPDXID": "SPDXRef-npm-mdast-util-gfm-task-list-item-2.0.0",
+      "versionInfo": "2.0.0",
+      "downloadLocation": "https://registry.npmjs.org/mdast-util-gfm-task-list-item/-/mdast-util-gfm-task-list-item-2.0.0.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2020 Titus Wormer <tituswormer@gmail.com>",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/mdast-util-gfm-task-list-item@2.0.0"
+        }
+      ]
+    },
+    {
+      "name": "mdast-util-phrasing",
+      "SPDXID": "SPDXRef-npm-mdast-util-phrasing-4.1.0",
+      "versionInfo": "4.1.0",
+      "downloadLocation": "https://registry.npmjs.org/mdast-util-phrasing/-/mdast-util-phrasing-4.1.0.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2017 Titus Wormer <tituswormer@gmail.com>\nCopyright (c) 2017 Victor Felder <victor@draft.li>",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/mdast-util-phrasing@4.1.0"
+        }
+      ]
+    },
+    {
+      "name": "mdast-util-to-markdown",
+      "SPDXID": "SPDXRef-npm-mdast-util-to-markdown-2.2.0",
+      "versionInfo": "2.2.0",
+      "downloadLocation": "https://registry.npmjs.org/mdast-util-to-markdown/-/mdast-util-to-markdown-2.2.0.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/mdast-util-to-markdown@2.2.0"
+        }
+      ]
+    },
+    {
+      "name": "mdast-util-to-string",
+      "SPDXID": "SPDXRef-npm-mdast-util-to-string-4.0.0",
+      "versionInfo": "4.0.0",
+      "downloadLocation": "https://registry.npmjs.org/mdast-util-to-string/-/mdast-util-to-string-4.0.0.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2015 Titus Wormer <tituswormer@gmail.com>",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/mdast-util-to-string@4.0.0"
+        }
+      ]
+    },
+    {
+      "name": "micromark",
+      "SPDXID": "SPDXRef-npm-micromark-4.0.3",
+      "versionInfo": "4.0.3",
+      "downloadLocation": "https://registry.npmjs.org/micromark/-/micromark-4.0.3.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/micromark@4.0.3"
+        }
+      ]
+    },
+    {
+      "name": "micromark-core-commonmark",
+      "SPDXID": "SPDXRef-npm-micromark-core-commonmark-2.0.4",
+      "versionInfo": "2.0.4",
+      "downloadLocation": "https://registry.npmjs.org/micromark-core-commonmark/-/micromark-core-commonmark-2.0.4.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/micromark-core-commonmark@2.0.4"
+        }
+      ]
+    },
+    {
+      "name": "micromark-extension-gfm",
+      "SPDXID": "SPDXRef-npm-micromark-extension-gfm-3.0.0",
+      "versionInfo": "3.0.0",
+      "downloadLocation": "https://registry.npmjs.org/micromark-extension-gfm/-/micromark-extension-gfm-3.0.0.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2020 Titus Wormer <tituswormer@gmail.com>",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/micromark-extension-gfm@3.0.0"
+        }
+      ]
+    },
+    {
+      "name": "micromark-extension-gfm-autolink-literal",
+      "SPDXID": "SPDXRef-npm-micromark-extension-gfm-autolink-literal-2.1.0",
+      "versionInfo": "2.1.0",
+      "downloadLocation": "https://registry.npmjs.org/micromark-extension-gfm-autolink-literal/-/micromark-extension-gfm-autolink-literal-2.1.0.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2020 Titus Wormer <tituswormer@gmail.com>",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/micromark-extension-gfm-autolink-literal@2.1.0"
+        }
+      ]
+    },
+    {
+      "name": "micromark-extension-gfm-footnote",
+      "SPDXID": "SPDXRef-npm-micromark-extension-gfm-footnote-2.1.0",
+      "versionInfo": "2.1.0",
+      "downloadLocation": "https://registry.npmjs.org/micromark-extension-gfm-footnote/-/micromark-extension-gfm-footnote-2.1.0.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2021 Titus Wormer <tituswormer@gmail.com>",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/micromark-extension-gfm-footnote@2.1.0"
+        }
+      ]
+    },
+    {
+      "name": "micromark-extension-gfm-strikethrough",
+      "SPDXID": "SPDXRef-npm-micromark-extension-gfm-strikethrough-2.1.0",
+      "versionInfo": "2.1.0",
+      "downloadLocation": "https://registry.npmjs.org/micromark-extension-gfm-strikethrough/-/micromark-extension-gfm-strikethrough-2.1.0.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2020 Titus Wormer <tituswormer@gmail.com>",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/micromark-extension-gfm-strikethrough@2.1.0"
+        }
+      ]
+    },
+    {
+      "name": "micromark-extension-gfm-table",
+      "SPDXID": "SPDXRef-npm-micromark-extension-gfm-table-2.1.2",
+      "versionInfo": "2.1.2",
+      "downloadLocation": "https://registry.npmjs.org/micromark-extension-gfm-table/-/micromark-extension-gfm-table-2.1.2.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/micromark-extension-gfm-table@2.1.2"
+        }
+      ]
+    },
+    {
+      "name": "micromark-extension-gfm-task-list-item",
+      "SPDXID": "SPDXRef-npm-micromark-extension-gfm-task-list-item-2.1.0",
+      "versionInfo": "2.1.0",
+      "downloadLocation": "https://registry.npmjs.org/micromark-extension-gfm-task-list-item/-/micromark-extension-gfm-task-list-item-2.1.0.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2020 Titus Wormer <tituswormer@gmail.com>",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/micromark-extension-gfm-task-list-item@2.1.0"
+        }
+      ]
+    },
+    {
+      "name": "micromark-factory-destination",
+      "SPDXID": "SPDXRef-npm-micromark-factory-destination-2.0.1",
+      "versionInfo": "2.0.1",
+      "downloadLocation": "https://registry.npmjs.org/micromark-factory-destination/-/micromark-factory-destination-2.0.1.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/micromark-factory-destination@2.0.1"
+        }
+      ]
+    },
+    {
+      "name": "micromark-factory-label",
+      "SPDXID": "SPDXRef-npm-micromark-factory-label-2.0.1",
+      "versionInfo": "2.0.1",
+      "downloadLocation": "https://registry.npmjs.org/micromark-factory-label/-/micromark-factory-label-2.0.1.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/micromark-factory-label@2.0.1"
+        }
+      ]
+    },
+    {
+      "name": "micromark-factory-space",
+      "SPDXID": "SPDXRef-npm-micromark-factory-space-2.1.0",
+      "versionInfo": "2.1.0",
+      "downloadLocation": "https://registry.npmjs.org/micromark-factory-space/-/micromark-factory-space-2.1.0.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/micromark-factory-space@2.1.0"
+        }
+      ]
+    },
+    {
+      "name": "micromark-factory-title",
+      "SPDXID": "SPDXRef-npm-micromark-factory-title-2.0.1",
+      "versionInfo": "2.0.1",
+      "downloadLocation": "https://registry.npmjs.org/micromark-factory-title/-/micromark-factory-title-2.0.1.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/micromark-factory-title@2.0.1"
+        }
+      ]
+    },
+    {
+      "name": "micromark-factory-whitespace",
+      "SPDXID": "SPDXRef-npm-micromark-factory-whitespace-2.0.1",
+      "versionInfo": "2.0.1",
+      "downloadLocation": "https://registry.npmjs.org/micromark-factory-whitespace/-/micromark-factory-whitespace-2.0.1.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/micromark-factory-whitespace@2.0.1"
+        }
+      ]
+    },
+    {
+      "name": "micromark-util-character",
+      "SPDXID": "SPDXRef-npm-micromark-util-character-2.1.1",
+      "versionInfo": "2.1.1",
+      "downloadLocation": "https://registry.npmjs.org/micromark-util-character/-/micromark-util-character-2.1.1.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/micromark-util-character@2.1.1"
+        }
+      ]
+    },
+    {
+      "name": "micromark-util-chunked",
+      "SPDXID": "SPDXRef-npm-micromark-util-chunked-2.0.1",
+      "versionInfo": "2.0.1",
+      "downloadLocation": "https://registry.npmjs.org/micromark-util-chunked/-/micromark-util-chunked-2.0.1.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/micromark-util-chunked@2.0.1"
+        }
+      ]
+    },
+    {
+      "name": "micromark-util-classify-character",
+      "SPDXID": "SPDXRef-npm-micromark-util-classify-character-2.0.1",
+      "versionInfo": "2.0.1",
+      "downloadLocation": "https://registry.npmjs.org/micromark-util-classify-character/-/micromark-util-classify-character-2.0.1.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/micromark-util-classify-character@2.0.1"
+        }
+      ]
+    },
+    {
+      "name": "micromark-util-combine-extensions",
+      "SPDXID": "SPDXRef-npm-micromark-util-combine-extensions-2.0.1",
+      "versionInfo": "2.0.1",
+      "downloadLocation": "https://registry.npmjs.org/micromark-util-combine-extensions/-/micromark-util-combine-extensions-2.0.1.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/micromark-util-combine-extensions@2.0.1"
+        }
+      ]
+    },
+    {
+      "name": "micromark-util-decode-numeric-character-reference",
+      "SPDXID": "SPDXRef-npm-micromark-util-decode-numeric-character-reference-2.0.2",
+      "versionInfo": "2.0.2",
+      "downloadLocation": "https://registry.npmjs.org/micromark-util-decode-numeric-character-reference/-/micromark-util-decode-numeric-character-reference-2.0.2.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/micromark-util-decode-numeric-character-reference@2.0.2"
+        }
+      ]
+    },
+    {
+      "name": "micromark-util-decode-string",
+      "SPDXID": "SPDXRef-npm-micromark-util-decode-string-2.0.1",
+      "versionInfo": "2.0.1",
+      "downloadLocation": "https://registry.npmjs.org/micromark-util-decode-string/-/micromark-util-decode-string-2.0.1.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/micromark-util-decode-string@2.0.1"
+        }
+      ]
+    },
+    {
+      "name": "micromark-util-edit-map",
+      "SPDXID": "SPDXRef-npm-micromark-util-edit-map-1.0.0",
+      "versionInfo": "1.0.0",
+      "downloadLocation": "https://registry.npmjs.org/micromark-util-edit-map/-/micromark-util-edit-map-1.0.0.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/micromark-util-edit-map@1.0.0"
+        }
+      ]
+    },
+    {
+      "name": "micromark-util-html-tag-name",
+      "SPDXID": "SPDXRef-npm-micromark-util-html-tag-name-2.0.1",
+      "versionInfo": "2.0.1",
+      "downloadLocation": "https://registry.npmjs.org/micromark-util-html-tag-name/-/micromark-util-html-tag-name-2.0.1.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/micromark-util-html-tag-name@2.0.1"
+        }
+      ]
+    },
+    {
+      "name": "micromark-util-normalize-identifier",
+      "SPDXID": "SPDXRef-npm-micromark-util-normalize-identifier-2.0.1",
+      "versionInfo": "2.0.1",
+      "downloadLocation": "https://registry.npmjs.org/micromark-util-normalize-identifier/-/micromark-util-normalize-identifier-2.0.1.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/micromark-util-normalize-identifier@2.0.1"
+        }
+      ]
+    },
+    {
+      "name": "micromark-util-resolve-all",
+      "SPDXID": "SPDXRef-npm-micromark-util-resolve-all-2.0.1",
+      "versionInfo": "2.0.1",
+      "downloadLocation": "https://registry.npmjs.org/micromark-util-resolve-all/-/micromark-util-resolve-all-2.0.1.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/micromark-util-resolve-all@2.0.1"
+        }
+      ]
+    },
+    {
+      "name": "micromark-util-subtokenize",
+      "SPDXID": "SPDXRef-npm-micromark-util-subtokenize-2.1.0",
+      "versionInfo": "2.1.0",
+      "downloadLocation": "https://registry.npmjs.org/micromark-util-subtokenize/-/micromark-util-subtokenize-2.1.0.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/micromark-util-subtokenize@2.1.0"
+        }
+      ]
+    },
+    {
+      "name": "orderedmap",
+      "SPDXID": "SPDXRef-npm-orderedmap-2.1.1",
+      "versionInfo": "2.1.1",
+      "downloadLocation": "https://registry.npmjs.org/orderedmap/-/orderedmap-2.1.1.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (C) 2016 by Marijn Haverbeke <marijn@haverbeke.berlin> and others",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/orderedmap@2.1.1"
+        }
+      ]
+    },
+    {
+      "name": "prosemirror-commands",
+      "SPDXID": "SPDXRef-npm-prosemirror-commands-1.7.2",
+      "versionInfo": "1.7.2",
+      "downloadLocation": "https://registry.npmjs.org/prosemirror-commands/-/prosemirror-commands-1.7.2.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (C) 2015-2017 by Marijn Haverbeke <marijn@haverbeke.berlin> and others",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/prosemirror-commands@1.7.2"
+        }
+      ]
+    },
+    {
+      "name": "prosemirror-drop-indicator",
+      "SPDXID": "SPDXRef-npm-prosemirror-drop-indicator-0.1.4",
+      "versionInfo": "0.1.4",
+      "downloadLocation": "https://registry.npmjs.org/prosemirror-drop-indicator/-/prosemirror-drop-indicator-0.1.4.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2025 ocavue",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/prosemirror-drop-indicator@0.1.4"
+        }
+      ]
+    },
+    {
+      "name": "prosemirror-gapcursor",
+      "SPDXID": "SPDXRef-npm-prosemirror-gapcursor-1.4.1",
+      "versionInfo": "1.4.1",
+      "downloadLocation": "https://registry.npmjs.org/prosemirror-gapcursor/-/prosemirror-gapcursor-1.4.1.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (C) 2015-2017 by Marijn Haverbeke <marijn@haverbeke.berlin> and others",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/prosemirror-gapcursor@1.4.1"
+        }
+      ]
+    },
+    {
+      "name": "prosemirror-history",
+      "SPDXID": "SPDXRef-npm-prosemirror-history-1.5.1",
+      "versionInfo": "1.5.1",
+      "downloadLocation": "https://registry.npmjs.org/prosemirror-history/-/prosemirror-history-1.5.1.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (C) 2015-2017 by Marijn Haverbeke <marijn@haverbeke.berlin> and others",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/prosemirror-history@1.5.1"
+        }
+      ]
+    },
+    {
+      "name": "prosemirror-inputrules",
+      "SPDXID": "SPDXRef-npm-prosemirror-inputrules-1.5.1",
+      "versionInfo": "1.5.1",
+      "downloadLocation": "https://registry.npmjs.org/prosemirror-inputrules/-/prosemirror-inputrules-1.5.1.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (C) 2015-2017 by Marijn Haverbeke <marijn@haverbeke.berlin> and others",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/prosemirror-inputrules@1.5.1"
+        }
+      ]
+    },
+    {
+      "name": "prosemirror-keymap",
+      "SPDXID": "SPDXRef-npm-prosemirror-keymap-1.2.3",
+      "versionInfo": "1.2.3",
+      "downloadLocation": "https://registry.npmjs.org/prosemirror-keymap/-/prosemirror-keymap-1.2.3.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (C) 2015-2017 by Marijn Haverbeke <marijn@haverbeke.berlin> and others",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/prosemirror-keymap@1.2.3"
+        }
+      ]
+    },
+    {
+      "name": "prosemirror-model",
+      "SPDXID": "SPDXRef-npm-prosemirror-model-1.25.12",
+      "versionInfo": "1.25.12",
+      "downloadLocation": "https://registry.npmjs.org/prosemirror-model/-/prosemirror-model-1.25.12.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (C) 2015-2017 by Marijn Haverbeke <marijn@haverbeke.berlin> and others",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/prosemirror-model@1.25.12"
+        }
+      ]
+    },
+    {
+      "name": "prosemirror-safari-ime-span",
+      "SPDXID": "SPDXRef-npm-prosemirror-safari-ime-span-1.0.2",
+      "versionInfo": "1.0.2",
+      "downloadLocation": "https://registry.npmjs.org/prosemirror-safari-ime-span/-/prosemirror-safari-ime-span-1.0.2.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2024 ocavue",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/prosemirror-safari-ime-span@1.0.2"
+        }
+      ]
+    },
+    {
+      "name": "prosemirror-schema-list",
+      "SPDXID": "SPDXRef-npm-prosemirror-schema-list-1.5.1",
+      "versionInfo": "1.5.1",
+      "downloadLocation": "https://registry.npmjs.org/prosemirror-schema-list/-/prosemirror-schema-list-1.5.1.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (C) 2015-2017 by Marijn Haverbeke <marijn@haverbeke.berlin> and others",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/prosemirror-schema-list@1.5.1"
+        }
+      ]
+    },
+    {
+      "name": "prosemirror-state",
+      "SPDXID": "SPDXRef-npm-prosemirror-state-1.4.4",
+      "versionInfo": "1.4.4",
+      "downloadLocation": "https://registry.npmjs.org/prosemirror-state/-/prosemirror-state-1.4.4.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (C) 2015-2017 by Marijn Haverbeke <marijn@haverbeke.berlin> and others",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/prosemirror-state@1.4.4"
+        }
+      ]
+    },
+    {
+      "name": "prosemirror-tables",
+      "SPDXID": "SPDXRef-npm-prosemirror-tables-1.8.5",
+      "versionInfo": "1.8.5",
+      "downloadLocation": "https://registry.npmjs.org/prosemirror-tables/-/prosemirror-tables-1.8.5.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (C) 2015-2016 by Marijn Haverbeke <marijnh@gmail.com> and others",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/prosemirror-tables@1.8.5"
+        }
+      ]
+    },
+    {
+      "name": "prosemirror-transform",
+      "SPDXID": "SPDXRef-npm-prosemirror-transform-1.12.2",
+      "versionInfo": "1.12.2",
+      "downloadLocation": "https://registry.npmjs.org/prosemirror-transform/-/prosemirror-transform-1.12.2.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (C) 2015-2017 by Marijn Haverbeke <marijn@haverbeke.berlin> and others",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/prosemirror-transform@1.12.2"
+        }
+      ]
+    },
+    {
+      "name": "prosemirror-view",
+      "SPDXID": "SPDXRef-npm-prosemirror-view-1.42.6",
+      "versionInfo": "1.42.6",
+      "downloadLocation": "https://registry.npmjs.org/prosemirror-view/-/prosemirror-view-1.42.6.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (C) 2015-2017 by Marijn Haverbeke <marijn@haverbeke.berlin> and others",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/prosemirror-view@1.42.6"
+        }
+      ]
+    },
+    {
+      "name": "remark-gfm",
+      "SPDXID": "SPDXRef-npm-remark-gfm-4.0.1",
+      "versionInfo": "4.0.1",
+      "downloadLocation": "https://registry.npmjs.org/remark-gfm/-/remark-gfm-4.0.1.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/remark-gfm@4.0.1"
+        }
+      ]
+    },
+    {
+      "name": "remark-inline-links",
+      "SPDXID": "SPDXRef-npm-remark-inline-links-7.0.0",
+      "versionInfo": "7.0.0",
+      "downloadLocation": "https://registry.npmjs.org/remark-inline-links/-/remark-inline-links-7.0.0.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2015 Titus Wormer <tituswormer@gmail.com>",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/remark-inline-links@7.0.0"
+        }
+      ]
+    },
+    {
+      "name": "remark-parse",
+      "SPDXID": "SPDXRef-npm-remark-parse-11.0.0",
+      "versionInfo": "11.0.0",
+      "downloadLocation": "https://registry.npmjs.org/remark-parse/-/remark-parse-11.0.0.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2014 Titus Wormer <tituswormer@gmail.com>",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/remark-parse@11.0.0"
+        }
+      ]
+    },
+    {
+      "name": "remark-stringify",
+      "SPDXID": "SPDXRef-npm-remark-stringify-11.0.0",
+      "versionInfo": "11.0.0",
+      "downloadLocation": "https://registry.npmjs.org/remark-stringify/-/remark-stringify-11.0.0.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2014 Titus Wormer <tituswormer@gmail.com>",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/remark-stringify@11.0.0"
+        }
+      ]
+    },
+    {
+      "name": "rope-sequence",
+      "SPDXID": "SPDXRef-npm-rope-sequence-1.3.4",
+      "versionInfo": "1.3.4",
+      "downloadLocation": "https://registry.npmjs.org/rope-sequence/-/rope-sequence-1.3.4.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (C) 2016 by Marijn Haverbeke <marijn@haverbeke.berlin>",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/rope-sequence@1.3.4"
+        }
+      ]
+    },
+    {
+      "name": "trough",
+      "SPDXID": "SPDXRef-npm-trough-2.2.0",
+      "versionInfo": "2.2.0",
+      "downloadLocation": "https://registry.npmjs.org/trough/-/trough-2.2.0.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2016 Titus Wormer <tituswormer@gmail.com>",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/trough@2.2.0"
+        }
+      ]
+    },
+    {
+      "name": "unified",
+      "SPDXID": "SPDXRef-npm-unified-11.0.5",
+      "versionInfo": "11.0.5",
+      "downloadLocation": "https://registry.npmjs.org/unified/-/unified-11.0.5.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2015 Titus Wormer <tituswormer@gmail.com>",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/unified@11.0.5"
+        }
+      ]
+    },
+    {
+      "name": "unist-util-is",
+      "SPDXID": "SPDXRef-npm-unist-util-is-6.0.1",
+      "versionInfo": "6.0.1",
+      "downloadLocation": "https://registry.npmjs.org/unist-util-is/-/unist-util-is-6.0.1.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2015 Titus Wormer <tituswormer@gmail.com>",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/unist-util-is@6.0.1"
+        }
+      ]
+    },
+    {
+      "name": "unist-util-stringify-position",
+      "SPDXID": "SPDXRef-npm-unist-util-stringify-position-4.0.0",
+      "versionInfo": "4.0.0",
+      "downloadLocation": "https://registry.npmjs.org/unist-util-stringify-position/-/unist-util-stringify-position-4.0.0.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2016 Titus Wormer <tituswormer@gmail.com>",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/unist-util-stringify-position@4.0.0"
+        }
+      ]
+    },
+    {
+      "name": "unist-util-visit",
+      "SPDXID": "SPDXRef-npm-unist-util-visit-5.1.0",
+      "versionInfo": "5.1.0",
+      "downloadLocation": "https://registry.npmjs.org/unist-util-visit/-/unist-util-visit-5.1.0.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2015 Titus Wormer <tituswormer@gmail.com>",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/unist-util-visit@5.1.0"
+        }
+      ]
+    },
+    {
+      "name": "unist-util-visit-parents",
+      "SPDXID": "SPDXRef-npm-unist-util-visit-parents-6.0.2",
+      "versionInfo": "6.0.2",
+      "downloadLocation": "https://registry.npmjs.org/unist-util-visit-parents/-/unist-util-visit-parents-6.0.2.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2016 Titus Wormer <tituswormer@gmail.com>",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/unist-util-visit-parents@6.0.2"
+        }
+      ]
+    },
+    {
+      "name": "vfile",
+      "SPDXID": "SPDXRef-npm-vfile-6.0.3",
+      "versionInfo": "6.0.3",
+      "downloadLocation": "https://registry.npmjs.org/vfile/-/vfile-6.0.3.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2015 Titus Wormer <tituswormer@gmail.com>",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/vfile@6.0.3"
+        }
+      ]
+    },
+    {
+      "name": "vfile-message",
+      "SPDXID": "SPDXRef-npm-vfile-message-4.0.3",
+      "versionInfo": "4.0.3",
+      "downloadLocation": "https://registry.npmjs.org/vfile-message/-/vfile-message-4.0.3.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/vfile-message@4.0.3"
+        }
+      ]
+    },
+    {
+      "name": "w3c-keyname",
+      "SPDXID": "SPDXRef-npm-w3c-keyname-2.2.8",
+      "versionInfo": "2.2.8",
+      "downloadLocation": "https://registry.npmjs.org/w3c-keyname/-/w3c-keyname-2.2.8.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (C) 2016 by Marijn Haverbeke <marijn@haverbeke.berlin> and others",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/w3c-keyname@2.2.8"
+        }
+      ]
+    },
+    {
+      "name": "zwitch",
+      "SPDXID": "SPDXRef-npm-zwitch-2.0.4",
+      "versionInfo": "2.0.4",
+      "downloadLocation": "https://registry.npmjs.org/zwitch/-/zwitch-2.0.4.tgz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2016 Titus Wormer <tituswormer@gmail.com>",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/zwitch@2.0.4"
+        }
+      ]
+    }
+  ],
+  "relationships": [
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-scribe"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-golang-github.com-yuin-goldmark-v1.8.6"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-golang-gopkg.in-yaml.v3-v3.0.1"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm--milkdown-core-7.22.3"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm--milkdown-ctx-7.22.3"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm--milkdown-exception-7.22.3"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm--milkdown-kit-7.22.3"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm--milkdown-plugin-cursor-7.22.3"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm--milkdown-plugin-history-7.22.3"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm--milkdown-plugin-listener-7.22.3"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm--milkdown-preset-commonmark-7.22.3"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm--milkdown-preset-gfm-7.22.3"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm--milkdown-prose-7.22.3"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm--milkdown-transformer-7.22.3"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm--milkdown-utils-7.22.3"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm--ocavue-utils-1.9.0"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-bail-2.0.2"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-ccount-2.0.1"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-decode-named-character-reference-1.3.0"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-devlop-1.1.0"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-escape-string-regexp-5.0.0"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-extend-3.0.2"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-is-plain-obj-4.1.0"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-lodash-es-4.18.1"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-longest-streak-3.1.0"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-markdown-table-3.0.4"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-mdast-util-definitions-6.0.0"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-mdast-util-find-and-replace-3.0.3"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-mdast-util-from-markdown-2.1.0"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-mdast-util-gfm-3.1.0"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-mdast-util-gfm-autolink-literal-2.0.1"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-mdast-util-gfm-footnote-2.1.0"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-mdast-util-gfm-strikethrough-2.0.1"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-mdast-util-gfm-table-2.0.0"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-mdast-util-gfm-task-list-item-2.0.0"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-mdast-util-phrasing-4.1.0"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-mdast-util-to-markdown-2.2.0"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-mdast-util-to-string-4.0.0"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-micromark-4.0.3"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-micromark-core-commonmark-2.0.4"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-micromark-extension-gfm-3.0.0"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-micromark-extension-gfm-autolink-literal-2.1.0"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-micromark-extension-gfm-footnote-2.1.0"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-micromark-extension-gfm-strikethrough-2.1.0"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-micromark-extension-gfm-table-2.1.2"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-micromark-extension-gfm-task-list-item-2.1.0"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-micromark-factory-destination-2.0.1"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-micromark-factory-label-2.0.1"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-micromark-factory-space-2.1.0"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-micromark-factory-title-2.0.1"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-micromark-factory-whitespace-2.0.1"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-micromark-util-character-2.1.1"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-micromark-util-chunked-2.0.1"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-micromark-util-classify-character-2.0.1"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-micromark-util-combine-extensions-2.0.1"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-micromark-util-decode-numeric-character-reference-2.0.2"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-micromark-util-decode-string-2.0.1"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-micromark-util-edit-map-1.0.0"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-micromark-util-html-tag-name-2.0.1"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-micromark-util-normalize-identifier-2.0.1"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-micromark-util-resolve-all-2.0.1"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-micromark-util-subtokenize-2.1.0"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-orderedmap-2.1.1"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-prosemirror-commands-1.7.2"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-prosemirror-drop-indicator-0.1.4"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-prosemirror-gapcursor-1.4.1"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-prosemirror-history-1.5.1"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-prosemirror-inputrules-1.5.1"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-prosemirror-keymap-1.2.3"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-prosemirror-model-1.25.12"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-prosemirror-safari-ime-span-1.0.2"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-prosemirror-schema-list-1.5.1"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-prosemirror-state-1.4.4"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-prosemirror-tables-1.8.5"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-prosemirror-transform-1.12.2"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-prosemirror-view-1.42.6"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-remark-gfm-4.0.1"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-remark-inline-links-7.0.0"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-remark-parse-11.0.0"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-remark-stringify-11.0.0"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-rope-sequence-1.3.4"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-trough-2.2.0"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-unified-11.0.5"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-unist-util-is-6.0.1"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-unist-util-stringify-position-4.0.0"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-unist-util-visit-5.1.0"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-unist-util-visit-parents-6.0.2"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-vfile-6.0.3"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-vfile-message-4.0.3"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-w3c-keyname-2.2.8"
+    },
+    {
+      "spdxElementId": "SPDXRef-scribe",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-npm-zwitch-2.0.4"
+    }
+  ]
+}

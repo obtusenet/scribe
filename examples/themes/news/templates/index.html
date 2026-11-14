@@ -1,0 +1,33 @@
+{{- /* Copyright (c) 2026 Obtuse Networking LLC. SPDX-License-Identifier: MIT */ -}}
+<!DOCTYPE html>
+<html lang="{{.Site.Language}}">
+<head>
+{{template "head" .}}
+<title>{{.Site.Title}}</title>
+</head>
+<body>
+{{template "masthead" .}}
+<main id="main" class="front">
+<h1 class="visually-hidden">{{.Site.Title}}</h1>
+{{range $i, $p := .Pages}}{{if eq $i 0}}
+<article class="lead">
+  <div class="lead-text">
+    {{template "section" $p}}
+    <h2><a href="/{{$p.Slug}}.html">{{template "name" $p}}</a></h2>
+    {{with $p.Description}}<p class="dek">{{.}}</p>{{end}}
+    {{template "byline" $p}}
+  </div>
+  {{/* The story's first picture, if it has one: the story is here whole,
+       and the stylesheet shows only that picture. */}}
+  <div class="lead-picture" aria-hidden="true">{{$p.Content}}</div>
+</article>
+{{end}}{{else}}
+<p class="empty">No stories yet. The first story published leads this page.</p>
+{{end}}
+{{if gt (len .Pages) 1}}<section class="columns" aria-label="More stories">
+{{range $i, $p := .Pages}}{{if gt $i 0}}{{template "card" $p}}
+{{end}}{{end}}</section>{{end}}
+</main>
+{{template "footer" .}}
+</body>
+</html>

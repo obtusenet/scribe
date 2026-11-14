@@ -1,0 +1,605 @@
+.\" Copyright (c) 2026 Obtuse Networking LLC
+.\" SPDX-License-Identifier: MIT
+.\" $OpenBSD: man,scribe-serve 8
+.Dd $Mdocdate$
+.Dt SCRIBE-SERVE 8
+.Os
+.Sh NAME
+.Nm scribe-serve
+.Nd run the scribe editor and its API
+.Sh SYNOPSIS
+.Nm scribe-serve
+.Op Fl content Ar dir
+.Op Fl listen Ar addr
+.Op Fl out Ar dir
+.Op Fl dev-user Ar user
+.Op Fl auth-redirect Ar url
+.Op Fl config Ar file
+.Sh DESCRIPTION
+.Nm
+serves the editor client and the JSON API that backs it, over a content
+repository.
+The content repository is a git repository of Markdown files; the editor
+reads and writes those files, and every change is committed.
+.Pp
+The command listens for HTTP requests and must be placed behind an
+authenticating reverse proxy.
+It must never be reachable directly, because it trusts the
+.Ev X-Forwarded-User
+header completely; see
+.Sx PROXY REQUIREMENTS .
+.Pp
+The listen address decides the protocol: a TCP address is an HTTP
+server, and a path that starts with a slash is a Unix socket answering
+FastCGI.
+There is only one address setting, so there is nothing to keep in step.
+See
+.Sx FASTCGI .
+.Sh OPTIONS
+.Bl -tag -width Ds
+.It Fl content Ar dir
+The content repository.
+The default is
+.Pa content
+in the current directory.
+.It Fl listen Ar addr
+The address to serve on.
+The shape of the value decides the protocol:
+a TCP address such as
+.Cm 127.0.0.1:8080
+is the HTTP server, and a path that starts with a slash is a Unix
+socket answering FastCGI.
+The default is
+.Cm 127.0.0.1:8080 .
+.Pp
+A socket path must be a full path: a relative one would be created
+against the working directory of whatever started the server, and the
+proxy would be looking for it somewhere else entirely.
+.Pp
+Keep a TCP address on the loopback interface: authentication belongs to
+the proxy.
+.It Fl out Ar dir
+Where the generated site is written when a page is published.
+If unset,
+.Pa output_dir
+from
+.Pa site.yaml
+in the content repository is used, resolved relative to that repository.
+.Pp
+The whole directory is replaced on every build, so it must be a
+directory of its own: the build refuses the content repository, a
+directory that holds it, and any git repository.
+.It Fl config Ar file
+Read the server configuration from this file.
+Without it, the file is looked for in the current directory and in the
+content repository, both under the name
+.Pa scribe.yaml .
+.Pp
+A file that is not there is not an error: the defaults are enough to
+run.
+.It Fl auth-redirect Ar url
+Send a request that carries no
+.Ev X-Forwarded-User
+header to this URL instead of refusing it.
+The administrator points it at their login page, so that a visitor
+without a session lands there rather than on an error.
+.Pp
+The address of the request is added to the URL as a
+.Cm referrer
+parameter, so that the login page knows where to send the visitor back
+to once they have signed in.
+.Pp
+It must be an absolute
+.Em http
+or
+.Em https
+URL; anything else is refused at startup.
+The query string is used as given, so a target like
+.Pq Li https://login.example.com/signin?next=/editor
+keeps its
+.Em next
+parameter.
+.Pp
+.Fl dev-user
+takes precedence over it: in development there is an identity for every
+request, so nothing is ever redirected.
+.It Fl dev-user Ar user
+Treat every request as this user, ignoring the
+.Ev X-Forwarded-User
+header.
+.Pp
+This bypasses authentication entirely.
+It exists for local development only, it logs a warning at startup, and it
+must never be set on a host that others can reach.
+.El
+.Sh PROXY REQUIREMENTS
+.Nm
+does not implement authentication, TLS or rate limiting.
+It expects a reverse proxy in front of it that does all three, and that
+passes the authenticated username in the
+.Ev X-Forwarded-User
+header.
+That header is the only thing
+.Nm
+trusts about a request: it becomes the author of the git commit, so a
+client that can reach the server directly can write to the repository as
+any user it names.
+.Pp
+The proxy must therefore:
+.Bl -bullet -compact
+.It
+terminate TLS;
+.It
+authenticate the editors;
+.It
+send the authenticated username in
+.Ev X-Forwarded-User ;
+.It
+not allow any other route to reach the application.
+.El
+.Pp
+The proxy must also be able to read the generated site, which is normally
+served straight from disk by the proxy rather than by
+.Nm .
+.Pp
+The proxy that serves the site should send the uploads a page publishes,
+under
+.Pa /assets/ ,
+as
+.Nm
+sends them in the editor: an SVG with
+.Ql Content-Security-Policy: sandbox; default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; frame-ancestors 'none' ,
+and every upload with
+.Ql X-Content-Type-Options: nosniff .
+An SVG can carry script; the sandbox lets an image element show it but
+runs nothing when the file is opened directly.
+It matters most when the editor shares the site's host under
+.Pa base_path ,
+where such a script would run with the editor's origin, so the editor
+is best given its own hostname.
+The examples in
+.Pa examples/web-servers/
+do this.
+.Ss Example with Caddy
+The public site is served from disk and needs no authentication; the editor
+gets its own hostname by default, because the application serves the client at
+.Cm /
+and the API at
+.Cm /api/... ,
+so proxying it under a path prefix would break the API calls the client
+makes.  If it must share a host, set
+.Pa base_path
+and put the proxy location under that prefix; the prefix then travels
+with the assets and the API.
+.Bd -literal -offset indent
+example.com {
+	root * /var/www/scribe/site-out
+	file_server
+}
+
+edit.example.com {
+	basic_auth {
+		alice $2a$14$REPLACE.WITH.THE.OUTPUT.OF.CADDY.HASH-PASSWORD
+	}
+	reverse_proxy 127.0.0.1:8080 {
+		header_up X-Forwarded-User {http.auth.user.id}
+	}
+}
+.Ed
+.Pp
+The placeholder
+.Qq {http.auth.user.id}
+holds the authenticated username.
+Passwords must be hashed with
+.Xr caddy 1 hash-password ;
+Caddy does not accept plain text.
+.Pp
+A port-based layout works too, and is useful when no DNS record can be
+created:
+.Bd -literal -offset indent
+:8080 {
+	root * /var/www/scribe/site-out
+	file_server
+}
+
+:8081 {
+	basic_auth {
+		alice $2a$14$REPLACE...
+	}
+	reverse_proxy 127.0.0.1:8080 {
+		header_up X-Forwarded-User {http.auth.user.id}
+	}
+}
+.Ed
+.Sh FASTCGI
+The server can answer FastCGI instead of HTTP, for a proxy that speaks
+it.
+Everything else is the same: the same handler serves the editor, the
+API and the assets, the identity still comes in
+.Ev X-Forwarded-User ,
+and the session is still checked against the authentication service.
+FastCGI is a different envelope around the same application, not a
+different one.
+.Pp
+The address is named in the
+.Pa listen
+setting of the configuration file, or with
+.Fl listen :
+.Bd -literal -offset indent
+listen: /var/www/run/scribe/fcgi.sock
+.Ed
+.Pp
+A path that starts with a slash is a Unix socket answering FastCGI;
+anything else is a TCP address answering HTTP.
+The socket path must be a full path, for the reason given under
+.Fl listen .
+There is no separate FastCGI setting: the address is the only place
+the protocol is named, so the configuration cannot disagree with the
+socket that is opened.
+.Pp
+On OpenBSD the socket is put under
+.Pa /var/www ,
+because the nginx package chroots there; a socket at
+.Pa /var/run/scribe
+would be invisible to it.
+.Pp
+A Unix socket is the better place for the editor, because the kernel
+checks the permissions on it.
+The socket is created with the mode 0660, so the owner and the group
+may reach it and nobody else may, and the directory it is in should
+belong to the group the proxy runs as.
+FastCGI over a TCP address is not offered: a TCP address is the HTTP
+server.  A proxy on another machine should reach the HTTP server over
+the loopback or a private network, not FastCGI.
+.Pp
+The proxy must set
+.Ev X-Forwarded-User
+exactly as it does over HTTP.
+nginx passes a header as the parameter
+.Ev HTTP_X_FORWARDED_USER ,
+and the standard library turns every
+.Ev HTTP_
+parameter back into a header, so nothing about the contract changes.
+.Pp
+The proxy must also send the path correctly.
+The editor serves the client at
+.Cm /
+and the API at
+.Cm /api/... ,
+so its routes are absolute.
+By default it gets its own hostname; with
+.Pa base_path
+set it can be mounted under that prefix instead, and the proxy forwards
+the prefix unchanged.
+.Pp
+On OpenBSD the nginx package chroots to
+.Pa /var/www .
+Every path in the nginx configuration is then the path inside that
+chroot.
+The socket is therefore named
+.Pa /var/www/run/scribe/fcgi.sock
+on the scribe side and
+.Pa /run/scribe/fcgi.sock
+in the nginx configuration, and an
+.Pa auth_basic
+file goes under
+.Pa /var/www/etc/nginx/ .
+The example below shows the chrooted paths.
+.Pp
+With nginx, the configuration is:
+.Bd -literal -offset indent
+server {
+	listen 8081;
+
+	location / {
+		include fastcgi_params;
+		fastcgi_param SCRIPT_NAME "";
+		fastcgi_param PATH_INFO $uri;
+		fastcgi_param HTTP_X_FORWARDED_USER $remote_user;
+		fastcgi_param HTTP_X_FORWARDED_PROTO $scheme;
+		fastcgi_pass unix:/run/scribe/fcgi.sock;
+	}
+}
+.Ed
+.Pp
+The
+.Ev X-Forwarded-User
+is the whole contract: it is what the server believes about who is
+asking, and it becomes the author of the git commit.
+It has to come from something that authenticated the request, and the
+example above takes it from the user name nginx put in the password
+file.
+.Pp
+A complete example, with the public site and the authentication, is in
+.Pa examples/web-servers/nginx.conf
+in the source repository, and is installed as
+.Pa /usr/local/share/examples/scribe/web-servers/nginx.conf .
+.Sh OPERATION
+The server reads the content repository on demand; it keeps no state of
+its own beyond the open git repository.
+Saving a page writes the file and commits it; publishing or unpublishing
+also regenerates the site and fires the matching hook.
+If the site cannot be rebuilt, the commit still succeeds and the API
+reports the failure as a warning: the git history is the source of truth
+and the site can always be rebuilt afterwards with
+.Xr scribe-build 8 .
+.Pp
+Concurrent edits are detected with an entity tag.
+A save carries the tag it was based on; if the file changed in the
+meantime the server answers
+.Dq 412 Precondition Failed
+and includes the current document, and the editor offers to reload it or to
+overwrite it.
+.Sh ENVIRONMENT
+The
+.Ev X-Forwarded-User
+header must be set by the proxy.
+If it is missing, the API answers
+.Dq 401 Unauthorized .
+.Pp
+Hooks are run with the variables described in
+.Xr scribe-hooks 8 .
+.Sh CONFIGURATION
+The serve process reads its settings from
+.Pa scribe.yaml ,
+which holds the address it listens on, the content repository, and how
+it decides who a request is from.
+It is looked for in the current directory, in the content repository,
+and at the path given with
+.Fl config .
+A path in the file that is not absolute is taken to be relative to the
+file itself, so a configuration and the things it names can be moved
+together.
+A command line flag overrides whatever is written in the file.
+.Pp
+The file is YAML:
+.Bd -literal -offset indent
+listen: 127.0.0.1:8080
+base_path: /scribe
+content: .
+out: ../site-out
+auth:
+  redirect: https://login.example.com/signin
+  cookie: signetid
+  validate_url: http://127.0.0.1:9090/api/v1/validate
+  api_key_file: /etc/scribe/signet.key
+  logout: /logout
+  account: /account
+  validate_timeout: 5s
+  cache: 1m
+  verify_tls: yes
+search:
+  enabled: true
+hooks:
+  pre_timeout: 1m
+.Ed
+.Pp
+Under
+.Pa listen ,
+a TCP address answers HTTP, and a path that starts with a slash is a
+Unix socket answering FastCGI:
+.Bd -literal -offset indent
+listen: /var/www/run/scribe/fcgi.sock
+.Ed
+.Pp
+It is the only address setting; the shape of the value settles the
+protocol, so there is no second key to disagree with it.
+See
+.Sx FASTCGI .
+.Pp
+Under
+.Pa base_path ,
+the editor is mounted at an absolute URL path such as
+.Pa /scribe .
+The client's own asset links and its API calls follow it, and the server
+strips it before routing; the proxy must forward it unchanged.
+A request outside the prefix is not found, and the bare prefix is
+redirected to the prefix with a trailing slash.
+The prefix cannot begin with
+.Pa /api ,
+.Pa /assets ,
+or one of the authentication service's paths, because those belong to
+scribe or to signet on the same host.
+The editor then shares the site's origin, so the site's uploads need
+the sandbox described in
+.Sx PROXY REQUIREMENTS .
+Only
+.Nm
+reads it.
+.Xr scribe-build 8
+does not load this file, so
+.Pa site.yaml
+and its
+.Pa base_url
+are unchanged.
+.Pp
+Under
+.Pa auth ,
+.Pa redirect
+is where a request that carries no identity is sent.
+.Pa cookie
+and
+.Pa validate_url
+name the session cookie and the backend that says whether the session
+is still good.
+The backend is signet's validation API,
+.Pa /api/v1/validate
+(under signet's
+.Pa base_path
+when it has one), which answers who the session belongs to; that is the
+identity the editor commits under.
+Scribe calls it as a registered client:
+.Pa api_key_file
+names a file holding the key
+.Ql signet client-add ... scribe
+printed.
+The file must not be readable by others, or the server refuses to
+start.
+The three go together; the server refuses to start with only some of
+them, or with a
+.Pa validate_url
+that is not the validation API.
+.Pp
+A session signet refuses sends the visitor to sign in again.
+A key signet refuses, or a signet that cannot be reached or is
+rate-limiting this client, is answered
+.Dq 503 Service Unavailable ,
+because signing in again cannot fix it; a refused key is logged once a
+minute.
+.Pp
+What a user may do comes from
+.Pa claims.role
+in signet's answer, one string set by signet's claims hook at sign-in:
+.Bl -tag -width contributor
+.It Li publisher
+everything.
+.It Li editor
+everything but publishing and unpublishing, and renaming or deleting a
+page that is on the site.
+.It Li contributor
+create, save, reload, restore from the history and upload images.
+.El
+.Pp
+No
+.Pa role
+claim, or
+.Li null ,
+is a publisher, as is a user named by
+.Ev X-Forwarded-User
+alone.
+Any other value is a contributor.
+A refused operation answers
+.Dq 403 Forbidden .
+The role is logged each time signet is asked.
+.Pa signet-claims-roles.sh
+is a claims hook that reads the role from
+.Pa /etc/signet/scribe-roles.csv ,
+one
+.Dq email,role
+line per user, with
+.Dq *
+for everyone not listed.
+.Pp
+.Pa logout
+is where the editor posts to sign out:
+.Pa /logout
+unless signet has a
+.Pa base_path .
+It is a path on the editor's own host, because signet refuses a
+sign-out posted from another origin.
+.Pa account
+is signet's account page, which the user's name in the editor links to:
+.Pa /account
+unless signet has a
+.Pa base_path ,
+also a path on the editor's own host.
+Without signet the name is not a link.
+.Pp
+.Pa validate_timeout
+is how long to wait for the backend, and
+.Pa cache
+is how long a good answer is trusted before the backend is asked again;
+.Li 0s
+asks it on every request.
+.Pa verify_tls
+is whether the certificate of an https backend is checked.
+It is yes unless the file says otherwise.
+Written no, any certificate is accepted, so the backend may be one
+with a self-signed certificate.
+There is nothing to check for a plain http backend,
+and the word changes nothing there.
+.Pp
+A proxy may also send the name of the user in
+.Ev X-Forwarded-User .
+When it does, it has to be the same person the session belongs to, or
+the request is refused.
+.Pp
+Every request's session is checked, and a good answer is trusted for
+.Pa cache ,
+so a burst of autosaves costs one round trip.
+The page list, which the editor asks for when it loads, and publishing
+are checked again with no cache: a session that has been revoked cannot
+publish, even if it was good a moment ago.
+.Pp
+A key the server does not know is an error, so a misspelt setting is
+reported at startup instead of being silently ignored.
+.Pp
+Under
+.Pa search ,
+.Pa enabled
+turns the editor's page search off.
+.Pp
+Under
+.Pa hooks ,
+.Pa pre_timeout
+is how long a
+.Pa pre-publish
+or
+.Pa pre-unpublish
+hook may run before it is killed, which refuses the operation: a minute
+unless set.
+See
+.Xr scribe-hooks 8 .
+.Sh FILES
+.Bl -tag -width Ds
+.It Pa content/pages
+The Markdown files, one per page.
+.It Pa content/assets
+Uploaded assets, one directory per page.
+.It Pa content/hooks
+Hook programs, one per event.
+.It Pa content/site.yaml
+Site configuration.
+.It Pa content/themes
+Themes; the one
+.Pa site.yaml
+names is used
+.Pq Xr scribe-themes 5 .
+.It Pa content/static
+Static files copied to the site root.
+.It Pa /etc/scribe.yaml
+The configuration the
+.Ox
+package installs, from its sample, and
+the rc script reads.
+Another instance, a link to
+.Pa /etc/rc.d/scribe
+under another name, reads
+.Pa /etc/ Ns Ar name Ns Pa .yaml .
+.It Pa /usr/local/etc/scribe/scribe.yaml
+The configuration the
+.Fx
+package installs; a profile
+.Ar name
+in
+.Va scribe_profiles
+reads
+.Pa /usr/local/etc/scribe/ Ns Ar name Ns Pa .yaml .
+.It Pa /etc/scribe/scribe.yaml
+The configuration of the Debian package and of the Docker image.
+.Pa scribe@ Ns Ar name Ns Pa .service
+reads
+.Pa /etc/scribe/ Ns Ar name Ns Pa .yaml .
+.It Pa /usr/local/share/examples/scribe/
+The examples on the BSDs;
+.Pa /usr/share/doc/scribe/examples/
+on Debian, and
+.Pa /usr/share/scribe/examples/
+in the Docker image.
+.It Pa /usr/local/share/examples/scribe/web-servers/nginx.conf
+An nginx configuration for the editor over FastCGI.
+.It Pa /usr/local/share/examples/scribe/signet/signet-claims-roles.sh
+A signet claims hook that gives the role from a file.
+.It Pa /usr/local/share/examples/scribe/signet/scribe-roles.csv
+A sample of that file.
+.It Pa /usr/local/share/examples/scribe/hooks/
+Example hooks
+.Pq Xr scribe-hooks 8 .
+.El
+.Sh SEE ALSO
+.Xr scribe 1 ,
+.Xr scribe-content 5 ,
+.Xr scribe-api 8 ,
+.Xr scribe-build 8 ,
+.Xr scribe-hooks 8 ,
+.Xr scribe-init 8

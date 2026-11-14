@@ -1,0 +1,85 @@
+#!/bin/sh
+# Copyright (c) 2026 Obtuse Networking LLC
+# SPDX-License-Identifier: MIT
+#
+# pre-publish-image-sizes: make the sizes of the page's images, so the
+# browser can fetch the one it needs.
+#
+# A pre-publish hook (scribe-hooks(8)), with ImageMagick (6's convert
+# and identify, or 7's magick).  For every JPEG, PNG or WebP of the page
+# ($SCRIBE_PAGE links to /assets/<slug>/<name>) it writes
+#
+#   assets/<slug>/<name>-<width>w.<ext>
+#
+# for each of $WIDTHS narrower than the original, unless that file is
+# there already: an image is sized once, the first time a page with it
+# is published.  The builder sees those files and gives the image a
+# srcset listing them; site.yaml's images.sizes says how wide the theme
+# shows an image.  scribe commits what this hook writes.
+#
+# The sizes are turned the right way up and have no metadata.  With
+# STRIP_ORIGINAL=yes the original loses its metadata too — above all
+# the GPS position a phone writes into a photo — once, when its sizes
+# are made.
+#
+# A failure refuses the publish: an image that cannot be sized is a
+# problem the admin should hear about, not a page published without it.
+
+set -u
+WIDTHS=${WIDTHS:-"600 1200 1800"}
+QUALITY=${QUALITY:-82}
+STRIP_ORIGINAL=${STRIP_ORIGINAL:-yes}
+
+page=${SCRIBE_PAGE:?SCRIBE_PAGE is not set}
+slug=${SCRIBE_SLUG:?SCRIBE_SLUG is not set}
+
+if command -v magick >/dev/null 2>&1; then
+	convert() { magick "$@"; }
+	identify() { magick identify "$@"; }
+elif ! command -v convert >/dev/null 2>&1; then
+	echo "image sizes: ImageMagick is not installed (no magick or convert)"
+	exit 1
+fi
+
+for ref in $(grep -o "/assets/$slug/[A-Za-z0-9._-]*" "$page" | sort -u); do
+	file=.$ref
+	name=${file##*/}
+	case $name in
+	*-[0-9]*w.*) continue ;;		# a size itself
+	*.jpg|*.jpeg|*.JPG|*.JPEG|*.png|*.PNG|*.webp|*.WEBP) ;;
+	*) continue ;;
+	esac
+	[ -f "$file" ] || continue
+	ext=${name##*.}
+	base=${file%.*}
+
+	if ! width=$(identify -format '%w' "$file[0]" 2>&1); then
+		echo "image sizes: $name: $width"
+		exit 1
+	fi
+	made=
+	for w in $WIDTHS; do
+		[ "$w" -lt "$width" ] || continue
+		out="$base-${w}w.$ext"
+		[ -f "$out" ] && continue
+		if ! err=$(convert "$file[0]" -auto-orient -resize "${w}x" -strip \
+		    -quality "$QUALITY" "$out" 2>&1); then
+			rm -f "$out"
+			echo "image sizes: $name at ${w}px: $err"
+			exit 1
+		fi
+		made="$made ${w}"
+	done
+	if [ -n "$made" ] && [ "$STRIP_ORIGINAL" = yes ]; then
+		# Turned and stripped in place; the name, and so the page's
+		# link, stay as they are.
+		if ! err=$(convert "$file[0]" -auto-orient -strip "$file.tmp.$ext" 2>&1) ||
+		    ! mv "$file.tmp.$ext" "$file"; then
+			rm -f "$file.tmp.$ext"
+			echo "image sizes: stripping $name: $err"
+			exit 1
+		fi
+	fi
+	[ -n "$made" ] && echo "image sizes: $name ($width px):$made"
+done
+exit 0

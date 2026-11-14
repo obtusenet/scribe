@@ -1,0 +1,29 @@
+{{- /* Copyright (c) 2026 Obtuse Networking LLC. SPDX-License-Identifier: MIT */ -}}
+<!DOCTYPE html>
+<html lang="{{.Site.Language}}">
+<head>
+{{template "head" .}}
+<title>{{template "name" .Page}} – {{.Site.Title}}</title>
+{{with .Page.Description}}<meta name="description" content="{{.}}">
+{{end}}</head>
+<body class="type-landing">
+{{template "topbar" .}}
+<main id="main" class="landing">
+<article class="doc">
+{{template "dochead" .}}
+<div class="doc-body">
+{{.Page.Content}}
+</div>
+</article>
+{{with .Nav}}<nav class="chapters" aria-label="Pages of this manual">
+  <h2>In this manual</h2>
+  <ol>
+  {{- range .}}
+    <li><a href="/{{.Slug}}.html">{{template "name" .}}</a>{{with .Description}}<p>{{.}}</p>{{end}}</li>
+  {{- end}}
+  </ol>
+</nav>{{end}}
+</main>
+{{template "footer" .}}
+</body>
+</html>

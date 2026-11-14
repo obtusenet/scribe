@@ -1,0 +1,8 @@
+# Copyright (c) 2026 Obtuse Networking LLC
+# SPDX-License-Identifier: MIT
+
+name: Test
+description: The theme the builder's tests use.
+types:
+  - name: page
+    label: Page

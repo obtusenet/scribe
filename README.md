@@ -1,0 +1,551 @@
+# scribe
+
+Scribe lets a few people write a website in the browser and publish it as
+static files.  Each page is a Markdown file in a git repository; the
+editor shows it as formatted text, and publishing a page rebuilds the
+site into plain HTML that any web server can serve.
+
+It is one Go binary that is three things:
+- **an editor** in the browser (Milkdown), which reads and writes
+  Markdown directly, so nothing is lost converting between the two;
+- **a small HTTP API** over a git repository: every save, publish and
+  undo is a commit, by the person who made it;
+- **a static site builder** (goldmark and Go templates), with themes.
+
+Why: a static site is cheap, fast and safe to serve, but writing one
+usually means a text editor, a terminal and git.  A full CMS takes that
+away, but brings a database, a runtime and a login system to keep up.
+Scribe keeps the static site and git, and adds only the editor.  It has
+no database: the git repository is the store, and its history is the
+undo.
+
+## What it does
+
+- **Writing:** drafts kept apart from the published page, autosave,
+  conflict detection between two editors, images, tags, page types from
+  the theme, undo from git and a history picker for each page.
+- **Publishing:** a page goes live when it is published; the site is
+  rebuilt on the spot.  Hooks (programs you write) can check a page
+  before it is published, or run after the build: a search index, a
+  notification, image sizes.
+- **People:** the proxy in front of scribe signs people in.  Scribe
+  takes the user from a header the proxy sets, or asks a
+  [Signet](https://github.com/obtusenet/signet) sign-in service, which
+  can also give each person a role: publisher, editor or contributor.
+- **Deployment:** HTTP on a port, or FastCGI on a Unix socket, behind
+  Caddy, nginx or OpenBSD's httpd.  The editor can live under a path
+  prefix.  Several sites are several instances of one binary.
+- **Packaging:** OpenBSD and FreeBSD ports, a Debian 13 package and a
+  Docker image with a compose example.
+
+**What it is not:** a multi-tenant hosted CMS, or a site with comments,
+members or anything else dynamic.  The public site is files on disk.
+
+Scribe runs the `git` program.  It is built from the Go standard
+library, goldmark and yaml.v3, with the editor's client embedded.
+
+## Install from source
+
+You need:
+- Go 1.24 or later;
+- `git`, which scribe runs for every change;
+- `make`.
+
+Node is needed only to work on the editor's client: the built client is
+in the source tree.  So are the Go dependencies, in `vendor/`, so
+building needs no network.
+
+```sh
+git clone https://github.com/obtusenet/scribe.git
+cd scribe
+make build      # bin/scribe
+make test
+```
+
+Try it with a scratch site:
+
+```sh
+./bin/scribe init /tmp/try/content
+./bin/scribe serve --content /tmp/try/content --dev-user you
+```
+
+Open `http://127.0.0.1:8080/`, write a page and publish it.  The site
+is built into `/tmp/try/site-out`.  `--dev-user` makes every request
+`you`, with no sign-in at all: it is for a trial on your own machine
+only, and the server logs a warning when it is set.
+
+For real use:
+
+1. **Make the site:** `scribe init <dir>` makes the content repository,
+   with the `basic` theme and a `scribe.yaml.sample`.
+2. **Put a proxy in front,** over HTTPS, that signs the editors in and
+   serves the built site (see "The proxy").
+3. **Choose how people sign in:** the proxy's own login, or Signet (see
+   "Signing in").
+4. **Install it as a service,** from the package for your system (see
+   "Installing").
+
+## Installing
+
+There are packages for OpenBSD (7.9 and 8.0), FreeBSD 15, Debian 13
+(amd64) and an image for Docker.  Each is built from the same tarball,
+runs the tests as part of its build, and installs the same things:
+- the program;
+- the manual pages;
+- the documents and the examples (themes, hooks, proxy configurations);
+- `LICENSE`, `THIRD-PARTY-NOTICES` and `sbom.spdx.json`;
+- a sample configuration where the system keeps packages' configurations;
+- a service for the system's init;
+- the service user `_scribe` (uid and gid 620).
+
+None makes a site, enables the service or touches a proxy.  That is
+the administrator's.
+
+| System | Build | Configuration | Sites | Service, and more instances |
+|---|---|---|---|---|
+| OpenBSD | `make pkg-openbsd OBSDBOX=…` | `/etc/scribe.yaml` | `/var/www/scribe` | `rcctl enable scribe`; a link `/etc/rc.d/<name>` → `scribe` reads `/etc/<name>.yaml` |
+| FreeBSD | `make pkg-freebsd FBSDBOX=…` | `/usr/local/etc/scribe/scribe.yaml` | `/usr/local/www/scribe` | `sysrc scribe_enable=YES`; `scribe_profiles` |
+| Debian | `make pkg-debian` | `/etc/scribe/scribe.yaml` | `/var/lib/scribe` | `systemctl enable --now scribe`; `scribe@<name>` reads `/etc/scribe/<name>.yaml` |
+| Docker | `make docker` | `/etc/scribe/scribe.yaml` in the image | volumes at `/srv/scribe` | one compose service per instance |
+
+What to do after installing is in each package's notes:
+- OpenBSD: `/usr/local/share/doc/pkg-readmes/scribe`;
+- FreeBSD: the pkg message;
+- Debian: `/usr/share/doc/scribe/README.Debian`;
+- Docker: `packaging/docker/README.md`.
+
+How each is built is in `packaging/<system>/README.md`.
+
+## Configuration
+
+Two files configure scribe:
+- **`scribe.yaml`** is the server's: where it listens, where the content
+  is, and how it decides who a request is from.  Only `scribe serve`
+  reads it.
+- **`site.yaml`**, in the content repository, is the site's: its title,
+  address and theme.  The builder reads it.
+
+`scribe serve` looks for `scribe.yaml` in the current directory, in the
+content repository, and at `--config <file>`.  A path in the file that
+is not absolute is relative to the file itself, so a configuration and
+what it names can move together.  A key the server does not know is an
+error, so a misspelt setting is reported at startup.  A setting you
+leave out takes the default shown here.  `scribe-serve(8)` and
+`scribe-content(5)` are the full reference.
+
+### scribe.yaml
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `listen` | `127.0.0.1:8080` | A TCP address answers HTTP; a path that starts with `/` is a Unix socket answering FastCGI, created 0660.  Keep a TCP address on the loopback |
+| `base_path` | none | Serve the editor under this URL path, like `/scribe` (see below) |
+| `content` | `content` | The content repository |
+| `out` | `site.yaml`'s `output_dir` | Where the site is built |
+| `dev_user` | none | Every request is this user, with no sign-in.  For development only; the server warns |
+| `auth.redirect` | none | Where a request with no identity is sent to sign in.  An absolute `http` or `https` URL; the address asked for is added as `referrer` |
+| `auth.cookie` | none | Signet's session cookie, like `signetid` |
+| `auth.validate_url` | none | Signet's `/api/v1/validate`, on its own address, not the public proxy |
+| `auth.api_key_file` | none | The file holding the key `signet client-add` printed.  Not readable by others, or the server refuses to start |
+| `auth.validate_timeout` | `5s` | How long to wait for signet |
+| `auth.cache` | `1m` | How long a good answer is trusted; `0s` asks signet on every request |
+| `auth.verify_tls` | `yes` | Check the certificate of an `https` signet.  `no` accepts any, for a self-signed one |
+| `auth.logout` | `/logout` | Where the editor posts to sign out, on the editor's own host |
+| `auth.account` | `/account` | Signet's account page, which the user's name links to |
+| `search.enabled` | `true` | The editor's page search |
+| `hooks.pre_timeout` | `1m` | How long a `pre-publish` or `pre-unpublish` hook may run before it is killed, which refuses the operation |
+
+`auth.cookie`, `auth.validate_url` and `auth.api_key_file` go together:
+the server refuses to start with only some of them.
+
+The command line overrides the file: `--content`, `--out`, `--listen`,
+`--auth-redirect` and `--dev-user` set the settings of the same name,
+and `--config` names the file.  `scribe init` writes a
+`scribe.yaml.sample` with every setting commented out.
+
+### site.yaml
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `title` | none, required | The name of the site |
+| `base_url` | none, required | The address the site is served from, for the feed and the sitemap |
+| `theme` | none, required | A directory in `themes/`; `scribe init` installs `basic` and sets it |
+| `author` | none | The default author |
+| `language` | `en` | The language of the site |
+| `output_dir` | none | Where the site is built; relative to the content repository, so `../site-out` keeps it out of git |
+| `nav` | none | The pages in the navigation, in order, by slug.  An unpublished page is left out; a slug that names no page is an error |
+| `images.sizes` | `100vw` | The `sizes` of an image that has several sizes, like `"(max-width: 760px) 100vw, 760px"` |
+
+### The editor under a path
+
+By default the editor has its own host: its assets are at `/assets` and
+its API at `/api`.  To share a host, set `base_path: /scribe`.  The
+editor's links and API calls follow the prefix, and the server strips
+it, so the proxy forwards it unchanged.  A request outside the prefix
+is 404, and the bare prefix redirects to the prefix with a slash.
+
+The prefix cannot start with `/api`, `/assets`, or one of signet's paths
+(`/login`, `/logout`, `/session`, `/recover`, `/register`, `/account`,
+`/health`, `/webauthn`, `/email-pin`, `/static`).  Pages keep site paths
+(`/assets/<slug>/<file>`) whatever the prefix, so the same page
+publishes at the site's root.
+
+The editor then shares the site's origin, so the site's uploads need
+the sandbox described in "The proxy".  Give the editor its own hostname
+when you can.
+
+## The proxy
+
+Scribe does no TLS and no rate limiting, and does not check passwords.
+The proxy is the only thing that may reach it, and it must:
+- terminate TLS;
+- sign the editors in;
+- pass the signed-in user in `X-Forwarded-User`, or forward Signet's
+  session cookie (see "Signing in").
+
+Scribe trusts `X-Forwarded-User` completely: it becomes the author of
+the git commit.  Anyone who can reach the server directly can write as
+any user they name, so it listens on the loopback or a socket only the
+proxy can open.
+
+The proxy also serves the built site from disk.  It should send the
+uploads a page publishes (under `/assets/`) the way the editor does:
+an SVG with a sandbox `Content-Security-Policy`, so a script in it never
+runs when the file is opened on its own, and every upload with
+`X-Content-Type-Options: nosniff`.  An `<img>` still shows the SVG.
+
+With Caddy (`examples/web-servers/Caddyfile` is the full example):
+
+```
+(uploads) {
+	header /assets/* X-Content-Type-Options nosniff
+	@upload_svg path_regexp (?i)^/assets/.+\.svg$
+	header @upload_svg Content-Security-Policy "sandbox; default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; frame-ancestors 'none'"
+}
+
+example.com {
+	import uploads
+	root * /var/www/site
+	file_server
+}
+
+edit.example.com {
+	basic_auth {
+		alice $2a$14$...   # caddy hash-password
+	}
+	reverse_proxy 127.0.0.1:8080 {
+		header_up X-Forwarded-User {http.auth.user.id}
+	}
+}
+```
+
+With nginx, scribe answers FastCGI on a Unix socket: give `listen` a
+path, and nginx `fastcgi_pass` to it.
+`examples/web-servers/nginx.conf` is the full example, with the public
+site and the uploads' headers, and `docs/deploy-nginx-fastcgi.md` is
+the recipe for OpenBSD, where nginx is chrooted to `/var/www`.
+
+## Signing in
+
+Scribe takes the user from one of two places, and when both are given
+they have to agree.
+
+**The proxy's own login.**  The proxy checks the password and sets
+`X-Forwarded-User`, as in the Caddy example above.  Every user is a
+publisher.
+
+**Signet.**  The browser holds Signet's session cookie, and scribe asks
+Signet whose it is, as a registered client of its validation API
+(`POST /api/v1/validate`).  Register scribe once, on the machine Signet
+runs on, and keep the key it prints: it is shown only once.
+
+```sh
+doas -u _signet signet client-add --config /etc/signet/config.yaml scribe
+# API key (shown once, store it now): sk_...
+doas install -d -o root -g _scribe -m 0750 /etc/scribe
+printf '%s\n' 'sk_...' | doas tee /etc/scribe/signet.key >/dev/null
+doas chown root:_scribe /etc/scribe/signet.key
+doas chmod 0640 /etc/scribe/signet.key
+```
+
+```yaml
+auth:
+  cookie: signetid
+  validate_url: http://127.0.0.1:9090/api/v1/validate
+  api_key_file: /etc/scribe/signet.key
+  redirect: https://edit.example.com/login
+```
+
+The key is in its own file because `scribe.yaml` is usually readable by
+others.  A Signet with a `base_path` has the API under it.
+
+- A request with no session is sent to sign in if it asked for a page.
+  An API request gets 401, with the login page in the answer, and the
+  editor sends the browser there.
+- A session Signet refuses is sent to sign in again.  A key Signet
+  refuses, or a Signet that cannot be reached or is rate-limiting
+  scribe, is 503: signing in again cannot fix it.
+- Signet's answer is trusted for `auth.cache`.  The page list and
+  publishing always ask again, so a revoked session cannot publish.
+- Signet's own pages (`/login`, `/logout`, `/session`, `/recover`,
+  `/register`, `/account`, `/webauthn/*`, `/email-pin/*`,
+  `/static/js/webauthn.js`) are served on the editor's host, by the
+  proxy: Signet only sends a visitor back to its own host, and refuses
+  a sign-out posted from another.  The proxy passes `Host` unchanged.
+
+### Roles
+
+What a user may do comes from a role signet sends with the session, in
+`claims.role` — set by signet's claims hook (`claims_hook` in signet's
+configuration) when the user signs in. It is one string:
+
+| | publisher | editor | contributor |
+|---|---|---|---|
+| open, search, history; create, save, reload; restore from the history; upload images | yes | yes | yes |
+| rename or delete a page that is not on the site | yes | yes | no |
+| rename or delete a page that is on the site | yes | no | no |
+| publish, unpublish | yes | no | no |
+
+- No `role` claim at all, or `null` — including a signet with no claims
+  hook — is a **publisher**: nothing said, nothing taken away. So is a
+  user named only by `X-Forwarded-User`, with no signet.
+- Anything else that is not exactly `publisher`, `editor` or
+  `contributor` (another case, a misspelling, a list) is a
+  **contributor**. The key is the singular `role`, as in signet's own
+  hook example; a hook that sends `roles` says nothing, so publisher.
+- A refused operation answers **403** with `{"error", "role"}`. The
+  editor asks `/api/me` for the role and hides what it may not do; the
+  403 is the rule.
+- The role is logged each time signet is asked, with the user:
+  `auth: ed@example.com: role editor`, `...: no role claim: publisher`,
+  `...: unknown role "x": contributor`.
+- signet works the claims out at sign-in and keeps them with the
+  session, so a changed role applies from the user's next sign-in.
+- With `on_failure: fail-open` in signet's `claims_hook`, a hook that
+  fails signs the user in with no claims, which is a publisher.
+  `fail-closed` refuses the sign-in instead.
+
+`examples/signet/signet-claims-roles.sh` is a claims hook that reads the roles
+from a file, one `email,role` line per user
+(`/etc/signet/scribe-roles.csv`, or `SCRIBE_ROLES`). A `*` line is the
+role of everyone not listed; without one, an address not listed gets no
+claim and is a publisher. The sample `examples/signet/scribe-roles.csv` makes
+everyone else a contributor. The port puts both in
+`/usr/local/share/examples/scribe/signet/`; install them where signet can use them:
+
+```sh
+install -m 0755 signet-claims-roles.sh /usr/local/libexec/
+install -m 0644 scribe-roles.csv /etc/signet/
+```
+
+```yaml
+# signet's configuration
+claims_hook:
+  enabled: true
+  program: "/usr/local/libexec/signet-claims-roles.sh"
+  timeout_seconds: 5
+  on_failure: "fail-closed"
+```
+
+The file must be readable by the user signet runs as (`_signet`), so it
+lives with signet's configuration, not in `/etc/scribe`. A missing file
+fails the hook, and `on_failure` decides.
+
+## Using scribe
+
+### Drafts, publishing and autosave
+
+A page has two files.  `pages/<slug>.md` is the **live** version, which
+the builder reads.  `drafts/<slug>.md` is the **working copy**, which
+the editor writes.  Editing a published page does not change the site
+until you publish it again, and a draft can never be published by
+accident.  Unpublishing keeps the working copy.
+
+The editor **saves by itself** a couple of seconds after you stop
+typing.  An autosave writes the working copy without a commit, so
+typing does not fill the history; the **Save** button commits, and so
+does publishing.
+
+| State | |
+|---|---|
+| **draft** | never published; not on the site |
+| **published** | live, nothing waiting |
+| **modified** | live, with changes that are not on the site yet |
+
+Publishing moves a git tag, `published/<slug>`, to the commit that holds
+the live version: a record of what was live and when.
+
+### History and undo
+
+Every commit that touched a page is its history.  **History** lists
+them, with who made each and when, and shows what each version said.
+**Restore this version** puts it back into the working copy, not onto
+the site: you look at it, and publish it when you are happy.  The
+history itself is never rewritten.  `git log -- pages/<slug>.md
+drafts/<slug>.md` shows the same commits.
+
+### Slugs and tags
+
+**The slug is the file name.**  It follows the title until you type in
+the slug field yourself.  Changing it renames the page in one commit:
+the file moves, its assets move with it, the references to them in the
+body are rewritten, and `site.yaml`'s `nav` follows.
+
+**Tags** are labels on a page, normalized like slugs (`Web Dev` becomes
+`web-dev`).  Each tag gets a page at `/tags/<tag>.html` when the theme
+has a `tags.html` template, which every shipped theme has, and each
+feed item lists its tags.
+
+### The page ID
+
+Every page has an `id` in its front matter: a lowercase version 4 UUID,
+given when the page is created or first published.  It never changes:
+it survives a rename, a restore, unpublishing and publishing again.
+Add-ons such as a comment engine key on it.  Templates see it as
+`.Page.ID`, hooks as `SCRIBE_PAGE_ID`, and the editor shows it with a
+copy button.  Two published pages with the same ID (a file copied by
+hand) fail the build.
+
+### Search and the page list
+
+The search field finds the pages whose title or text hold every word
+asked for, drafts included.  The page list is last edited first, and
+three filters narrow it: the state, the author and the tag.  The
+browser remembers them.
+
+### Markdown
+
+The editor and the builder agree on CommonMark with GFM tables,
+strikethrough and task lists.  Raw HTML is kept as inert text and left
+out of the site; footnotes are not supported.  The editor writes one
+canonical form (`*` bullets, `***` breaks), so hand-written Markdown is
+rewritten on its first save, with the same result on the site.
+
+## Themes
+
+How a site looks is up to its theme: a directory in `themes/`, named by
+`theme:` in `site.yaml`.  Installing one is copying it there and setting
+`theme:`.  A site's copy of a theme is its own: upgrading scribe never
+changes it.  The theme declares the page types an author can pick in
+the editor.
+
+Four themes ship with scribe, all responsive, light and dark (with a
+toggle), and free of any outside font, library or CDN:
+
+| Theme | Where | What | Page types |
+|---|---|---|---|
+| `basic` | `scribe init` | One column; follows the system's light or dark, no script | page |
+| `blog` | `examples/themes/` | A journal: serif column, date in the margin, archive by year | page, wide, plain |
+| `news` | `examples/themes/` | A local paper: the newest story leads, the rest in columns, tags as sections | page, brief, feature |
+| `docs` | `examples/themes/` | A manual: nav sidebar in order, table of contents, previous and next | page, reference, landing |
+
+The packages install the examples in
+`/usr/local/share/examples/scribe/themes/`.  `scribe-themes(5)` is
+everything a theme author needs.
+
+## Hooks
+
+A hook is a program in the content repository's `hooks/`, run on an
+event.  A `pre-publish` or `pre-unpublish` hook may refuse by exiting
+non-zero, and the editor shows what it printed.  A `post-*` hook cannot
+undo what was done, but the editor says when one fails.
+
+`examples/hooks/` has a check before publishing, image sizes for
+`srcset` with ImageMagick, mail on publish, a search index, Pagefind,
+and `run-parts` to run several for one event.  Nothing installs a hook
+into a site: that is the administrator's choice.  `scribe-hooks(8)` is
+the contract.
+
+## The content repository
+
+```
+content/
+├── site.yaml      the site's settings
+├── pages/*.md     the live version of each published page
+├── drafts/*.md    the working copy of each page being written
+├── assets/<slug>/ uploaded files, named <sha8>-<name>.<ext>
+├── themes/<name>/ the theme: theme.yaml, templates/, static/
+├── static/        the site's own files, copied over the theme's
+└── hooks/         pre-publish, pre-unpublish, post-publish, post-build, ...
+```
+
+Pages are Markdown with YAML front matter.  Every save, publish and
+unpublish is one git commit, by the user who made it.
+`docs/AGENTS-content.md` is the guide to writing pages, templates and
+hooks, written to be handed to an LLM.
+
+## Upgrading
+
+- **From before 0.19.0:** sites kept `templates/` and `static/` at the
+  root, which no longer builds.  Move them into `themes/<name>/`, write
+  a `theme.yaml` and set `theme:`; `scribe-themes(5)` has the steps.
+- **From before 0.18.0:** run `scribe page-ids [--dry-run] <content-dir>`
+  once, which gives an ID to every page without one, in one commit,
+  before setting up an add-on that relies on the ID.
+- **Back to 0.17.0 or earlier:** those versions cannot read a page with
+  an `id`, so going back means removing the field.
+
+## Documentation
+
+The manual pages are the reference, and every package installs them:
+
+```
+man scribe             # the commands
+man scribe-serve       # the server, its configuration and the proxy
+man scribe-content     # the content repository and site.yaml
+man scribe-themes      # themes: how a site looks, and how to make one
+man scribe-api         # the HTTP API
+man scribe-hooks       # the hook contract
+```
+
+`man -l man/scribe-serve.8` reads one from the source tree.
+
+The guides in `docs/`:
+
+```
+docs/DESIGN.md               how scribe works, and why
+docs/AGENTS-content.md       writing pages, templates and hooks; written
+                             to be handed to an LLM
+docs/deploy-nginx-fastcgi.md nginx in front of the editor over FastCGI
+docs/CONTRIBUTING.md         working on scribe, and pull requests
+docs/SECURITY.md             reporting a vulnerability
+```
+
+And working samples in `examples/`: `themes/`, `hooks/`, `signet/` and
+`web-servers/`.
+
+## Software bill of materials
+
+Each source archive carries `sbom.spdx.json`, an SPDX 2.3 list of
+everything compiled into scribe: each Go module and each npm package in
+the client, with its version, license and source.  `THIRD-PARTY-NOTICES`
+carries their license texts.  Each release attaches the same file,
+named like the tarball: `scribe-0.20.0.spdx.json` beside
+`scribe-0.20.0.tar.gz`.
+
+## Written by AI
+
+Scribe's code, tests, packaging and documentation were written by an AI
+model: Anthropic's Claude, working through Claude Code.  A person
+directed the work.  They decided what scribe should do and how it should
+behave, reviewed the changes, and used it on real OpenBSD, FreeBSD and
+Linux systems with real browsers.
+
+The tests (`make test`, `make e2e`, the client tests and
+`make themes-check`) are how the behaviour is checked.  Like any
+software, scribe may contain mistakes.  It writes to a git repository
+and to a web server's files on behalf of the people signed in, so read
+`docs/SECURITY.md`, review it before you rely on it, and report
+problems.
+
+## Contributing and security
+
+Pull requests and issues are welcome; `docs/CONTRIBUTING.md` says how.
+Report a security problem privately, as `docs/SECURITY.md` describes.
+
+## License
+
+MIT; see `LICENSE`.  Copyright (c) 2026 Obtuse Networking LLC.  Other
+projects' code keeps its own license; see `THIRD-PARTY-NOTICES`.
+
+<!-- Copyright (c) 2026 Obtuse Networking LLC
+     SPDX-License-Identifier: MIT -->

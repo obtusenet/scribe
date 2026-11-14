@@ -1,0 +1,530 @@
+[
+  {
+    "name": "@milkdown/core",
+    "version": "7.22.3",
+    "license": "MIT",
+    "dir": "node_modules/@milkdown/core"
+  },
+  {
+    "name": "@milkdown/ctx",
+    "version": "7.22.3",
+    "license": "MIT",
+    "dir": "node_modules/@milkdown/ctx"
+  },
+  {
+    "name": "@milkdown/exception",
+    "version": "7.22.3",
+    "license": "MIT",
+    "dir": "node_modules/@milkdown/exception"
+  },
+  {
+    "name": "@milkdown/kit",
+    "version": "7.22.3",
+    "license": "MIT",
+    "dir": "node_modules/@milkdown/kit"
+  },
+  {
+    "name": "@milkdown/plugin-cursor",
+    "version": "7.22.3",
+    "license": "MIT",
+    "dir": "node_modules/@milkdown/plugin-cursor"
+  },
+  {
+    "name": "@milkdown/plugin-history",
+    "version": "7.22.3",
+    "license": "MIT",
+    "dir": "node_modules/@milkdown/plugin-history"
+  },
+  {
+    "name": "@milkdown/plugin-listener",
+    "version": "7.22.3",
+    "license": "MIT",
+    "dir": "node_modules/@milkdown/plugin-listener"
+  },
+  {
+    "name": "@milkdown/preset-commonmark",
+    "version": "7.22.3",
+    "license": "MIT",
+    "dir": "node_modules/@milkdown/preset-commonmark"
+  },
+  {
+    "name": "@milkdown/preset-gfm",
+    "version": "7.22.3",
+    "license": "MIT",
+    "dir": "node_modules/@milkdown/preset-gfm"
+  },
+  {
+    "name": "@milkdown/prose",
+    "version": "7.22.3",
+    "license": "MIT",
+    "dir": "node_modules/@milkdown/prose"
+  },
+  {
+    "name": "@milkdown/transformer",
+    "version": "7.22.3",
+    "license": "MIT",
+    "dir": "node_modules/@milkdown/transformer"
+  },
+  {
+    "name": "@milkdown/utils",
+    "version": "7.22.3",
+    "license": "MIT",
+    "dir": "node_modules/@milkdown/utils"
+  },
+  {
+    "name": "@ocavue/utils",
+    "version": "1.9.0",
+    "license": "MIT",
+    "dir": "node_modules/@ocavue/utils"
+  },
+  {
+    "name": "bail",
+    "version": "2.0.2",
+    "license": "MIT",
+    "dir": "node_modules/bail"
+  },
+  {
+    "name": "ccount",
+    "version": "2.0.1",
+    "license": "MIT",
+    "dir": "node_modules/ccount"
+  },
+  {
+    "name": "decode-named-character-reference",
+    "version": "1.3.0",
+    "license": "MIT",
+    "dir": "node_modules/decode-named-character-reference"
+  },
+  {
+    "name": "devlop",
+    "version": "1.1.0",
+    "license": "MIT",
+    "dir": "node_modules/devlop"
+  },
+  {
+    "name": "escape-string-regexp",
+    "version": "5.0.0",
+    "license": "MIT",
+    "dir": "node_modules/escape-string-regexp"
+  },
+  {
+    "name": "extend",
+    "version": "3.0.2",
+    "license": "MIT",
+    "dir": "node_modules/extend"
+  },
+  {
+    "name": "is-plain-obj",
+    "version": "4.1.0",
+    "license": "MIT",
+    "dir": "node_modules/is-plain-obj"
+  },
+  {
+    "name": "lodash-es",
+    "version": "4.18.1",
+    "license": "MIT",
+    "dir": "node_modules/lodash-es"
+  },
+  {
+    "name": "longest-streak",
+    "version": "3.1.0",
+    "license": "MIT",
+    "dir": "node_modules/longest-streak"
+  },
+  {
+    "name": "markdown-table",
+    "version": "3.0.4",
+    "license": "MIT",
+    "dir": "node_modules/markdown-table"
+  },
+  {
+    "name": "mdast-util-definitions",
+    "version": "6.0.0",
+    "license": "MIT",
+    "dir": "node_modules/mdast-util-definitions"
+  },
+  {
+    "name": "mdast-util-find-and-replace",
+    "version": "3.0.3",
+    "license": "MIT",
+    "dir": "node_modules/mdast-util-find-and-replace"
+  },
+  {
+    "name": "mdast-util-from-markdown",
+    "version": "2.1.0",
+    "license": "MIT",
+    "dir": "node_modules/mdast-util-from-markdown"
+  },
+  {
+    "name": "mdast-util-gfm",
+    "version": "3.1.0",
+    "license": "MIT",
+    "dir": "node_modules/mdast-util-gfm"
+  },
+  {
+    "name": "mdast-util-gfm-autolink-literal",
+    "version": "2.0.1",
+    "license": "MIT",
+    "dir": "node_modules/mdast-util-gfm-autolink-literal"
+  },
+  {
+    "name": "mdast-util-gfm-footnote",
+    "version": "2.1.0",
+    "license": "MIT",
+    "dir": "node_modules/mdast-util-gfm-footnote"
+  },
+  {
+    "name": "mdast-util-gfm-strikethrough",
+    "version": "2.0.1",
+    "license": "MIT",
+    "dir": "node_modules/mdast-util-gfm-strikethrough"
+  },
+  {
+    "name": "mdast-util-gfm-table",
+    "version": "2.0.0",
+    "license": "MIT",
+    "dir": "node_modules/mdast-util-gfm-table"
+  },
+  {
+    "name": "mdast-util-gfm-task-list-item",
+    "version": "2.0.0",
+    "license": "MIT",
+    "dir": "node_modules/mdast-util-gfm-task-list-item"
+  },
+  {
+    "name": "mdast-util-phrasing",
+    "version": "4.1.0",
+    "license": "MIT",
+    "dir": "node_modules/mdast-util-phrasing"
+  },
+  {
+    "name": "mdast-util-to-markdown",
+    "version": "2.2.0",
+    "license": "MIT",
+    "dir": "node_modules/mdast-util-to-markdown"
+  },
+  {
+    "name": "mdast-util-to-string",
+    "version": "4.0.0",
+    "license": "MIT",
+    "dir": "node_modules/mdast-util-to-string"
+  },
+  {
+    "name": "micromark",
+    "version": "4.0.3",
+    "license": "MIT",
+    "dir": "node_modules/micromark"
+  },
+  {
+    "name": "micromark-core-commonmark",
+    "version": "2.0.4",
+    "license": "MIT",
+    "dir": "node_modules/micromark-core-commonmark"
+  },
+  {
+    "name": "micromark-extension-gfm",
+    "version": "3.0.0",
+    "license": "MIT",
+    "dir": "node_modules/micromark-extension-gfm"
+  },
+  {
+    "name": "micromark-extension-gfm-autolink-literal",
+    "version": "2.1.0",
+    "license": "MIT",
+    "dir": "node_modules/micromark-extension-gfm-autolink-literal"
+  },
+  {
+    "name": "micromark-extension-gfm-footnote",
+    "version": "2.1.0",
+    "license": "MIT",
+    "dir": "node_modules/micromark-extension-gfm-footnote"
+  },
+  {
+    "name": "micromark-extension-gfm-strikethrough",
+    "version": "2.1.0",
+    "license": "MIT",
+    "dir": "node_modules/micromark-extension-gfm-strikethrough"
+  },
+  {
+    "name": "micromark-extension-gfm-table",
+    "version": "2.1.2",
+    "license": "MIT",
+    "dir": "node_modules/micromark-extension-gfm-table"
+  },
+  {
+    "name": "micromark-extension-gfm-task-list-item",
+    "version": "2.1.0",
+    "license": "MIT",
+    "dir": "node_modules/micromark-extension-gfm-task-list-item"
+  },
+  {
+    "name": "micromark-factory-destination",
+    "version": "2.0.1",
+    "license": "MIT",
+    "dir": "node_modules/micromark-factory-destination"
+  },
+  {
+    "name": "micromark-factory-label",
+    "version": "2.0.1",
+    "license": "MIT",
+    "dir": "node_modules/micromark-factory-label"
+  },
+  {
+    "name": "micromark-factory-space",
+    "version": "2.1.0",
+    "license": "MIT",
+    "dir": "node_modules/micromark-factory-space"
+  },
+  {
+    "name": "micromark-factory-title",
+    "version": "2.0.1",
+    "license": "MIT",
+    "dir": "node_modules/micromark-factory-title"
+  },
+  {
+    "name": "micromark-factory-whitespace",
+    "version": "2.0.1",
+    "license": "MIT",
+    "dir": "node_modules/micromark-factory-whitespace"
+  },
+  {
+    "name": "micromark-util-character",
+    "version": "2.1.1",
+    "license": "MIT",
+    "dir": "node_modules/micromark-util-character"
+  },
+  {
+    "name": "micromark-util-chunked",
+    "version": "2.0.1",
+    "license": "MIT",
+    "dir": "node_modules/micromark-util-chunked"
+  },
+  {
+    "name": "micromark-util-classify-character",
+    "version": "2.0.1",
+    "license": "MIT",
+    "dir": "node_modules/micromark-util-classify-character"
+  },
+  {
+    "name": "micromark-util-combine-extensions",
+    "version": "2.0.1",
+    "license": "MIT",
+    "dir": "node_modules/micromark-util-combine-extensions"
+  },
+  {
+    "name": "micromark-util-decode-numeric-character-reference",
+    "version": "2.0.2",
+    "license": "MIT",
+    "dir": "node_modules/micromark-util-decode-numeric-character-reference"
+  },
+  {
+    "name": "micromark-util-decode-string",
+    "version": "2.0.1",
+    "license": "MIT",
+    "dir": "node_modules/micromark-util-decode-string"
+  },
+  {
+    "name": "micromark-util-edit-map",
+    "version": "1.0.0",
+    "license": "MIT",
+    "dir": "node_modules/micromark-util-edit-map"
+  },
+  {
+    "name": "micromark-util-html-tag-name",
+    "version": "2.0.1",
+    "license": "MIT",
+    "dir": "node_modules/micromark-util-html-tag-name"
+  },
+  {
+    "name": "micromark-util-normalize-identifier",
+    "version": "2.0.1",
+    "license": "MIT",
+    "dir": "node_modules/micromark-util-normalize-identifier"
+  },
+  {
+    "name": "micromark-util-resolve-all",
+    "version": "2.0.1",
+    "license": "MIT",
+    "dir": "node_modules/micromark-util-resolve-all"
+  },
+  {
+    "name": "micromark-util-subtokenize",
+    "version": "2.1.0",
+    "license": "MIT",
+    "dir": "node_modules/micromark-util-subtokenize"
+  },
+  {
+    "name": "orderedmap",
+    "version": "2.1.1",
+    "license": "MIT",
+    "dir": "node_modules/orderedmap"
+  },
+  {
+    "name": "prosemirror-commands",
+    "version": "1.7.2",
+    "license": "MIT",
+    "dir": "node_modules/prosemirror-commands"
+  },
+  {
+    "name": "prosemirror-drop-indicator",
+    "version": "0.1.4",
+    "license": "MIT",
+    "dir": "node_modules/prosemirror-drop-indicator"
+  },
+  {
+    "name": "prosemirror-gapcursor",
+    "version": "1.4.1",
+    "license": "MIT",
+    "dir": "node_modules/prosemirror-gapcursor"
+  },
+  {
+    "name": "prosemirror-history",
+    "version": "1.5.1",
+    "license": "MIT",
+    "dir": "node_modules/prosemirror-history"
+  },
+  {
+    "name": "prosemirror-inputrules",
+    "version": "1.5.1",
+    "license": "MIT",
+    "dir": "node_modules/prosemirror-inputrules"
+  },
+  {
+    "name": "prosemirror-keymap",
+    "version": "1.2.3",
+    "license": "MIT",
+    "dir": "node_modules/prosemirror-keymap"
+  },
+  {
+    "name": "prosemirror-model",
+    "version": "1.25.12",
+    "license": "MIT",
+    "dir": "node_modules/prosemirror-model"
+  },
+  {
+    "name": "prosemirror-safari-ime-span",
+    "version": "1.0.2",
+    "license": "MIT",
+    "dir": "node_modules/prosemirror-safari-ime-span"
+  },
+  {
+    "name": "prosemirror-schema-list",
+    "version": "1.5.1",
+    "license": "MIT",
+    "dir": "node_modules/prosemirror-schema-list"
+  },
+  {
+    "name": "prosemirror-state",
+    "version": "1.4.4",
+    "license": "MIT",
+    "dir": "node_modules/prosemirror-state"
+  },
+  {
+    "name": "prosemirror-tables",
+    "version": "1.8.5",
+    "license": "MIT",
+    "dir": "node_modules/prosemirror-tables"
+  },
+  {
+    "name": "prosemirror-transform",
+    "version": "1.12.2",
+    "license": "MIT",
+    "dir": "node_modules/prosemirror-transform"
+  },
+  {
+    "name": "prosemirror-view",
+    "version": "1.42.6",
+    "license": "MIT",
+    "dir": "node_modules/prosemirror-view"
+  },
+  {
+    "name": "remark-gfm",
+    "version": "4.0.1",
+    "license": "MIT",
+    "dir": "node_modules/remark-gfm"
+  },
+  {
+    "name": "remark-inline-links",
+    "version": "7.0.0",
+    "license": "MIT",
+    "dir": "node_modules/remark-inline-links"
+  },
+  {
+    "name": "remark-parse",
+    "version": "11.0.0",
+    "license": "MIT",
+    "dir": "node_modules/remark-parse"
+  },
+  {
+    "name": "remark-stringify",
+    "version": "11.0.0",
+    "license": "MIT",
+    "dir": "node_modules/remark-stringify"
+  },
+  {
+    "name": "rope-sequence",
+    "version": "1.3.4",
+    "license": "MIT",
+    "dir": "node_modules/rope-sequence"
+  },
+  {
+    "name": "trough",
+    "version": "2.2.0",
+    "license": "MIT",
+    "dir": "node_modules/trough"
+  },
+  {
+    "name": "unified",
+    "version": "11.0.5",
+    "license": "MIT",
+    "dir": "node_modules/unified"
+  },
+  {
+    "name": "unist-util-is",
+    "version": "6.0.1",
+    "license": "MIT",
+    "dir": "node_modules/unist-util-is"
+  },
+  {
+    "name": "unist-util-stringify-position",
+    "version": "4.0.0",
+    "license": "MIT",
+    "dir": "node_modules/unist-util-stringify-position"
+  },
+  {
+    "name": "unist-util-visit",
+    "version": "5.1.0",
+    "license": "MIT",
+    "dir": "node_modules/unist-util-visit"
+  },
+  {
+    "name": "unist-util-visit-parents",
+    "version": "6.0.2",
+    "license": "MIT",
+    "dir": "node_modules/unist-util-visit-parents"
+  },
+  {
+    "name": "vfile",
+    "version": "6.0.3",
+    "license": "MIT",
+    "dir": "node_modules/vfile"
+  },
+  {
+    "name": "vfile-message",
+    "version": "4.0.3",
+    "license": "MIT",
+    "dir": "node_modules/vfile-message"
+  },
+  {
+    "name": "w3c-keyname",
+    "version": "2.2.8",
+    "license": "MIT",
+    "dir": "node_modules/w3c-keyname"
+  },
+  {
+    "name": "zwitch",
+    "version": "2.0.4",
+    "license": "MIT",
+    "dir": "node_modules/zwitch"
+  }
+]

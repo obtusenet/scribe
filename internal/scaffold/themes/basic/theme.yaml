@@ -1,0 +1,11 @@
+# Copyright (c) 2026 Obtuse Networking LLC
+# SPDX-License-Identifier: MIT
+
+# The theme scribe init installs: one column, one page type, and the
+# browser's light or dark mode.  See scribe-themes(5).
+name: Basic
+description: A plain single column. Small enough to read in one sitting, and a start for a theme of your own.
+types:
+  - name: page
+    label: Page
+    description: A page with its title, date and tags.

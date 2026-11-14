@@ -1,0 +1,49 @@
+{{- /* Copyright (c) 2026 Obtuse Networking LLC. SPDX-License-Identifier: MIT */ -}}
+<!DOCTYPE html>
+<html lang="{{.Site.Language}}">
+<head>
+{{template "head" .}}
+<title>Contents – {{.Site.Title}}</title>
+</head>
+<body class="type-contents">
+{{template "topbar" .}}
+<div class="frame">
+<details class="nav-fold">
+  <summary>Pages of this manual</summary>
+  {{template "navlist-contents" .}}
+</details>
+<aside class="sidebar" aria-label="Pages of this manual">
+  {{template "search"}}
+  {{template "navlist-contents" .}}
+</aside>
+<main id="main">
+<article class="doc">
+<header class="doc-head"><h1>{{.Site.Title}}</h1></header>
+{{with .Nav}}<ol class="chapters-list">
+{{- range .}}
+  <li><a href="/{{.Slug}}.html">{{template "name" .}}</a>{{with .Description}}<p>{{.}}</p>{{end}}</li>
+{{- end}}
+</ol>{{else}}<p class="none">Nothing is in the nav yet. List the pages of the manual, in order, under nav: in site.yaml.</p>{{end}}
+
+{{/* The pages that are not in the nav. */}}
+{{$others := false}}
+{{- range $p := .Pages}}{{$in := false}}{{range $.Nav}}{{if eq .Slug $p.Slug}}{{$in = true}}{{end}}{{end}}{{if not $in}}{{$others = true}}{{end}}{{end}}
+{{- if $others}}<section class="others">
+<h2>Other pages</h2>
+<ul>
+{{- range $p := .Pages}}{{$in := false}}{{range $.Nav}}{{if eq .Slug $p.Slug}}{{$in = true}}{{end}}{{end}}{{if not $in}}
+  <li><a href="/{{$p.Slug}}.html">{{template "name" $p}}</a>{{with $p.Description}} <span>{{.}}</span>{{end}}</li>
+{{- end}}{{end}}
+</ul>
+</section>{{end}}
+
+{{with .Tags}}<section class="others">
+<h2>Topics</h2>
+<p class="topics">{{range $i, $t := .}}{{if $i}}, {{end}}<a href="/tags/{{$t}}.html">{{$t}}</a>{{end}}</p>
+</section>{{end}}
+</article>
+</main>
+</div>
+{{template "footer" .}}
+</body>
+</html>

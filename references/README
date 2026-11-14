@@ -1,0 +1,7 @@
+Material from outside sources that scribe is written against.  Not
+shipped in packages.
+
+SIGNET-API.md
+    Signet's HTTP API contract, version 0.13.25 (signet-api(7) in
+    markdown form).  From the signet repository; copied 2026-11-07.
+    Supersedes the 0.5.2 copy scribe 0.9.0 was written against.

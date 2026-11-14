@@ -1,0 +1,16 @@
+# Copyright (c) 2026 Obtuse Networking LLC
+# SPDX-License-Identifier: MIT
+
+# The docs theme.  See scribe-themes(5).
+name: Docs
+description: A manual. The pages of the nav in a sidebar, in order, a table of contents on each page, and previous and next.
+types:
+  - name: page
+    label: Document
+    description: A page of the manual, with its table of contents.
+  - name: reference
+    label: Reference
+    description: The full width of the screen and no table of contents, for wide tables.
+  - name: landing
+    label: Landing
+    description: The front of a manual, with no sidebar; the pages of the nav are listed under it.

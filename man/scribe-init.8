@@ -1,0 +1,76 @@
+.\" Copyright (c) 2026 Obtuse Networking LLC
+.\" SPDX-License-Identifier: MIT
+.\" $OpenBSD: man,scribe-init 8
+.Dd $Mdocdate$
+.Dt SCRIBE-INIT 8
+.Os
+.Sh NAME
+.Nm scribe-init
+.Nd create a new content repository
+.Sh SYNOPSIS
+.Nm scribe-init
+.Op Fl force
+.Op Fl content Ar dir
+.Op Ar dir
+.Sh DESCRIPTION
+.Nm
+creates a content repository in the given directory, or in
+.Pa content
+in the current directory if no directory is given.
+.Pp
+The directory can be named with
+.Fl content
+or given as the one argument; the two are the same thing, and giving
+both is an error unless they say the same thing.
+.Pp
+The new repository contains the directory layout, the theme
+.Cm basic
+in
+.Pa themes/basic ,
+named by
+.Cm theme
+in
+.Pa site.yaml ,
+a sample page and an initial git commit.
+.Nm
+says which theme it installed; to use another, copy it into
+.Pa themes
+and set
+.Cm theme
+.Pq Xr scribe-themes 5 .
+It is ready to be served by
+.Xr scribe-serve 8
+or built by
+.Xr scribe-build 8
+without further configuration.
+.Pp
+The command refuses to write into a directory that is not empty, unless
+.Fl force
+is given.
+.Sh OPTIONS
+.Bl -tag -width Ds
+.It Fl content Ar dir
+The content repository to create.
+The default is
+.Pa content
+in the current directory.
+.It Fl force
+Write into a directory that is not empty, overwriting what is there.
+.El
+.Sh EXAMPLES
+Create a repository and serve it:
+.Bd -literal -offset indent
+scribe-init /var/www/scribe/content
+scribe-serve -content /var/www/scribe/content -out /var/www/scribe/site-out
+.Ed
+.Pp
+Name the directory with the flag instead:
+.Bd -literal -offset indent
+scribe-init -content /var/www/scribe/content
+.Ed
+.Sh SEE ALSO
+.Xr scribe 1 ,
+.Xr scribe-content 5 ,
+.Xr scribe-themes 5 ,
+.Xr scribe-build 8 ,
+.Xr scribe-serve 8

@@ -1,0 +1,7 @@
+scribe is a small web application for editing Markdown pages in a
+browser, keeping every change in git, and publishing them into a static
+site that the same program builds.
+
+The package installs the program, its manual pages, the example themes,
+hooks and proxy configurations, a sample configuration and an rc script.
+It does not make a site or start the service.

@@ -1,0 +1,44 @@
+#!/bin/sh
+# Copyright (c) 2026 Obtuse Networking LLC
+# SPDX-License-Identifier: MIT
+#
+# run-parts: run every hook in hooks/<event>.d/, in name order.
+#
+# One file answers an event (scribe-hooks(8)).  To have several — the
+# image sizes and a check before a publish, the search index and
+# Pagefind after a build — install this as the event and put the hooks
+# in the directory of that name:
+#
+#   cp run-parts hooks/pre-publish
+#   mkdir hooks/pre-publish.d
+#   cp pre-publish-check hooks/pre-publish.d/10-check
+#   cp pre-publish-image-sizes hooks/pre-publish.d/20-image-sizes
+#
+# Each is run with the same environment.  For a pre-* event the first
+# that fails stops the rest and refuses, with what it said; for a
+# post-* event all of them are run, and it fails if any did.  Files that
+# are not executable, or whose names have a dot (editor backups,
+# README.txt), are skipped.
+
+set -u
+dir="hooks/${SCRIBE_EVENT:?SCRIBE_EVENT is not set}.d"
+[ -d "$dir" ] || exit 0
+
+status=0
+for hook in "$dir"/*; do
+	name=${hook##*/}
+	case $name in
+	*.*) continue ;;
+	esac
+	[ -f "$hook" ] && [ -x "$hook" ] || continue
+	"$hook"
+	rc=$?
+	if [ $rc -ne 0 ]; then
+		case $SCRIBE_EVENT in
+		pre-*) exit $rc ;;
+		esac
+		echo "run-parts: $name failed ($rc)" >&2
+		status=1
+	fi
+done
+exit $status

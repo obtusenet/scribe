@@ -1,0 +1,18 @@
+{{- /* Copyright (c) 2026 Obtuse Networking LLC. SPDX-License-Identifier: MIT */ -}}
+<!DOCTYPE html>
+<html lang="{{.Site.Language}}">
+<head>
+{{template "head" .}}
+<title>{{.Tag}} – {{.Site.Title}}</title>
+</head>
+<body>
+{{template "masthead" .}}
+<main id="main" class="front">
+<header class="section-head"><h1>{{.Tag}}</h1></header>
+<section class="columns" aria-label="Stories in {{.Tag}}">
+{{range .Pages}}{{template "card" .}}
+{{end}}</section>
+</main>
+{{template "footer" .}}
+</body>
+</html>

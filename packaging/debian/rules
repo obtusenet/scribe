@@ -1,0 +1,69 @@
+#!/usr/bin/make -f
+# Copyright (c) 2026 Obtuse Networking LLC
+# SPDX-License-Identifier: MIT
+#
+# scribe builds from the vendored Go modules and the built client, with
+# no network: GOFLAGS=-mod=vendor, GOPROXY=off, and Debian's Go 1.26
+# from trixie-backports (GOTOOLCHAIN=local).  trixie's own Go is 1.24,
+# which no longer gets security fixes.  The tests run before the build, as in the other packages.
+# The binary is linked with Debian's linker flags (relro, now).
+
+export DH_GOLANG_INSTALL_ALL := 0
+export GOFLAGS := -mod=vendor -trimpath
+export GOPROXY := off
+export GOTOOLCHAIN := local
+export PATH := /usr/lib/go-1.26/bin:$(PATH)
+export GOCACHE := $(CURDIR)/debian/.gocache
+export GOPATH := $(CURDIR)/debian/.gopath
+export DEB_BUILD_MAINT_OPTIONS := hardening=+all
+
+VERSION := $(shell sed -n 's/^var Version = "\(.*\)"$$/\1/p' internal/version/version.go)
+LDFLAGS := -X github.com/obtusenet/scribe/internal/version.Version=$(VERSION)
+D := $(CURDIR)/debian/scribe
+EX := $(D)/usr/share/doc/scribe/examples
+
+%:
+	dh $@
+
+# The source has a Makefile for development; it is not used here.
+override_dh_auto_clean:
+	rm -rf debian/.gocache debian/.gopath debian/build
+
+override_dh_auto_test:
+	go test ./...
+
+override_dh_auto_build:
+	go build -buildmode=pie -o debian/build/scribe \
+		-ldflags "$(LDFLAGS) -linkmode=external -extldflags '$(shell dpkg-buildflags --get LDFLAGS)'" \
+		./cmd/scribe
+	sh scripts/sample-config.sh 127.0.0.1:8080 /var/lib/scribe/content \
+		/var/lib/scribe/site-out > debian/build/scribe.yaml
+
+override_dh_auto_install:
+	install -D -m 0755 debian/build/scribe $(D)/usr/bin/scribe
+	install -D -m 0644 debian/build/scribe.yaml $(D)/etc/scribe/scribe.yaml
+	install -d $(EX)/hooks $(EX)/signet $(EX)/web-servers
+	install -m 0644 examples/web-servers/Caddyfile examples/web-servers/nginx.conf $(EX)/web-servers/
+	install -m 0644 debian/build/scribe.yaml $(EX)/scribe.yaml
+	cd examples/hooks && install -m 0755 run-parts pre-publish-check \
+		pre-publish-image-sizes post-publish-notify post-build-search-index \
+		post-build-pagefind $(EX)/hooks/
+	install -m 0644 examples/hooks/site-search.js $(EX)/hooks/
+	install -m 0755 examples/signet/signet-claims-roles.sh $(EX)/signet/
+	install -m 0644 examples/signet/scribe-roles.csv $(EX)/signet/
+	cd examples && find themes -type d -exec install -d $(EX)/{} \; && \
+		find themes -type f -exec install -m 0644 {} $(EX)/{} \;
+
+# Installed, not enabled and not started: the site and the proxy come
+# first, and enabling it is the administrator's choice.
+override_dh_installsystemd:
+	dh_installsystemd --no-enable --no-start --name=scribe
+	dh_installsystemd --no-enable --no-start --name=scribe@
+
+# The examples' scripts keep their execute bit, so a copy is a hook.
+override_dh_fixperms:
+	dh_fixperms -X/usr/share/doc/scribe/examples
+
+# Go writes compressed DWARF, which dwz cannot read; dh-golang skips it
+# the same way.
+override_dh_dwz:

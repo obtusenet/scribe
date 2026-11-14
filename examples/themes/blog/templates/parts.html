@@ -1,0 +1,79 @@
+{{- /* Copyright (c) 2026 Obtuse Networking LLC. SPDX-License-Identifier: MIT */ -}}
+{{/* The pieces the blog theme's pages share.  Not a page type: theme.yaml
+     does not declare it. */}}
+
+{{define "head"}}<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<script>try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="alternate" type="application/rss+xml" title="{{.Site.Title}}" href="/feed.xml">
+<link rel="stylesheet" href="/blog.css">
+<script src="/blog.js" defer></script>
+<script src="/site-search.js" defer></script>{{end}}
+
+{{/* A page's name: its title, or its slug when it has none. */}}
+{{define "name"}}{{if .Title}}{{.Title}}{{else}}{{.Slug}}{{end}}{{end}}
+
+{{define "masthead"}}<a class="skip" href="#main">Skip to the content</a>
+<header class="masthead">
+  <a class="site-name" href="/">{{.Site.Title}}</a>
+  <button type="button" class="scheme" data-theme-toggle hidden>Auto</button>
+  {{with .Nav}}<nav aria-label="Site">
+    {{range .}}<a href="/{{.Slug}}.html">{{template "name" .}}</a>
+    {{end}}</nav>{{end}}
+</header>{{end}}
+
+{{define "footer"}}<footer class="colophon">
+  <form class="search" data-search hidden role="search">
+    <label for="q">Search this site</label>
+    <input id="q" type="search" data-site-search autocomplete="off">
+    <ul data-site-search-results></ul>
+  </form>
+  <p>{{.Site.Title}}{{with .Site.Author}}, by {{.}}{{end}}. <a href="/feed.xml">Follow by RSS</a>.</p>
+</footer>{{end}}
+
+{{/* The archive: posts newest first, under the year they were written.
+     Undated posts come last, under no year. */}}
+{{define "archive"}}<ol class="archive">
+{{- $year := "-"}}
+{{- range .}}
+{{- $y := ""}}{{if not .Date.IsZero}}{{$y = .Date.Format "2006"}}{{end}}
+{{- if ne $y $year}}{{$year = $y}}
+<li class="year"><h2>{{if $y}}{{$y}}{{else}}Undated{{end}}</h2></li>
+{{- end}}
+<li class="entry">
+  <a href="/{{.Slug}}.html">{{template "name" .}}</a>
+  {{- if not .Date.IsZero}} <time datetime="{{date .Date}}">{{.Date.Format "2 Jan"}}</time>{{end}}
+  {{- with .Description}}<p>{{.}}</p>{{end}}
+</li>
+{{- else}}
+<li class="none">Nothing is published yet. The first post you publish appears here.</li>
+{{- end}}
+</ol>{{end}}
+
+{{/* A post: the shared body of page and wide. */}}
+{{define "post"}}<article class="post{{with .Page.Template}} type-{{.}}{{end}}">
+  <header class="post-head">
+    {{- if not .Page.Date.IsZero}}
+    <time class="when" datetime="{{date .Page.Date}}">{{.Page.Date.Format "2 January 2006"}}</time>
+    {{- end}}
+    {{- with .Page.Title}}
+    <h1>{{.}}</h1>
+    {{- end}}
+    {{- with .Page.Description}}
+    <p class="dek">{{.}}</p>
+    {{- end}}
+    {{- with .Page.Author}}
+    <p class="byline">{{.}}</p>
+    {{- end}}
+  </header>
+  <div class="prose">
+{{.Page.Content}}
+  </div>
+  {{- with .Page.Tags}}
+  <footer class="filed">
+    <span>Filed under</span>
+    <ul>{{range .}}<li><a href="/tags/{{.}}.html">{{.}}</a></li>{{end}}</ul>
+  </footer>
+  {{- end}}
+</article>{{end}}

@@ -1,0 +1,16 @@
+# Copyright (c) 2026 Obtuse Networking LLC
+# SPDX-License-Identifier: MIT
+
+# The blog theme.  See scribe-themes(5).
+name: Blog
+description: A writer's journal. One serif column, the date hung in the margin, an archive by year.
+types:
+  - name: page
+    label: Post
+    description: A post, with its date, author and tags.
+  - name: wide
+    label: Long read
+    description: A post whose images, tables and code run wider than the text.
+  - name: plain
+    label: Plain page
+    description: No date, byline or tags. For About, Contact and the like.

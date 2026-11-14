@@ -1,0 +1,16 @@
+# Copyright (c) 2026 Obtuse Networking LLC
+# SPDX-License-Identifier: MIT
+
+# The news theme.  See scribe-themes(5).
+name: News
+description: A local paper. The newest story leads the front page, the rest follow in columns, and each tag is a section.
+types:
+  - name: page
+    label: Story
+    description: A story with a headline, a byline and a date. Start it with an image to make that its lead picture.
+  - name: brief
+    label: Brief
+    description: A short item, set small, with no lead picture.
+  - name: feature
+    label: Feature
+    description: A big headline over the opening; an image the story starts with runs the full width of the screen.

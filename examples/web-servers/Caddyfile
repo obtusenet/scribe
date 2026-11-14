@@ -1,0 +1,174 @@
+# Copyright (c) 2026 Obtuse Networking LLC
+# SPDX-License-Identifier: MIT
+
+# Caddy configuration for scribe.
+#
+# Caddy terminates TLS and guards the editors. Two kinds of
+# authentication are described here: a password file, which Caddy checks
+# itself and passes on in X-Forwarded-User; and signet, an authentication
+# service whose session cookie the editor checks for itself, and whose
+# pages are served from the same port so that a visitor can be sent back
+# to where they were. The scribe server only listens on localhost.
+#
+#   1. hash the passwords:  caddy hash-password --plaintext 'secret'
+#   2. put the hashes below
+#   3. caddy validate --config /etc/caddy/Caddyfile
+#
+# The scribe app serves the client at "/" and the API at "/api/...", so the
+# whole app is proxied as one unit.  By default it needs its own hostname
+# (or port): proxying it under a path prefix ("/editor/*") would break the
+# client's API calls, because the app's routes are absolute.  If it must
+# share a host, set "base_path: /editor" in scribe.yaml and proxy the
+# "/editor/*" prefix unchanged; the client's assets and API follow it.
+#
+# The access logs go to /var/log/caddy, which must exist and be writable
+# by the user Caddy runs as:
+#
+#	install -d -o _caddy -g _caddy /var/log/caddy
+#
+# They are created mode 0644 so that the administrator can read them
+# without being a member of the _caddy group.  Caddy creates a log file
+# only if it can write it, so the files have to belong to the user it
+# runs as — a file left behind by a `caddy validate` run as root will
+# stop the server from starting.
+
+# ---------------------------------------------------------------------------
+# Plain HTTP on two ports, for a test host.
+#
+# Two sites are served here, each with its own editor on the port above
+# it:
+#
+#   8080  the test site, /var/www/scribe
+#   8090  a second site, /var/www/site2
+#
+# A second site needs a second scribe instance: on OpenBSD, a link to
+# the package's rc script (ln -s scribe /etc/rc.d/scribe2).
+# ---------------------------------------------------------------------------
+
+# The uploads, on the public site.  The editor serves a page's uploads
+# with a sandbox, because an SVG can carry script; the build copies them
+# into the site under /assets/, and here they get the same treatment.  An
+# <img> still shows the SVG, but opened on its own it runs nothing.
+# This matters most when the site and the editor share a host (base_path),
+# where a script in an SVG would run with the editor's origin; import it
+# in every site block either way.  nosniff keeps a browser from reading
+# any upload as something more active than its type.
+(uploads) {
+	header /assets/* X-Content-Type-Options nosniff
+	@upload_svg path_regexp (?i)^/assets/.+\.svg$
+	header @upload_svg Content-Security-Policy "sandbox; default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; frame-ancestors 'none'"
+}
+
+:8080 {
+	log {
+		output file /var/log/caddy/site.log {
+			mode 0644
+		}
+	}
+	import uploads
+	root * /var/www/scribe/site-out
+	file_server
+}
+
+# Signet's own URIs.  Exact paths for the pages so an app route of the
+# same name is not shadowed, prefixes for the WebAuthn and email-PIN
+# callbacks, and the one static file the login page loads.
+(signet) {
+	@signet path /login /logout /session /recover /register /account
+	handle @signet {
+		reverse_proxy 127.0.0.1:9090
+	}
+
+	handle /webauthn/* {
+		reverse_proxy 127.0.0.1:9090
+	}
+
+	handle /email-pin/* {
+		reverse_proxy 127.0.0.1:9090
+	}
+
+	handle /static/js/webauthn.js {
+		reverse_proxy 127.0.0.1:9090
+	}
+}
+
+:8081 {
+	log {
+		output file /var/log/caddy/editor.log {
+			mode 0644
+		}
+	}
+
+	# The login page and signet's endpoints are signet's, not the
+	# editor's.  They have to be reachable without a session, or nobody
+	# could sign in, and they have to be on the same host as the editor:
+	# signet only sends a visitor back to an address whose host is its
+	# own.
+	import signet
+
+	handle {
+		# Everything else is the editor.  It checks the session cookie
+		# with signet itself, as a registered client of signet's
+		# /api/v1/validate at 127.0.0.1:9090 (not through this proxy),
+		# and takes the identity from the answer, so
+		# nothing has to be checked twice.  A visitor with no session is
+		# sent to the login page with the address to come back to, and
+		# the editor is never reachable except through this proxy.
+		reverse_proxy 127.0.0.1:8088
+	}
+}
+
+:8090 {
+	log {
+		output file /var/log/caddy/site2.log {
+			mode 0644
+		}
+	}
+	import uploads
+	root * /var/www/site2/site-out
+	file_server
+}
+
+:8091 {
+	log {
+		output file /var/log/caddy/site2-editor.log {
+			mode 0644
+		}
+	}
+	basic_auth {
+		alice $2a$14$REPLACE.WITH.THE.OUTPUT.OF.CADDY.HASH-PASSWORD
+	}
+	reverse_proxy 127.0.0.1:8098 {
+		header_up X-Forwarded-User {http.auth.user.id}
+	}
+}
+
+# ---------------------------------------------------------------------------
+# With DNS and TLS — uncomment and adapt. Caddy obtains and renews the
+# certificate automatically once the hostname resolves to this host.
+# ---------------------------------------------------------------------------
+#
+# example.com {
+# 	log {
+# 		output file /var/log/caddy/site.log {
+# 			mode 0644
+# 		}
+# 	}
+# 	import uploads
+# 	root * /var/www/scribe/site-out
+# 	file_server
+# }
+#
+# edit.example.com {
+# 	log {
+# 		output file /var/log/caddy/editor.log {
+# 			mode 0644
+# 		}
+# 	}
+# 	basic_auth {
+# 		alice $2a$14$REPLACE.WITH.A.REAL.HASH.aaaaaaaaaaaaaaaaaaaaaaa
+# 	}
+# 	reverse_proxy 127.0.0.1:8088 {
+# 		header_up X-Forwarded-User {http.auth.user.id}
+# 	}
+# }

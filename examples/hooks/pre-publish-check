@@ -1,0 +1,34 @@
+#!/bin/sh
+# Copyright (c) 2026 Obtuse Networking LLC
+# SPDX-License-Identifier: MIT
+#
+# pre-publish-check: refuse a page that is not ready.
+#
+# A pre-publish hook (scribe-hooks(8)): exit 0 publishes, anything else
+# refuses, and what it prints is what the editor shows.  This one
+# checks the file that would go live, $SCRIBE_PAGE:
+#
+#   - it has a title;
+#   - every file of the page's own it links to (/assets/<slug>/...) is
+#     in the repository.
+#
+# Add the rules of the site the same way.
+
+set -u
+page=${SCRIBE_PAGE:?SCRIBE_PAGE is not set}
+slug=${SCRIBE_SLUG:?SCRIBE_SLUG is not set}
+
+if [ -z "${SCRIBE_TITLE:-}" ]; then
+	echo "the page has no title"
+	exit 1
+fi
+
+missing=$(grep -o "/assets/$slug/[A-Za-z0-9._-]*" "$page" | sort -u |
+    while read -r ref; do
+	[ -f ".$ref" ] || printf ' %s' "${ref##*/}"
+    done)
+if [ -n "$missing" ]; then
+	echo "the page links to files that are not there:$missing"
+	exit 1
+fi
+exit 0

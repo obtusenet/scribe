@@ -1,0 +1,248 @@
+.\" Copyright (c) 2026 Obtuse Networking LLC
+.\" SPDX-License-Identifier: MIT
+.Dd $Mdocdate$
+.Dt SCRIBE-HOOKS 8
+.Os
+.Sh NAME
+.Nm scribe-hooks
+.Nd extend scribe with external programs
+.Sh DESCRIPTION
+A hook is an executable program in the
+.Pa hooks
+directory of the content repository.
+When an event happens,
+.Nm scribe-serve 8
+runs the program of that name, if it exists.
+.Pp
+Hooks are how the system grows without becoming bigger: checking a page
+before it goes live, making the sizes of its images, generating a search
+index, mailing the readers, publishing to another host.
+.Pp
+A
+.Pa pre-*
+hook decides: it runs before the operation, and the operation goes on
+only if it exits 0.
+Anything else refuses it, and what the hook printed is the error the
+editor shows.
+A hook that is there but cannot be run, is not executable or is killed
+refuses as well: the administrator put it there, and a page published
+without it would be one they did not expect.
+It is killed after
+.Cm hooks.pre_timeout
+in
+.Pa scribe.yaml ,
+a minute unless set, because the user is waiting.
+.Pp
+A
+.Pa post-*
+hook observes and extends: it runs after the operation, which it cannot
+undo.
+One that fails, exits non-zero or hangs is written to the log, and the
+editor tells the user, as in
+.Dq published (post-publish failed: exit status 1) .
+It is killed after five minutes.
+.Pp
+The program is run with the content repository as its working directory,
+and with the variables listed in
+.Sx ENVIRONMENT .
+Its standard output and standard error are written to the server log.
+.Pp
+What a
+.Pa pre-*
+hook or
+.Pa post-asset-upload
+changes under the page's
+.Pa assets/<slug>/
+is committed after it, as
+.Dq <slug>: assets changed by <event> ,
+so the repository is never left with changes no one recorded.
+.Pp
+One file answers an event.
+To run several, install the sample
+.Pa run-parts
+as the event and put the hooks in
+.Pa hooks/<event>.d/ .
+.Pp
+The hooks directory may be used for other purposes as well; only the
+files whose names match an event are run.
+.Sh EVENTS
+.Bl -tag -width Ds
+.It Pa pre-publish
+A page is about to be published.
+.Ev SCRIBE_PAGE
+is the file that would go live.
+Renaming a page that is on the site does not fire it: its text does
+not change.
+.It Pa pre-unpublish
+A page is about to be taken off the site.
+.It Pa post-save
+A page was saved.
+.It Pa post-asset-upload
+A file was uploaded.
+.It Pa post-publish
+A page was published and the site was rebuilt.
+.It Pa post-unpublish
+A page was unpublished and the site was rebuilt.
+.It Pa post-build
+The site was built.
+This one is also fired by
+.Xr scribe-build 8 ,
+which prints a failure and still succeeds.
+.El
+.Sh ENVIRONMENT
+.Bl -tag -width Ds
+.It Ev SCRIBE_EVENT
+The name of the event.
+.It Ev SCRIBE_SLUG
+The slug of the page the event is about.
+For
+.Pa post-build ,
+the page whose change caused the build; empty for
+.Xr scribe-build 8 .
+.It Ev SCRIBE_USER
+The name of the user who caused the event.
+.It Ev SCRIBE_ROLE
+Their role:
+.Li publisher ,
+.Li editor
+or
+.Li contributor
+.Pq Xr scribe-serve 8 .
+.It Ev SCRIBE_CONTENT
+The path of the content repository.
+.It Ev SCRIBE_OUT
+The path of the generated site.
+.It Ev SCRIBE_PAGE
+The page's file, relative to the content repository: its working copy
+.Pa drafts/<slug>.md ,
+or
+.Pa pages/<slug>.md
+when it has none.
+For
+.Pa pre-publish ,
+it is what will go live.
+Not set for
+.Pa post-build .
+.It Ev SCRIBE_PAGE_ID
+The page's
+.Cm id
+.Pq Xr scribe-content 5 ,
+the key add-ons use for it.
+Not set when the page has none yet: a
+.Pa pre-publish
+hook for a page from before IDs runs before the publish gives it one.
+Not set for
+.Pa post-build .
+.It Ev SCRIBE_TITLE , Ev SCRIBE_DESCRIPTION
+The page's title and description, when it has them.
+.It Ev SCRIBE_URL
+The page's address on the site:
+.Cm base_url
+and
+.Pa /<slug>.html .
+.It Ev SCRIBE_WAS
+For the publish and unpublish events, the page's state before:
+.Li draft
+for a first publish,
+.Li published
+or
+.Li modified
+for one that was on the site.
+.It Ev SCRIBE_ASSET
+For
+.Pa post-asset-upload ,
+the uploaded file, relative to the content repository.
+.El
+.Pp
+A variable with no value is not set.
+.Sh THE EXAMPLE HOOKS
+The examples are in
+.Pa /usr/local/share/examples/scribe/hooks/
+.Pq Pa examples/hooks/ No in the source .
+None is installed into a site, by the package or by
+.Xr scribe-init 8 :
+whether a site uses one is the administrator's choice.
+To use one, copy it into the site's
+.Pa hooks/
+under the name of its event, or into
+.Pa hooks/<event>.d/
+with
+.Pa run-parts .
+Each says what it does and what it can be told at its top.
+.Bl -tag -width Ds
+.It Pa run-parts
+Runs every hook in
+.Pa hooks/<event>.d/
+in name order.
+For a
+.Pa pre-*
+event the first that fails refuses; for a
+.Pa post-*
+event all are run.
+.It Pa pre-publish-check
+Refuses a page with no title, or one that links to a file of its own
+that is not there.
+.It Pa pre-publish-image-sizes
+Makes, with ImageMagick, the sizes of the page's images the first time
+they are published:
+.Pa <name>-<width>w.<ext>
+beside each, 600, 1200 and 1800 pixels wide, turned the right way up and
+with no metadata, and strips the original's.
+The builder gives an image with sizes a
+.Cm srcset ,
+so the browser fetches the one it needs
+.Pq Xr scribe-content 5 .
+.It Pa post-publish-notify
+Mails the title, the description and the address of a newly published
+page with
+.Xr mail 1 .
+.Ev PUBLISH_NOTIFY
+is a file of addresses, a program that prints them, or one address for
+the mail system to expand.
+.It Pa post-build-search-index
+Writes
+.Pa search-index.json
+at the root of the site, which
+.Pa site-search.js
+searches in the browser.
+.It Pa post-build-pagefind
+Indexes the site with Pagefind, for a host that has it.
+.El
+.Sh EXAMPLES
+A check before a publish:
+.Bd -literal -offset indent
+$ cat > content/hooks/pre-publish <<'EOF'
+#!/bin/sh
+if ! grep -q '^description:' "$SCRIBE_PAGE"; then
+	echo "the page needs a description"
+	exit 1
+fi
+EOF
+$ chmod +x content/hooks/pre-publish
+.Ed
+.Pp
+The check, the image sizes and, after the build, the search index:
+.Bd -literal -offset indent
+$ cd content/hooks
+$ S=/usr/local/share/examples/scribe/hooks
+$ cp $S/run-parts pre-publish
+$ mkdir pre-publish.d
+$ cp $S/pre-publish-check pre-publish.d/10-check
+$ cp $S/pre-publish-image-sizes pre-publish.d/20-sizes
+$ cp $S/post-build-search-index post-build
+$ cp $S/site-search.js ../static/
+$ chmod u+w *
+.Ed
+.Pp
+A hook that mirrors the repository to another host:
+.Bd -literal -offset indent
+#!/bin/sh
+set -e
+rsync -a --delete "$SCRIBE_CONTENT/" backup@example.com:/srv/scribe/
+.Ed
+.Sh SEE ALSO
+.Xr scribe 1 ,
+.Xr scribe-content 5 ,
+.Xr scribe-api 8 ,
+.Xr scribe-build 8 ,
+.Xr scribe-serve 8

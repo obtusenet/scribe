@@ -1,0 +1,128 @@
+{{- /* Copyright (c) 2026 Obtuse Networking LLC. SPDX-License-Identifier: MIT */ -}}
+{{/* The pieces the docs theme's pages share.  Not a page type:
+     theme.yaml does not declare it.
+
+     The order of the manual is the nav in site.yaml.  Pages that are
+     not in the nav are still built, and listed on the contents page. */}}
+
+{{define "head"}}<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<script>try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="alternate" type="application/rss+xml" title="{{.Site.Title}}" href="/feed.xml">
+<link rel="stylesheet" href="/docs.css">
+<script src="/docs.js" defer></script>
+<script src="/site-search.js" defer></script>{{end}}
+
+{{/* A page's name: its title, or its slug when it has none. */}}
+{{define "name"}}{{if .Title}}{{.Title}}{{else}}{{.Slug}}{{end}}{{end}}
+
+{{define "topbar"}}<a class="skip" href="#main">Skip to the content</a>
+<header class="topbar">
+  <a class="manual" href="/">{{.Site.Title}}</a>
+  <button type="button" class="scheme" data-theme-toggle hidden>Auto</button>
+</header>{{end}}
+
+{{/* The nav, in order, with the page being read marked: one list for
+     a document, one for the contents page, and one for a tag page, which
+     is neither.  The last two have no .Page. */}}
+{{define "navlist"}}<ol class="navlist">
+  <li><a href="/">Contents</a></li>
+  {{- range .Nav}}
+  <li><a href="/{{.Slug}}.html"{{if eq .Slug $.Page.Slug}} aria-current="page"{{end}}>{{template "name" .}}</a></li>
+  {{- end}}
+</ol>{{end}}
+
+{{define "navlist-contents"}}<ol class="navlist">
+  <li><a href="/" aria-current="page">Contents</a></li>
+  {{- range .Nav}}
+  <li><a href="/{{.Slug}}.html">{{template "name" .}}</a></li>
+  {{- end}}
+</ol>{{end}}
+
+{{define "navlist-other"}}<ol class="navlist">
+  <li><a href="/">Contents</a></li>
+  {{- range .Nav}}
+  <li><a href="/{{.Slug}}.html">{{template "name" .}}</a></li>
+  {{- end}}
+</ol>{{end}}
+
+{{define "search"}}<form class="search" data-search hidden role="search">
+    <label for="q">Search</label>
+    <input id="q" type="search" data-site-search autocomplete="off">
+    <ul data-site-search-results></ul>
+  </form>{{end}}
+
+{{/* The sidebar is open beside the page on a wide screen, and folded
+     into a disclosure above it on a narrow one.  Both are in the page;
+     the stylesheet shows one. */}}
+{{define "sidebar"}}<details class="nav-fold">
+  <summary>Pages of this manual</summary>
+  {{template "navlist" .}}
+</details>
+<aside class="sidebar" aria-label="Pages of this manual">
+  {{template "search"}}
+  {{template "navlist" .}}
+</aside>{{end}}
+
+{{/* Previous and next, by the order of the nav.  A page that is not in
+     the nav has neither. */}}
+{{define "prevnext"}}{{$prev := false}}{{$next := false}}{{$found := false}}
+{{- range .Nav}}
+  {{- if $found}}{{if not $next}}{{$next = .}}{{end}}
+  {{- else if eq .Slug $.Page.Slug}}{{$found = true}}
+  {{- else}}{{$prev = .}}{{end}}
+{{- end}}
+{{- if not $found}}{{$prev = false}}{{end}}
+{{- if or $prev $next}}<nav class="prevnext" aria-label="Previous and next">
+  {{- with $prev}}<a class="prev" href="/{{.Slug}}.html"><span>Previous</span> {{template "name" .}}</a>{{end}}
+  {{- with $next}}<a class="next" href="/{{.Slug}}.html"><span>Next</span> {{template "name" .}}</a>{{end}}
+</nav>{{end}}{{end}}
+
+{{/* The heading of a document. */}}
+{{define "dochead"}}{{if or .Page.Title .Page.Description}}<header class="doc-head">
+  {{with .Page.Title}}<h1>{{.}}</h1>{{end}}
+  {{with .Page.Description}}<p class="lede">{{.}}</p>{{end}}
+</header>{{end}}{{end}}
+
+{{/* What is known about a page, at its foot. */}}
+{{define "docfoot"}}{{if or (not .Page.Updated.IsZero) .Page.Author .Page.Tags}}<footer class="doc-foot">
+  {{- if not .Page.Updated.IsZero}}<p>Last changed <time datetime="{{date .Page.Updated}}">{{.Page.Updated.Format "2 January 2006"}}</time>{{with .Page.Author}} by {{.}}{{end}}.</p>
+  {{- else}}{{with .Page.Author}}<p>Written by {{.}}.</p>{{end}}{{end}}
+  {{- with .Page.Tags}}<p>Topics: {{range $i, $t := .}}{{if $i}}, {{end}}<a href="/tags/{{$t}}.html">{{$t}}</a>{{end}}.</p>{{end}}
+</footer>{{end}}{{end}}
+
+{{define "footer"}}<footer class="site-foot">
+  <p>{{.Site.Title}}{{with .Site.Author}}, maintained by {{.}}{{end}}. <a href="/feed.xml">Changes by RSS</a>.</p>
+</footer>{{end}}
+
+{{/* A document, with or without its table of contents. */}}
+{{define "document"}}<!DOCTYPE html>
+<html lang="{{.Site.Language}}">
+<head>
+{{template "head" .}}
+<title>{{template "name" .Page}} – {{.Site.Title}}</title>
+{{with .Page.Description}}<meta name="description" content="{{.}}">
+{{end}}</head>
+<body class="type-{{if .Page.Template}}{{.Page.Template}}{{else}}page{{end}}">
+{{template "topbar" .}}
+<div class="frame">
+{{if ne .Page.Template "landing"}}{{template "sidebar" .}}{{end}}
+<main id="main">
+<article class="doc">
+{{template "dochead" .}}
+{{if ne .Page.Template "reference"}}<nav class="toc" data-toc hidden aria-label="On this page">
+  <h2>On this page</h2>
+  <ol></ol>
+</nav>{{end}}
+<div class="doc-body">
+{{.Page.Content}}
+</div>
+{{template "docfoot" .}}
+{{template "prevnext" .}}
+</article>
+</main>
+</div>
+{{template "footer" .}}
+</body>
+</html>{{end}}

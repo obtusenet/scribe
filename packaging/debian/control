@@ -1,0 +1,25 @@
+# Copyright (c) 2026 Obtuse Networking LLC
+# SPDX-License-Identifier: MIT
+
+Source: scribe
+Section: web
+Priority: optional
+Maintainer: Code <code@obtusenet.com>
+Build-Depends: debhelper-compat (= 13), golang-1.26-go, git
+Standards-Version: 4.7.2
+Homepage: https://github.com/obtusenet/scribe/
+Vcs-Browser: https://github.com/obtusenet/scribe
+Vcs-Git: https://github.com/obtusenet/scribe.git
+Rules-Requires-Root: no
+
+Package: scribe
+Architecture: amd64
+Depends: git, adduser, ${shlibs:Depends}, ${misc:Depends}
+Description: WYSIWYG editor and static site generator
+ scribe is a small web application for editing Markdown pages in a
+ browser, keeping every change in git, and publishing them into a
+ static site that the same program builds.
+ .
+ The package installs the program, its manual pages, the example themes,
+ hooks and proxy configurations, a sample configuration and systemd
+ units.  It does not make a site or start the service.

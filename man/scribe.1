@@ -1,0 +1,116 @@
+.\" Copyright (c) 2026 Obtuse Networking LLC
+.\" SPDX-License-Identifier: MIT
+.\" $OpenBSD: man,scribe 1
+.Dd $Mdocdate$
+.Dt SCRIBE 1
+.Os
+.Sh NAME
+.Nm scribe
+.Nd WYSIWYG editor, static site builder and content repository manager
+.Sh SYNOPSIS
+.Nm
+.Cm serve
+.Op Fl content Ar dir
+.Op Fl listen Ar addr
+.Op Fl out Ar dir
+.Op Fl dev-user Ar user
+.Nm
+.Cm build
+.Op Fl content Ar dir
+.Op Fl out Ar dir
+.Nm
+.Cm init
+.Op Fl force
+.Op Fl content Ar dir
+.Op Ar dir
+.Nm
+.Cm page-ids
+.Op Fl dry-run
+.Op Fl content Ar dir
+.Op Ar dir
+.Nm
+.Cm version
+.Sh DESCRIPTION
+.Nm
+is a small system for writing and publishing a static website.
+.Pp
+Content is kept as Markdown files in a git repository; every save, publish
+and unpublish is one commit, so the history of a site is a readable audit
+trail that can be inspected, reverted or shared.
+.Pp
+The editor is a browser application served by the
+.Xr scribe-serve 8
+command.
+It edits the same Markdown files that are kept on disk, so the file format
+and the editor are the same thing: a page can be written in the browser or
+with any text editor.
+.Pp
+How the site looks is up to its theme, a directory in the content
+repository; see
+.Xr scribe-themes 5 .
+.Pp
+The commands are:
+.Bl -tag -width Ds
+.It Cm serve
+Run the editor and its API.
+See
+.Xr scribe-serve 8 .
+.It Cm build
+Generate the static site.
+See
+.Xr scribe-build 8 .
+.It Cm init
+Create a new content repository.
+See
+.Xr scribe-init 8 .
+.It Cm page-ids
+Give an ID to the pages that have none.
+See
+.Xr scribe-page-ids 8 .
+.It Cm version
+Print the version and exit.
+.El
+.Sh ENVIRONMENT
+.Bl -tag -width Ds
+.It Ev SCRIBE_CONTENT
+Set by hooks to the path of the content repository.
+.It Ev SCRIBE_OUT
+Set by hooks to the path of the generated site.
+.It Ev SCRIBE_EVENT
+Set by hooks to the name of the event that fired them.
+.It Ev SCRIBE_SLUG
+Set by hooks to the slug of the page the event is about.
+.It Ev SCRIBE_USER
+Set by hooks to the name of the user who caused the event.
+.El
+.Sh FILES
+.Bl -tag -width Ds
+.It Pa /var/www/scribe/content
+Default location of the content repository.
+.It Pa /var/www/scribe/site-out
+Default location of the generated site.
+.It Pa /etc/scribe.yaml
+The configuration the OpenBSD package's service reads; see
+.Xr scribe-serve 8
+for the other systems.
+.It Pa /usr/local/share/doc/scribe
+The README and the guide to writing content.
+.It Pa /usr/local/share/examples/scribe
+Examples: proxy configurations, hooks, a signet
+claims hook, and the themes
+.Cm blog ,
+.Cm news
+and
+.Cm docs .
+None is installed into a site; an administrator copies the ones they
+want.
+.El
+.Sh SEE ALSO
+.Xr scribe-content 5 ,
+.Xr scribe-themes 5 ,
+.Xr scribe-api 8 ,
+.Xr scribe-build 8 ,
+.Xr scribe-hooks 8 ,
+.Xr scribe-init 8 ,
+.Xr scribe-page-ids 8 ,
+.Xr scribe-serve 8

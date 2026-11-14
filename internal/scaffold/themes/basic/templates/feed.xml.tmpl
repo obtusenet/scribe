@@ -1,0 +1,19 @@
+{{- /* Copyright (c) 2026 Obtuse Networking LLC. SPDX-License-Identifier: MIT */ -}}
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+<channel>
+<title>{{esc .Site.Title}}</title>
+<link>{{.Site.BaseURL}}/</link>
+<description>{{esc .Site.Title}}</description>
+<language>{{.Site.Language}}</language>
+{{range .Items}}<item>
+<title>{{if .Title}}{{esc .Title}}{{else}}{{.Slug}}{{end}}</title>
+<link>{{$.Site.BaseURL}}/{{.Slug}}.html</link>
+<guid isPermaLink="true">{{$.Site.BaseURL}}/{{.Slug}}.html</guid>
+{{if not .Date.IsZero}}<pubDate>{{rfc822 .Date}}</pubDate>
+{{end}}{{with .Description}}<description>{{esc .}}</description>
+{{end}}{{range .Tags}}<category>{{esc .}}</category>
+{{end}}<content:encoded>{{cdata .Content}}</content:encoded>
+</item>
+{{end}}</channel>
+</rss>

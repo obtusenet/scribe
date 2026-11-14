@@ -1,0 +1,101 @@
+# The server configuration.
+#
+# Copy this to scribe.yaml and edit it.  The serve process reads it
+# from the current directory, or from the content directory, or from
+# the path given with --config.
+#
+# A path here that is not absolute is taken to be relative to this
+# file, so the file and the things it names can be moved together.
+# A command line flag overrides whatever is written here.
+
+# Where to listen.  The shape of the value decides the protocol, so
+# there is only one address setting and nothing to keep in step:
+#
+#   127.0.0.1:8080            a TCP address: the HTTP server
+#   /var/run/scribe/fcgi.sock a path: a Unix socket answering FastCGI,
+#                             for a proxy that speaks it (nginx, for
+#                             instance)
+#
+# A socket path must be a full path -- a relative one would be created
+# against the working directory of whatever started the server, and the
+# proxy would be looking for it somewhere else.  Keep a TCP address on
+# the loopback: the proxy in front authenticates the users.
+listen: 127.0.0.1:8080
+
+# The URL path the editor is mounted under.  Leave it out for the root.
+# A prefix moves the editor's own assets and its API calls together, so
+# a proxy can serve the whole editor at, say, /scribe:
+#
+# base_path: /scribe
+#
+# It is a URL path, not a filesystem path.  The public site's address is
+# separate: that is base_url in site.yaml, and "scribe build" neither
+# reads this file nor changes because of it.
+
+# The content repository.
+content: .
+
+# Where the site is built.  Leave it out to use the output_dir in
+# site.yaml.
+# out: ../site-out
+
+# Authentication.
+#
+# The proxy in front of the server sends the name of the user in
+# X-Forwarded-User.  The browser also holds a session cookie, and that
+# cookie can be checked against the authentication backend: when the
+# session has been revoked, or has expired, the request is refused
+# instead of being taken at its word.
+auth:
+  # Where to send a request that carries no identity.  Leave it out to
+  # refuse such a request with 401.
+  #
+  # Signet only sends a visitor back to an address whose host is its
+  # own, so this has to be on the same host as the editor.
+  # redirect: https://login.example.com/signin
+
+  # The name of the session cookie, signet's validation API, and the
+  # file with this server's API key.  All three are needed for the
+  # check to happen.  Scribe is a registered client of signet: register
+  # it with "signet client-add ... scribe" and put the key it prints in
+  # the file, readable by the service user and not by others.  The
+  # answer says who the session belongs to, and that is the identity
+  # the editor commits under.  Use signet's own address, not the
+  # public proxy's.
+  # cookie: signetid
+  # validate_url: http://127.0.0.1:9090/api/v1/validate
+  # api_key_file: /etc/scribe/signet.key
+
+  # Where the editor posts to sign out: signet's /logout, under signet's
+  # base_path if it has one.  A path on this host.
+  # logout: /logout
+
+  # signet's account page, which the name of the user in the editor
+  # links to: /account, under signet's base_path if it has one.  A path
+  # on this host.
+  # account: /account
+
+  # How long to wait for the backend, and how long a good answer is
+  # trusted before the backend is asked again.
+  # validate_timeout: 5s
+  # cache: 1m
+
+  # Whether the certificate of an https validate_url is checked.
+  # The default is yes; written no, any certificate is accepted, so
+  # a backend with a self-signed one can still be asked.  There is
+  # nothing to check for a plain http backend.
+  # verify_tls: yes
+
+# The editor's page search.
+search:
+  enabled: true
+
+# The hooks in content/hooks (scribe-hooks(8)).  A pre-* hook may refuse
+# the operation, and the user waits on it: it is killed, which refuses,
+# after pre_timeout.
+# hooks:
+#   pre_timeout: 1m
+
+# DEVELOPMENT ONLY.  Every request is treated as this user, and
+# authentication is bypassed.  Never set this on a reachable host.
+# dev_user: dev

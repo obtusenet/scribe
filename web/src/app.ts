@@ -1,0 +1,1094 @@
+// Copyright (c) 2026 Obtuse Networking LLC
+// SPDX-License-Identifier: MIT
+
+// App shell: sidebar of pages, front-matter form, Milkdown editor, and the
+// save/publish/conflict flows.
+
+import { api, ApiError, ConflictError } from './api'
+import { showDialog, showForm, showPrompt } from './dialog'
+import { showHistory } from './history'
+import { normalizeTags, slugify, validSlug } from './slug'
+import { setupSidebarResize, setupZoom } from './layout'
+import type { Frontmatter, PageDoc, PageSummary, SearchHit } from './api'
+import { afterPublish, dateFor, formFields } from './doc-state'
+import { createEditor, type EditorHandle, type ToolbarCommand } from './editor'
+import { accountPath } from './base'
+import { controlsFor, EVERYTHING, mayFrom, type May } from './roles'
+import { outcome, refusal } from './outcome'
+import { typeOptions, type ThemeInfo } from './pagetype'
+import {
+  facets,
+  isFiltering,
+  loadFilter,
+  matches,
+  MINE,
+  NONE,
+  sanitize,
+  saveFilter,
+  STATE_CHOICES,
+  visible,
+  type Facets,
+  type Filter,
+  type StateFilter,
+} from './filter'
+
+const el = <T extends HTMLElement>(id: string): T => {
+  const node = document.getElementById(id)
+  if (!node) throw new Error(`missing element #${id}`)
+  return node as T
+}
+
+interface State {
+  doc: PageDoc | null
+  dirty: boolean
+  saving: boolean
+  /** The editor's canonical markdown for the loaded document. A change
+   * event carrying this text is not an edit. */
+  baseline: string
+  /** The last page list, so the sidebar can be re-rendered without a
+   * round trip when the dirty state changes. */
+  pages: PageSummary[]
+  /** True once the user has typed in the slug field. Until then the slug
+   * follows the title. */
+  slugTouched: boolean
+  /** The name of the person signed in. It fills in the author of a page
+   * that names nobody. */
+  user: string
+  /** True once the author field has been typed in by hand. The name of
+   * the person signed in does not overwrite it. */
+  authorEdited: boolean
+  /** True while an autosave is in flight. */
+  autosaving: boolean
+  /** What the signed-in user's role allows, from /api/me. */
+  may: May
+  /** The filters the user chose.  What is shown is this with whatever no
+   * page has any more taken off (sanitize). */
+  filter: Filter
+  /** What the search found, while the search field is in use. */
+  hits: SearchHit[] | null
+  /** The site's theme, for the Page type menu; null until it loads, or
+   * when it does not. */
+  theme: ThemeInfo | null
+  /** Why the theme did not load, shown under the menu. */
+  themeError: string
+}
+
+/** How long the editor waits after the last keystroke before it saves. */
+const AUTOSAVE_DELAY_MS = 2000
+
+const state: State = {
+  doc: null,
+  dirty: false,
+  saving: false,
+  baseline: '',
+  pages: [],
+  slugTouched: false,
+  user: '',
+  authorEdited: false,
+  autosaving: false,
+  may: EVERYTHING,
+  filter: loadFilter(),
+  hits: null,
+  theme: null,
+  themeError: '',
+}
+let editor: EditorHandle | null = null
+/** Toolbar buttons by command, so active state can be toggled. */
+const toolbarButtons = new Map<ToolbarCommand, HTMLButtonElement>()
+
+// ---------------------------------------------------------------- the theme
+
+async function loadTheme() {
+  try {
+    state.theme = await api.theme()
+    state.themeError = ''
+  } catch (err) {
+    state.theme = null
+    state.themeError = errorMessage(err)
+  }
+  if (state.doc) renderPageType(el<HTMLSelectElement>('fm-template').value)
+}
+
+// ---------------------------------------------------------------- rendering
+
+function setStatus(text: string, kind: 'info' | 'error' | 'ok' = 'info') {
+  const s = el<HTMLDivElement>('status')
+  s.textContent = text
+  s.dataset.kind = kind
+}
+
+// The search.
+//
+// The field in the sidebar asks the server for the pages whose title or
+// text hold every word; the answer replaces the page list until the
+// field is cleared.
+
+let searchTimer: number | undefined
+
+function renderSearchResults(hits: SearchHit[], f: Filter) {
+  const list = el<HTMLUListElement>('page-list')
+  list.replaceChildren()
+  const bySlug = new Map(state.pages.map((p) => [p.slug, p]))
+  const shown = visible(hits, f, state.user, null, (h) => bySlug.get(h.slug))
+  showCount(shown.length, hits.length, f)
+  if (shown.length === 0 && isFiltering(f) && hits.length > 0) list.append(noMatch())
+  for (const { item: hit } of shown) {
+    const li = document.createElement('li')
+    li.className = 'page-item search-hit'
+
+    const dot = document.createElement('span')
+    dot.className = 'dot ' + (hit.state || 'draft')
+    dot.title = stateLabel(hit.state || 'draft')
+
+    const link = document.createElement('button')
+    link.type = 'button'
+    link.className = 'page-link'
+    link.textContent = hit.title || hit.slug
+    link.addEventListener('click', () => {
+      el<HTMLInputElement>('search-input').value = ''
+      state.hits = null
+      void selectPage(hit.slug)
+    })
+
+    li.append(dot, link)
+
+    if (hit.snippet) {
+      const snippet = document.createElement('span')
+      snippet.className = 'search-snippet'
+      snippet.textContent = hit.snippet
+      li.append(snippet)
+    }
+    list.append(li)
+  }
+}
+
+function showSearchResults(query: string) {
+  const term = query.trim()
+  if (!term) {
+    state.hits = null
+    renderSidebar(state.pages)
+    return
+  }
+  api
+    .search(term)
+    .then((hits) => {
+      // The field may have been cleared while the search was out.
+      if (!el<HTMLInputElement>('search-input').value.trim()) return
+      state.hits = hits
+      renderSidebar(state.pages)
+    })
+    .catch((err) => setStatus(errorMessage(err), 'error'))
+}
+
+// The filters.
+//
+// Three selects under the search field narrow the list, or the search's
+// hits, by state, author and tag.  The choices come
+// from the pages themselves, with how many pages each has.
+
+/** The filter in force: the chosen one, less what no page has. */
+function effectiveFilter(fs: Facets): Filter {
+  return sanitize(state.filter, fs, state.user)
+}
+
+/** Fill a select with its options, unless they are the ones it has: a
+ * select rebuilt while open would close under the user. */
+function setOptions(select: HTMLSelectElement, options: Array<[string, string]>, value: string) {
+  const key = JSON.stringify(options)
+  if (select.dataset.options !== key) {
+    select.dataset.options = key
+    select.replaceChildren(
+      ...options.map(([v, label]) => {
+        const o = document.createElement('option')
+        o.value = v
+        o.textContent = label
+        return o
+      }),
+    )
+  }
+  select.value = value
+  select.classList.toggle('on', value !== '' && value !== 'all')
+}
+
+function renderFilterControls(fs: Facets, f: Filter) {
+  const stateOptions = STATE_CHOICES.map(([s, label]): [string, string] => {
+    if (s === 'all') return [s, label]
+    const n = state.pages.filter((p) => matches(p, { state: s, author: '', tag: '' }, state.user)).length
+    return [s, `${label} (${n})`]
+  })
+  setOptions(el<HTMLSelectElement>('filter-state'), stateOptions, f.state)
+
+  const authors: Array<[string, string]> = [['', 'Anyone']]
+  if (state.user.trim()) authors.push([MINE, `Mine (${fs.mine})`])
+  for (const a of fs.authors) authors.push([a.value, `${a.value} (${a.count})`])
+  if (fs.noAuthor > 0 && fs.authors.length > 0) authors.push([NONE, `No author (${fs.noAuthor})`])
+  setOptions(el<HTMLSelectElement>('filter-author'), authors, f.author)
+
+  const tags: Array<[string, string]> = [['', 'Any tag']]
+  for (const t of fs.tags) tags.push([t.value, `${t.value} (${t.count})`])
+  if (fs.untagged > 0 && fs.tags.length > 0) tags.push([NONE, `Untagged (${fs.untagged})`])
+  const tagSelect = el<HTMLSelectElement>('filter-tag')
+  setOptions(tagSelect, tags, f.tag)
+  // A site with no tags has nothing to filter by.
+  tagSelect.hidden = fs.tags.length === 0
+}
+
+/** Say how many of the list the filter shows, and offer to clear it. */
+function showCount(shown: number, total: number, f: Filter) {
+  el<HTMLDivElement>('filter-summary').hidden = !isFiltering(f)
+  el<HTMLSpanElement>('filter-count').textContent = `${shown} of ${total}`
+}
+
+function noMatch(): HTMLLIElement {
+  const li = document.createElement('li')
+  li.className = 'page-empty'
+  li.textContent = 'No pages match the filter.'
+  return li
+}
+
+function chooseFilter(f: Filter) {
+  state.filter = f
+  saveFilter(f)
+  renderSidebar(state.pages)
+}
+
+function readFilter(): Filter {
+  return {
+    state: el<HTMLSelectElement>('filter-state').value as StateFilter,
+    author: el<HTMLSelectElement>('filter-author').value,
+    tag: el<HTMLSelectElement>('filter-tag').value,
+  }
+}
+
+/** The pages the filter shows, in their order. */
+function shownPages(): PageSummary[] {
+  const f = effectiveFilter(facets(state.pages, state.user))
+  return visible(state.pages, f, state.user, null).map((s) => s.item)
+}
+
+function renderSidebar(pages: PageSummary[]) {
+  state.pages = pages
+  const fs = facets(pages, state.user)
+  const f = effectiveFilter(fs)
+  renderFilterControls(fs, f)
+  if (state.hits) {
+    renderSearchResults(state.hits, f)
+    return
+  }
+  const list = el<HTMLUListElement>('page-list')
+  list.replaceChildren()
+  const matched = pages.filter((p) => matches(p, f, state.user)).length
+  showCount(matched, pages.length, f)
+  if (matched === 0 && isFiltering(f) && pages.length > 0) list.append(noMatch())
+  for (const { item: p, outside } of visible(pages, f, state.user, state.doc?.slug ?? null)) {
+    const li = document.createElement('li')
+    li.className = 'page-item'
+    li.dataset.slug = p.slug
+    if (state.doc?.slug === p.slug) li.classList.add('active')
+    // The open page, listed although the filter leaves it out.
+    if (outside) {
+      li.classList.add('outside')
+      li.title = 'open, but outside the filter'
+    }
+
+    const dot = document.createElement('span')
+    const pageState = p.state ?? (p.published ? 'published' : 'draft')
+    dot.className = 'dot ' + pageState
+    dot.title = stateLabel(pageState)
+
+    const link = document.createElement('button')
+    link.type = 'button'
+    link.className = 'page-link'
+    link.textContent = p.title || p.slug
+    link.addEventListener('click', () => void selectPage(p.slug))
+
+    li.append(dot, link)
+
+    // An unsaved-edit marker: a red circle on the page being edited.
+    if (state.doc?.slug === p.slug && state.dirty) {
+      const unsaved = document.createElement('span')
+      unsaved.className = 'dot unsaved'
+      unsaved.title = 'unsaved changes'
+      unsaved.setAttribute('aria-label', 'unsaved changes')
+      li.append(unsaved)
+    }
+    list.append(li)
+  }
+}
+
+/** Re-render the sidebar so the unsaved marker follows the dirty state. */
+function refreshSidebarMarker() {
+  renderSidebar(state.pages)
+}
+
+// setPageState records the state of a page in the cached list, so that
+// the sidebar shows it without a round trip: editing a published page
+// makes it "modified" straight away.
+function setPageState(slug: string, pageState: string) {
+  const entry = state.pages.find((p) => p.slug === slug)
+  if (entry) {
+    entry.state = pageState as PageSummary['state']
+    // The author and tags just saved: the filters follow them.
+    if (state.doc?.slug === slug) {
+      const fm = currentFrontmatter()
+      entry.author = (fm.author ?? '').trim() || undefined
+      entry.tags = fm.tags && fm.tags.length > 0 ? fm.tags : undefined
+      entry.title = fm.title
+    }
+  }
+  refreshSidebarMarker()
+}
+
+function renderDoc(doc: PageDoc) {
+  // A name typed in by hand belongs to the page it was typed on: it must
+  // not follow the editor to another page.
+  const samePage = state.doc?.slug === doc.slug
+  if (!samePage) state.authorEdited = false
+  state.doc = doc
+  state.dirty = false
+  const fm = doc.frontmatter
+  const fields = formFields(doc, {
+    user: state.user,
+    typedAuthor: el<HTMLInputElement>('fm-author').value,
+    authorEdited: state.authorEdited,
+  })
+  el<HTMLInputElement>('fm-title').value = fields.title
+  el<HTMLInputElement>('fm-description').value = fields.description
+  el<HTMLInputElement>('fm-author').value = fields.author
+  el<HTMLInputElement>('fm-date').value = fields.date
+  renderPageType(fields.template)
+  el<HTMLInputElement>('fm-slug').value = fields.slug
+  el<HTMLInputElement>('fm-tags').value = fields.tags
+  renderID(fields.id)
+  state.slugTouched = false
+  renderPageState(doc.state ?? (fm.published ? 'published' : 'draft'))
+  // A load is not an edit: the editor does not report it, and it
+  // answers with its canonical form of the text, which may differ
+  // cosmetically from the stored body.  A change that brings the text
+  // back to that form is not an edit either.
+  state.baseline = editor?.load(doc.body) ?? doc.body
+  refreshSidebarMarker()
+  el<HTMLDivElement>('page-title').textContent = fm.title || doc.slug
+}
+
+function currentFrontmatter(): Frontmatter {
+  const doc = state.doc
+  if (!doc) throw new Error('no document loaded')
+  const date = el<HTMLInputElement>('fm-date').value
+  return {
+    ...doc.frontmatter,
+    title: el<HTMLInputElement>('fm-title').value,
+    description: el<HTMLInputElement>('fm-description').value,
+    author: el<HTMLInputElement>('fm-author').value,
+    template: el<HTMLSelectElement>('fm-template').value,
+    date: dateFor(doc.frontmatter.date, date),
+    tags: normalizeTags(el<HTMLInputElement>('fm-tags').value),
+  }
+}
+
+/** Fill the Page type menu from the theme, with the page's type chosen.
+ * A type the theme lacks is offered as it is, marked, so a save does not
+ * quietly change it. */
+function renderPageType(current: string) {
+  const select = el<HTMLSelectElement>('fm-template')
+  const options = typeOptions(state.theme, current)
+  select.replaceChildren(
+    ...options.map((o) => {
+      const opt = document.createElement('option')
+      opt.value = o.value
+      opt.textContent = o.label
+      opt.dataset.description = o.description
+      if (o.missing) opt.dataset.missing = 'true'
+      return opt
+    }),
+  )
+  select.value = current === 'page' && !options.some((o) => o.value === 'page') ? '' : current
+  renderTypeHint()
+}
+
+/** The description of the chosen type, or why there is no theme. */
+function renderTypeHint() {
+  const select = el<HTMLSelectElement>('fm-template')
+  const hint = el<HTMLElement>('fm-template-hint')
+  const opt = select.selectedOptions[0]
+  const missing = opt?.dataset.missing === 'true'
+  hint.textContent = state.themeError || opt?.dataset.description || ''
+  hint.dataset.kind = state.themeError || missing ? 'error' : ''
+  select.classList.toggle('missing', missing)
+}
+
+/** Show the page's ID, or hide the field when it has none yet: a page
+ * from before IDs gets one when it is published. */
+function renderID(id: string) {
+  el<HTMLInputElement>('fm-id').value = id
+  el<HTMLDivElement>('fm-id-field').hidden = id === ''
+}
+
+/** Copy the page's ID, for an add-on's configuration or a support
+ * question.  Without the clipboard API (a page served over plain HTTP)
+ * the ID is selected, for the user to copy. */
+async function copyID() {
+  const input = el<HTMLInputElement>('fm-id')
+  try {
+    await navigator.clipboard.writeText(input.value)
+    setStatus('ID copied', 'ok')
+  } catch {
+    input.focus()
+    input.select()
+    setStatus('the ID is selected: copy it with the keyboard')
+  }
+}
+
+/** The slug the user wants this page to have. */
+function wantedSlug(): string {
+  return el<HTMLInputElement>('fm-slug').value.trim()
+}
+
+function markDirty(markdown?: string) {
+  // A change event that carries exactly the loaded document is not an edit
+  // (the editor re-emits it after a programmatic load).
+  if (markdown !== undefined && markdown === state.baseline) {
+    state.dirty = false
+    refreshSidebarMarker()
+    return
+  }
+  state.dirty = true
+  refreshSidebarMarker()
+  setStatus('unsaved changes')
+  scheduleAutosave()
+}
+
+// The autosave writes the working copy a moment after the last
+// keystroke, so that nothing is lost by closing the tab.  It is not
+// committed: the history is for deliberate saves and for what was
+// published.
+let autosaveTimer: number | undefined
+/** The autosave in flight, so a deliberate action can wait for it. */
+let autosaveRun: Promise<void> | null = null
+
+function scheduleAutosave() {
+  if (autosaveTimer !== undefined) clearTimeout(autosaveTimer)
+  autosaveTimer = window.setTimeout(() => {
+    autosaveTimer = undefined
+    void runAutosave()
+  }, AUTOSAVE_DELAY_MS)
+}
+
+function runAutosave(): Promise<void> {
+  autosaveRun = autosave().finally(() => {
+    autosaveRun = null
+  })
+  return autosaveRun
+}
+
+/** Settle the autosave before a deliberate action: the pending one is
+ * cancelled, and one in flight is waited for, so the two never send the
+ * same etag.  With flush, pending edits are written first, so that what
+ * is published is what is on the screen. */
+async function settleAutosave(flush: boolean) {
+  if (autosaveTimer !== undefined) {
+    clearTimeout(autosaveTimer)
+    autosaveTimer = undefined
+  }
+  if (autosaveRun) await autosaveRun
+  if (flush && state.dirty) await runAutosave()
+}
+
+async function autosave() {
+  const doc = state.doc
+  if (!doc || state.saving || state.autosaving || !state.dirty) return
+  const markdown = editor?.getMarkdown() ?? doc.body
+  state.autosaving = true
+  try {
+    const saved = await api.savePage(
+      doc.slug,
+      currentFrontmatter(),
+      markdown,
+      doc.etag,
+      undefined,
+      false,
+    )
+    // The editor may have moved on while the save was in flight, so only
+    // the etag is taken from the answer: the text stays as it is.
+    if (state.doc) {
+      state.doc.etag = saved.etag
+      state.doc.state = saved.state
+      if (saved.state) {
+        setPageState(state.doc.slug, saved.state)
+        // Editing a published page makes it modified: the header and the
+        // banner have to say so.
+        renderPageState(saved.state)
+      }
+    }
+    state.baseline = markdown
+    const current = editor?.getMarkdown() ?? doc.body
+    state.dirty = current !== markdown
+    refreshSidebarMarker()
+    if (!state.dirty) setStatus(...outcome('saved', saved.warning))
+  } catch (err) {
+    if (err instanceof ConflictError) {
+      // Somebody else changed the page: the conflict is dealt with when
+      // the user saves deliberately, so the autosave steps aside.
+      setStatus('the page changed on the server', 'error')
+    } else {
+      setStatus(errorMessage(err), 'error')
+    }
+  } finally {
+    state.autosaving = false
+  }
+}
+
+// ------------------------------------------------------------------ actions
+
+async function refreshSidebar() {
+  const pages = await api.listPages()
+  renderSidebar(pages)
+  return pages
+}
+
+async function selectPage(slug: string) {
+  if (state.dirty) {
+    const choice = await showDialog({
+      title: 'Discard unsaved changes?',
+      body: 'The current page has edits that are not saved.',
+      buttons: [
+        { label: 'Keep editing', value: 'keep' },
+        { label: 'Discard and switch', value: 'discard', kind: 'danger' },
+      ],
+    })
+    if (choice !== 'discard') return
+    // A name typed into the author field is one of the edits being
+    // discarded: it goes with the rest of them.
+    state.authorEdited = false
+  }
+  try {
+    const doc = await api.getPage(slug)
+    renderDoc(doc)
+    setStatus('', 'info')
+    await refreshSidebar()
+  } catch (err) {
+    setStatus(errorMessage(err), 'error')
+  }
+}
+
+async function createPage() {
+  const values = await showForm({
+    title: 'New page',
+    submitLabel: 'Create',
+    fields: [
+      { name: 'title', label: 'Title', placeholder: 'My new page' },
+      {
+        name: 'slug',
+        label: 'Slug (optional)',
+        placeholder: 'derived from the title',
+        deriveFrom: 'title',
+      },
+    ],
+  })
+  if (!values) return
+  const title = values.title.trim()
+  if (!title) return
+  // The slug is optional: leave it empty to derive it from the title.
+  const slug = slugify(values.slug ?? '')
+  try {
+    const doc = await api.createPage(title, slug || undefined)
+    renderDoc(doc)
+    // The caret goes to the start of the new page, so it can be typed
+    // at once.
+    editor?.focusStart()
+    await refreshSidebar()
+    setStatus(`created "${doc.slug}"`, 'ok')
+  } catch (err) {
+    setStatus(errorMessage(err), 'error')
+  }
+}
+
+async function savePage() {
+  const doc = state.doc
+  if (!doc || state.saving) return
+  const target = wantedSlug()
+  if (target && !validSlug(target)) {
+    setStatus(
+      'the slug may only contain lowercase letters, digits and dashes',
+      'error',
+    )
+    return
+  }
+  if (target && target !== doc.slug) {
+    const choice = await showDialog({
+      title: 'Change the page slug?',
+      body:
+        `"${doc.slug}" becomes "${target}". The page moves to a new file, ` +
+        'its assets move with it, and its address changes.',
+      buttons: [
+        { label: 'Cancel', value: 'cancel' },
+        { label: 'Rename', value: 'rename', kind: 'primary' },
+      ],
+    })
+    if (choice !== 'rename') return
+  }
+  state.saving = true
+  await settleAutosave(false)
+  setStatus('saving...')
+  try {
+    const saved = await api.savePage(
+      doc.slug,
+      currentFrontmatter(),
+      editor?.getMarkdown() ?? doc.body,
+      doc.etag,
+      target && target !== doc.slug ? target : undefined,
+      true,
+    )
+    // Update state in place rather than reloading the document, so the
+    // cursor position and undo history survive the save.
+    const renamed = saved.slug !== doc.slug
+    state.doc = saved
+    state.dirty = false
+    state.baseline = editor?.getMarkdown() ?? saved.body
+    state.slugTouched = false
+    el<HTMLInputElement>('fm-slug').value = saved.slug
+    el<HTMLDivElement>('page-title').textContent =
+      saved.frontmatter.title || saved.slug
+    refreshSidebarMarker()
+    updateToolbarState()
+    renderPageState(saved.state ?? 'draft')
+    await refreshSidebar()
+    const done = renamed ? `renamed to ${saved.slug}` : 'saved'
+    setStatus(...outcome(done, saved.warning))
+  } catch (err) {
+    if (err instanceof ConflictError) {
+      handleConflict(err)
+    } else {
+      setStatus(errorMessage(err), 'error')
+    }
+  } finally {
+    state.saving = false
+  }
+}
+
+async function handleConflict(err: ConflictError) {
+  const current = err.current
+  const choice = await showDialog({
+    title: 'This page changed on the server',
+    body:
+      'Someone else saved this page while you were editing it. ' +
+      'Reload to take their version, or overwrite the server with yours.',
+    buttons: [
+      { label: 'Keep editing', value: 'keep' },
+      { label: 'Reload their version', value: 'reload' },
+      { label: 'Overwrite with mine', value: 'overwrite', kind: 'danger' },
+    ],
+  })
+  if (choice === 'reload' && current) {
+    // The server's version is being taken, so a name typed in by hand
+    // goes with it.
+    state.authorEdited = false
+    renderDoc(current)
+    setStatus('reloaded the server version', 'ok')
+    void refreshSidebar()
+    return
+  }
+  if (choice === 'overwrite' && current) {
+    // Take the server's current etag so the next save is accepted, and
+    // keep the text in the editor exactly as the user left it.
+    state.doc = { ...state.doc!, etag: current.etag }
+    await savePage()
+    return
+  }
+  setStatus('conflict: this page changed on the server — reload or overwrite', 'error')
+}
+
+async function togglePublish() {
+  const doc = state.doc
+  if (!doc) return
+  const pageState = doc.state ?? (doc.frontmatter.published ? 'published' : 'draft')
+  // A page with changes waiting is published again, which puts them
+  // live; a page that is on the site comes off it.
+  const publishing = pageState === 'draft' || pageState === 'modified'
+  try {
+    // Publishing takes the working copy as it is on the server, so the
+    // edits on the screen are written first.
+    if (publishing) await settleAutosave(true)
+    else await settleAutosave(false)
+    const current = state.doc ?? doc
+    const res = await api.setPublished(current.slug, publishing)
+    state.doc = afterPublish(current, res)
+    renderID(state.doc.frontmatter.id ?? '')
+    renderPageState(state.doc.state ?? 'draft')
+    await refreshSidebar()
+    setStatus(...outcome(publishing ? 'published' : 'unpublished', res.warning))
+  } catch (err) {
+    setStatus(refusal(err, publishing ? 'not published' : 'not unpublished'), 'error')
+  }
+}
+
+// openHistory shows the history of the open page: every commit that
+// touched it.  Picking a version shows what it said, and can put it
+// back into the working copy.
+// Signing out ends the session the authentication service holds, and
+// then the editor is reloaded: without a session it cannot do anything,
+// so the browser is sent to the login page.
+async function signOut() {
+  try {
+    await api.logout()
+  } catch {
+    // The browser is sent to the login page either way.
+  }
+  window.location.reload()
+}
+
+async function openHistory() {
+  const doc = state.doc
+  if (!doc) return
+  try {
+    const versions = await api.history(doc.slug)
+    if (versions.length === 0) {
+      setStatus('this page has no history yet', 'error')
+      return
+    }
+    await showHistory({
+      title: doc.frontmatter.title || doc.slug,
+      versions,
+      preview: async (hash) => {
+        const v = await api.pageVersion(doc.slug, hash)
+        return { title: v.frontmatter.title || v.slug, body: v.body }
+      },
+      restore: async (hash) => {
+        const restored = await api.restore(doc.slug, hash)
+        // The restored version brings its own author with it: the name
+        // in the field belongs to the version being restored.
+        state.authorEdited = false
+        renderDoc(restored)
+        await refreshSidebar()
+        setStatus(...outcome('restored — publish it to put it on the site', restored.warning))
+      },
+    })
+  } catch (err) {
+    setStatus(errorMessage(err), 'error')
+  }
+}
+
+async function deletePage() {
+  const doc = state.doc
+  if (!doc) return
+  const choice = await showDialog({
+    title: `Delete "${doc.slug}"?`,
+    body: 'The page and its uploaded assets are removed. The change is recorded in git, so it can be restored.',
+    buttons: [
+      { label: 'Cancel', value: 'cancel' },
+      { label: 'Delete', value: 'delete', kind: 'danger' },
+    ],
+  })
+  if (choice !== 'delete') return
+  try {
+    const res = await api.deletePage(doc.slug)
+    state.doc = null
+    state.dirty = false
+    el<HTMLDivElement>('page-title').textContent = 'No page selected'
+    await refreshSidebar()
+    setStatus(...outcome('deleted', res.warning))
+  } catch (err) {
+    setStatus(errorMessage(err), 'error')
+  }
+}
+
+async function uploadImage(file: File) {
+  const doc = state.doc
+  if (!doc) return
+  try {
+    setStatus('uploading image...')
+    const { path, warning } = await api.uploadAsset(doc.slug, file)
+    editor?.insertImage(path, file.name)
+    setStatus(...outcome(`image uploaded: ${path}`, warning))
+  } catch (err) {
+    setStatus(errorMessage(err), 'error')
+  }
+}
+
+function errorMessage(err: unknown): string {
+  if (err instanceof ApiError) return err.message
+  if (err instanceof Error) return err.message
+  return String(err)
+}
+
+// renderPageState shows where the open page's content lives: on the
+// site, waiting to be published, or not on the site at all.
+function renderPageState(pageState: string) {
+  const published = pageState === 'published' || pageState === 'modified'
+  const modified = pageState === 'modified'
+  const label = el<HTMLSpanElement>('published-state')
+  label.textContent = modified ? 'published (changed)' : published ? 'published' : 'draft'
+  label.dataset.published = String(published)
+  label.dataset.state = pageState
+  const button = el<HTMLButtonElement>('btn-publish')
+  button.textContent = modified ? 'Publish changes' : published ? 'Unpublish' : 'Publish'
+  renderControls(pageState)
+  const banner = el<HTMLDivElement>('draft-banner')
+  if (modified) {
+    banner.textContent =
+      'This page is on the site, and these changes are not. Publish them to put them live.'
+    banner.hidden = false
+  } else {
+    banner.hidden = true
+  }
+}
+
+// renderControls offers only what the role may do with a page in this
+// state.  The server refuses the rest with a 403 regardless.
+function renderControls(pageState: string) {
+  const c = controlsFor(state.may, pageState)
+  el<HTMLButtonElement>('btn-publish').hidden = !c.publish
+  el<HTMLButtonElement>('btn-delete').hidden = !c.delete
+  const slug = el<HTMLInputElement>('fm-slug')
+  slug.readOnly = !c.rename
+  slug.title = c.rename ? '' : 'Your role may not rename this page'
+}
+
+/** What a page's state means, in words. */
+function stateLabel(state: string): string {
+  switch (state) {
+    case 'published':
+      return 'published'
+    case 'modified':
+      return 'published, with changes that are not on the site yet'
+    default:
+      return 'draft: not on the site yet'
+  }
+}
+
+// -------------------------------------------------------------------- wiring
+
+// Icons for the toolbar buttons whose meaning is not obvious from a
+// couple of letters. Everything else stays as a short label.
+const svg = (paths: string): string =>
+  `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" ` +
+  `stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`
+
+const ICONS: Partial<Record<ToolbarCommand, string>> = {
+  // bulleted list
+  bulletList: svg(
+    '<line x1="9" y1="6" x2="21" y2="6"/><line x1="9" y1="12" x2="21" y2="12"/>' +
+      '<line x1="9" y1="18" x2="21" y2="18"/>' +
+      '<circle cx="4.5" cy="6" r="1" fill="currentColor" stroke="none"/>' +
+      '<circle cx="4.5" cy="12" r="1" fill="currentColor" stroke="none"/>' +
+      '<circle cx="4.5" cy="18" r="1" fill="currentColor" stroke="none"/>',
+  ),
+  // numbered list
+  orderedList: svg(
+    '<line x1="10" y1="6" x2="21" y2="6"/><line x1="10" y1="12" x2="21" y2="12"/>' +
+      '<line x1="10" y1="18" x2="21" y2="18"/>' +
+      '<path d="M4 6h1v4"/><path d="M4 10h2"/>' +
+      '<path d="M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/>',
+  ),
+}
+
+const TOOLBAR: Array<[ToolbarCommand, string, string]> = [
+  ['bold', 'B', 'Bold'],
+  ['italic', 'I', 'Italic'],
+  ['strike', 'S', 'Strikethrough'],
+  ['code', '<>', 'Inline code'],
+  ['h1', 'H1', 'Heading 1'],
+  ['h2', 'H2', 'Heading 2'],
+  ['h3', 'H3', 'Heading 3'],
+  ['h4', 'H4', 'Heading 4'],
+  ['paragraph', 'P', 'Paragraph'],
+  ['bulletList', 'UL', 'Bullet list'],
+  ['orderedList', 'OL', 'Ordered list'],
+  ['blockquote', '”', 'Blockquote'],
+  ['codeBlock', '```', 'Code block'],
+  ['hr', '—', 'Thematic break'],
+  ['link', 'Link', 'Link'],
+  ['image', 'Image', 'Insert image'],
+]
+
+function buildToolbar() {
+  const bar = el<HTMLDivElement>('toolbar')
+  bar.replaceChildren()
+  toolbarButtons.clear()
+  for (const [cmd, label, title] of TOOLBAR) {
+    const btn = document.createElement('button')
+    btn.type = 'button'
+    const icon = ICONS[cmd]
+    if (icon) {
+      btn.innerHTML = icon
+      btn.setAttribute('aria-label', title)
+    } else {
+      btn.textContent = label
+    }
+    btn.title = title
+    btn.dataset.cmd = cmd
+    btn.addEventListener('click', async () => {
+      if (cmd === 'link') {
+        const href = await showPrompt({ title: 'Link', label: 'URL', placeholder: 'https://' })
+        if (href === null) return
+        editor?.setLink(href)
+      } else if (cmd === 'image') {
+        el<HTMLInputElement>('image-input').click()
+      } else {
+        editor?.run(cmd)
+      }
+      markDirty()
+      updateToolbarState()
+    })
+    toolbarButtons.set(cmd, btn)
+    bar.append(btn)
+  }
+}
+
+/** Highlight the toolbar buttons that apply at the caret, so the current
+ * block type (blockquote, code block, list, heading) is visible. */
+function updateToolbarState(active?: Set<ToolbarCommand>) {
+  const commands = active ?? editor?.getActiveCommands() ?? new Set<ToolbarCommand>()
+  for (const [cmd, btn] of toolbarButtons) {
+    btn.classList.toggle('active', commands.has(cmd))
+  }
+}
+
+async function main() {
+  buildToolbar()
+
+  editor = await createEditor(el<HTMLDivElement>('editor'), (markdown) => markDirty(markdown))
+  editor.onSelectionChange((commands) => updateToolbarState(commands))
+
+  // The width of the page list and the size of the page are the
+  // reader's own, so they are remembered in the browser.
+  setupSidebarResize(
+    el<HTMLElement>('layout'),
+    el<HTMLElement>('sidebar'),
+    el<HTMLElement>('sidebar-resize'),
+  )
+  setupZoom(el<HTMLElement>('editor'), {
+    out: el<HTMLButtonElement>('btn-zoom-out'),
+    in: el<HTMLButtonElement>('btn-zoom-in'),
+    label: el<HTMLElement>('zoom-level'),
+  })
+
+  el<HTMLButtonElement>('btn-save').addEventListener('click', () => void savePage())
+  el<HTMLButtonElement>('btn-publish').addEventListener('click', () => void togglePublish())
+  el<HTMLButtonElement>('btn-delete').addEventListener('click', () => void deletePage())
+  el<HTMLButtonElement>('btn-new').addEventListener('click', () => void createPage())
+  const searchInput = el<HTMLInputElement>('search-input')
+  searchInput.addEventListener('input', () => {
+    if (searchTimer) window.clearTimeout(searchTimer)
+    searchTimer = window.setTimeout(() => {
+      searchTimer = undefined
+      showSearchResults(searchInput.value)
+    }, 200)
+  })
+  searchInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      searchInput.value = ''
+      showSearchResults('')
+      searchInput.blur()
+    }
+  })
+
+  for (const id of ['filter-state', 'filter-author', 'filter-tag']) {
+    el<HTMLSelectElement>(id).addEventListener('change', () => chooseFilter(readFilter()))
+  }
+  el<HTMLButtonElement>('filter-clear').addEventListener('click', () =>
+    chooseFilter({ state: 'all', author: '', tag: '' }),
+  )
+
+  el<HTMLButtonElement>('btn-copy-id').addEventListener('click', () => void copyID())
+
+  el<HTMLButtonElement>('btn-history').addEventListener('click', () => void openHistory())
+  el<HTMLButtonElement>('btn-reload').addEventListener('click', () => {
+    // The theme may have changed under the editor: read it again too.
+    void loadTheme().then(() => {
+      if (state.doc) void selectPage(state.doc.slug)
+    })
+  })
+
+  for (const id of ['fm-title', 'fm-description', 'fm-author', 'fm-date', 'fm-template', 'fm-tags']) {
+    el<HTMLInputElement>(id).addEventListener('input', () => markDirty())
+  }
+  el<HTMLSelectElement>('fm-template').addEventListener('change', () => renderTypeHint())
+
+  // A name typed into the author field is the author's own: the name of
+  // the person signed in must not come back over it.
+  el<HTMLInputElement>('fm-author').addEventListener('input', () => {
+    state.authorEdited = true
+  })
+
+  // The slug follows the title until the user types in it; after that it
+  // is theirs to control. Clearing it hands it back to the title.
+  el<HTMLInputElement>('fm-title').addEventListener('input', () => {
+    if (state.slugTouched) return
+    // A role that may not rename the page keeps its slug: following the
+    // title would turn the next save into a rename the server refuses.
+    if (!controlsFor(state.may, state.doc?.state).rename) return
+    el<HTMLInputElement>('fm-slug').value = slugify(el<HTMLInputElement>('fm-title').value)
+  })
+  el<HTMLInputElement>('fm-slug').addEventListener('input', () => {
+    state.slugTouched = el<HTMLInputElement>('fm-slug').value.trim() !== ''
+  })
+
+  el<HTMLInputElement>('image-input').addEventListener('change', (ev) => {
+    const input = ev.target as HTMLInputElement
+    const file = input.files?.[0]
+    if (file) void uploadImage(file)
+    input.value = ''
+  })
+
+  window.addEventListener('beforeunload', (ev) => {
+    if (state.dirty) {
+      ev.preventDefault()
+      ev.returnValue = ''
+    }
+  })
+
+  // The version of the server, shown in the message bar under the
+  // editor, and the name of the user, shown at the foot of the
+  // sidebar.  The name is also the author a page gets when
+  // it names nobody, so it is waited for before the first page is
+  // opened: otherwise the author field would be filled with nothing.
+  api
+    .serverVersion()
+    .then((v) => {
+      el<HTMLSpanElement>('app-version').textContent = `scribe ${v.version}`
+    })
+    .catch(() => {})
+  const me = await api.me().catch(() => null)
+  if (me) {
+    state.user = me.user
+    state.may = mayFrom(me)
+    const name = me.role && me.role !== 'publisher' ? `${me.user} (${me.role})` : me.user
+    const holder = el<HTMLSpanElement>('app-user')
+    const account = accountPath()
+    if (account) {
+      // A new tab, so the open page and anything unsaved stay put.
+      const link = document.createElement('a')
+      link.href = account
+      link.target = '_blank'
+      link.rel = 'noopener'
+      link.title = 'Your account'
+      link.textContent = name
+      holder.replaceChildren(link)
+    } else {
+      holder.textContent = name
+    }
+    renderControls(state.doc?.state ?? 'draft')
+    const out = el<HTMLButtonElement>('btn-logout')
+    out.hidden = false
+    out.addEventListener('click', () => void signOut())
+  }
+
+  // The theme's page types, for the menu.  A theme that does not load
+  // does not stop the editor: the reason is shown under the menu.
+  await loadTheme()
+
+  try {
+    const pages = await refreshSidebar()
+    if (pages.length > 0) {
+      // The first page the remembered filter shows, if it shows any.
+      await selectPage((shownPages()[0] ?? pages[0]).slug)
+    } else {
+      setStatus('no pages yet — create one with "New page"')
+    }
+  } catch (err) {
+    setStatus(errorMessage(err), 'error')
+  }
+}
+
+void main()

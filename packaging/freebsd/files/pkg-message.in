@@ -1,0 +1,40 @@
+# Copyright (c) 2026 Obtuse Networking LLC
+# SPDX-License-Identifier: MIT
+[
+{ type: install
+  message: <<EOM
+scribe is installed; nothing is set up or started.
+
+1. Copy %%PREFIX%%/etc/scribe/scribe.yaml.sample to scribe.yaml
+   (pkg does this on a first install) and edit it: the content
+   repository and the built site are in %%PREFIX%%/www/scribe, it listens
+   on 127.0.0.1:8080; see scribe-serve(8).  If it names a signet API key
+   file, make that file root:%%SCRIBE_USER%%, mode 0640.
+
+2. Make the content repository, as the service user:
+
+     su -m %%SCRIBE_USER%% -c "scribe init %%PREFIX%%/www/scribe/content"
+
+3. Put a proxy in front of it: TLS and authentication belong there.
+   Examples for Caddy and nginx are in %%EXAMPLESDIR%%/web-servers.
+
+4. Enable and start it:
+
+     sysrc scribe_enable=YES
+     service scribe start
+
+   Its output goes to /var/log/daemon.log.
+
+More instances: list them in scribe_profiles; each reads
+%%PREFIX%%/etc/scribe/<name>.yaml and is enabled with
+scribe_<name>_enable=YES:
+
+     sysrc scribe_profiles="blog"
+     sysrc scribe_blog_enable=YES
+
+Other projects' code in scribe is listed in
+%%DOCSDIR%%/sbom.spdx.json, with the license texts in
+THIRD-PARTY-NOTICES beside it.
+EOM
+}
+]

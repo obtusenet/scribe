@@ -1,0 +1,300 @@
+.\" Copyright (c) 2026 Obtuse Networking LLC
+.\" SPDX-License-Identifier: MIT
+.\" $OpenBSD: man,scribe-api 8
+.Dd $Mdocdate$
+.Dt SCRIBE-API 8
+.Os
+.Sh NAME
+.Nm scribe-api
+.Nd the HTTP API of the scribe editor
+.Sh SYNOPSIS
+.Nm scribe-serve
+.Op Fl content Ar dir
+.Op Fl listen Ar addr
+.Sh DESCRIPTION
+The editor talks to the server over a small JSON API.
+This page describes it for administrators who want to script against the
+site, or who need to know what the proxy has to allow.
+.Pp
+Every request must say who it is from.
+With an authentication service configured
+.Pq Pa auth.validate_url No in Xr scribe-serve 8 ,
+the session cookie names the user, and an
+.Ev X-Forwarded-User
+header, when the proxy sends one, must name the same user.
+Without one, the
+.Ev X-Forwarded-User
+header alone names the user.
+A request with no identity is answered
+.Dq 401 Unauthorized .
+The user becomes the author of the git commit.
+.Pp
+A request that changes something (any method but GET, HEAD and OPTIONS)
+from another site's page is refused with
+.Dq 403 Forbidden ,
+because the browser would send the user's sign-in with it.
+A browser says where a request comes from in
+.Cm Sec-Fetch-Site ,
+which must be
+.Cm same-origin
+or
+.Cm none .
+A browser too old to send it is judged by
+.Cm Origin ,
+whose host must be the
+.Cm Host
+the request was sent to, so a proxy must pass the
+.Cm Host
+header on unchanged.
+A request with neither header, as from
+.Xr curl 1
+or a script, is not from a page, and passes.
+.Pp
+A body in JSON must be sent with
+.Cm Content-Type : application/json ,
+or the request is answered
+.Dq 400 Bad Request .
+The editor's answers forbid framing by another site
+.Pq Cm X-Frame-Options : DENY , Cm frame-ancestors 'none' .
+.Ss Endpoints
+.Bl -tag -width Ds
+.It GET Pa /api/me
+Who the request is from:
+.Cm {"user":"alice"} .
+The editor shows it at the foot of the sidebar, so that it is always
+clear whose changes are being committed.
+.It GET Pa /api/theme
+The site's theme and its page types, which the editor offers in its
+Page type menu:
+.Cm {"dir", "name", "description", "types": [{"name", "label", "description"}]} .
+A theme that does not load is answered
+.Dq 500 Internal Server Error ,
+with the reason in
+.Cm error ,
+as the build would give it
+.Pq Xr scribe-themes 5 .
+.It GET Pa /api/pages
+The list of pages, most recently updated first.
+Each is
+.Cm {"slug", "title", "published", "date", "updated", "state", "id", "author", "tags"} ;
+.Cm id ,
+.Cm author
+and
+.Cm tags
+are left out when the page has none.
+.It POST Pa /api/pages
+Create a page.
+The body is
+.Cm {"title": "...", "slug": "..."} ;
+the slug is optional and is derived from the title when it is not given.
+The new page is given its
+.Cm id
+.Pq Xr scribe-content 5 .
+.It GET Pa /api/pages/<slug>
+One page:
+.Cm {"slug", "frontmatter", "body", "etag", "state"} .
+The
+.Cm state
+is
+.Cm draft ,
+.Cm published
+or
+.Cm modified ;
+see
+.Xr scribe-content 5 .
+.It PUT Pa /api/pages/<slug>
+Save a page.
+The body is
+.Cm {"frontmatter": {...}, "body": "...", "slug": "...", "commit": true} .
+The save writes the working copy of the page, which is where the editor
+works; the live version is only changed by publishing it.
+.Pp
+The front matter is replaced whole: a field left out is cleared, not
+kept.
+To change one field, read the page and send every field back.
+Two fields are the server's and are ignored here:
+.Cm published ,
+which says whether the page is on the site, and
+.Cm id ,
+which is kept as the page has it whether it is sent, left out, empty or
+different, and is never given by a save.
+A client that does not know the field cannot wipe it.
+.Pp
+.Cm commit
+says whether the working copy is committed as well.
+It is true by default; an autosave sends false, so that typing does not
+fill the history with commits.
+.It DELETE Pa /api/pages/<slug>
+Remove a page and its assets.
+A page that was on the site is taken off it: the site is rebuilt.
+The answer is
+.Cm {"ok": true} ,
+with a
+.Cm warning
+when the rebuild failed.
+.It POST Pa /api/pages/<slug>/publish
+Publish a page: the working copy becomes the live version, the site is
+rebuilt, and the published tag moves to the commit that holds it.
+A page with no
+.Cm id
+is given one, in the same commit.
+A page whose
+.Cm id
+another page has, such as a file copied by hand, is refused with
+.Dq 409 Conflict ,
+naming the other page.
+The answer is
+.Cm {"slug", "published", "etag", "state", "id"} ,
+with a
+.Cm warning
+when the rebuild failed; the
+.Cm etag
+is the one the next save must carry.
+.It POST Pa /api/pages/<slug>/unpublish
+Unpublish a page: it comes off the site and the working copy is kept, so
+the work is not lost.
+The site is rebuilt either way.
+.Pp
+A
+.Pa pre-publish
+or
+.Pa pre-unpublish
+hook runs first, and may refuse:
+.Dq 422 Unprocessable Entity ,
+with
+.Cm {"error": "pre-publish: ..."}
+carrying what the hook printed, and nothing is changed.
+.It POST Pa /api/assets?slug=<slug>
+Upload a file, as multipart form data with the field
+.Cm file .
+The answer is
+.Cm {"path": "/assets/<slug>/<hash>-<name>"} ,
+with a
+.Cm warning
+when the
+.Pa post-asset-upload
+hook failed.
+.It GET Pa /api/pages/<slug>/history
+The commits that touched a page, newest first.
+Each is
+.Cm {"hash", "short", "date", "author", "message"} .
+.It GET Pa /api/pages/<slug>/history/<hash>
+One version of a page:
+.Cm {"hash", "slug", "frontmatter", "body"} .
+.It POST Pa /api/pages/<slug>/restore
+Put an earlier version of a page back into its working copy.
+The body is
+.Cm {"hash": "..."} .
+The live version is left alone: a restore is an edit, and it is published
+like any other.
+The page keeps its
+.Cm id ,
+whatever the version had; a page with none takes the version's.
+.It GET Pa /assets/<slug>/<name>
+An uploaded file.
+They are served so that the editor can show the images a page refers to;
+the proxy's authentication covers them, like the rest of the editor.
+They are served sandboxed, so an SVG that carries script runs nothing
+when it is opened directly.
+The names carry a hash, so a file never changes under a name, and they
+may be cached for good.
+.El
+.Sh CONCURRENCY
+A save must carry the entity tag of the page it is based on, in the
+.Ev If-Match
+header.
+The tag covers the live version and the working copy together, so a
+change to either is noticed.
+A missing tag is answered
+.Dq 428 Precondition Required ;
+a tag that no longer matches is answered
+.Dq 412 Precondition Failed ,
+and the body carries the current page, so the client can offer to reload
+it or to overwrite it.
+.Pp
+The
+.Cm published
+field cannot be changed by a save: it is only changed by the publish and
+unpublish endpoints.
+.Pp
+A save may also carry a different
+.Cm slug ,
+which renames the page: the file moves, its assets move with it, the
+references to those assets in the body are rewritten, and the navigation in
+.Pa site.yaml
+follows.
+A page that is on the site moves on the site as well: it is rebuilt, and
+the answer carries a
+.Cm warning
+when that failed.
+The history of the page starts again under the new slug.
+A slug that is already taken is answered
+.Dq 409 Conflict .
+.Pp
+Every answer that carries a
+.Cm warning
+carries it also when a
+.Pa post-*
+hook failed, as in
+.Dq post-publish failed: exit status 1 :
+the operation was done, and the hook could not undo it.
+Saves and restores carry one only for that.
+See
+.Xr scribe-hooks 8 .
+.Ss Status codes
+.Bl -tag -width "200 OK" -compact
+.It 200 OK
+The request succeeded.
+.It 201 Created
+The page was created.
+.It 400 Bad Request
+The request was malformed, a JSON body was not sent as
+.Cm application/json ,
+the slug was not valid, or the commit hash was not a hash.
+.It 401 Unauthorized
+The request carried no identity, or its session is not good; the body
+carries the login page.
+.It 403 Forbidden
+The user's role may not do this; the body carries the reason and the
+role
+.Pq Xr scribe-serve 8 .
+Or the request came from another site's page.
+.It 404 Not Found
+No such page.
+.It 409 Conflict
+The slug is already taken, or, for a publish, another page has the
+page's
+.Cm id .
+.It 412 Precondition Failed
+The page changed on the server; the body carries the current page.
+.It 413 Payload Too Large
+The request body was too large.
+.It 422 Unprocessable Entity
+A
+.Pa pre-*
+hook refused the operation; the body carries what it said.
+.It 428 Precondition Required
+The
+.Ev If-Match
+header was missing.
+.It 500 Internal Server Error
+The request could not be completed; the reason is in the server log.
+.El
+.Sh LIMITS
+Page saves are limited to 2 MB, uploads to 10 MB.
+Uploads must be one of
+.Pa .png ,
+.Pa .jpg ,
+.Pa .jpeg ,
+.Pa .gif ,
+.Pa .webp ,
+.Pa .svg ,
+.Pa .pdf
+or
+.Pa .mp3 .
+.Sh SEE ALSO
+.Xr scribe 1 ,
+.Xr scribe-content 5 ,
+.Xr scribe-themes 5 ,
+.Xr scribe-hooks 8 ,
+.Xr scribe-serve 8

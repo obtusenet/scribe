@@ -1,0 +1,673 @@
+.\" Copyright (c) 2026 Obtuse Networking LLC
+.\" SPDX-License-Identifier: MIT
+.\" $OpenBSD: man,scribe-themes 5
+.Dd $Mdocdate$
+.Dt SCRIBE-THEMES 5
+.Os
+.Sh NAME
+.Nm scribe-themes
+.Nd how a scribe site looks, and how to make a theme
+.Sh DESCRIPTION
+A theme is a directory that decides everything about how a site looks.
+The builder turns each page's Markdown into HTML and runs the template of
+the page's type; every heading, colour, layout and script is the
+theme's.
+.Pp
+A theme lives in the content repository, in
+.Pa themes/<name> ,
+and
+.Cm theme
+in
+.Pa site.yaml
+names the one the site is built with:
+.Bd -literal -offset indent
+theme: blog
+.Ed
+.Pp
+To install a theme, copy its directory into
+.Pa themes ,
+set
+.Cm theme ,
+and build.
+There is no command for it, and the theme is read on every build, so the
+editor needs no restart.
+.Xr scribe-init 8
+installs
+.Cm basic ,
+a small theme to start from.
+.Sh THE THEME DIRECTORY
+.Bd -literal -offset indent
+themes/<name>/
+├── theme.yaml          its name and its page types
+├── templates/
+│   ├── page.html       required: the page type every theme has
+│   ├── index.html      required: the front page
+│   ├── feed.xml.tmpl   required: the RSS feed
+│   ├── sitemap.xml.tmpl  required
+│   ├── tags.html       optional: one page per tag
+│   ├── <type>.html     one for each other page type in theme.yaml
+│   └── <other>.html    pieces the templates share
+└── static/             stylesheets, scripts, images and fonts,
+                        copied to the root of the site
+.Ed
+.Ss theme.yaml
+.Bd -literal -offset indent
+name: News
+description: A front page of stories, with sections by tag.
+types:
+  - name: page
+    label: Story
+    description: A story; its first image is set as the lead.
+  - name: brief
+    label: Brief
+    description: A short item, with no image.
+.Ed
+.Bl -tag -width Ds
+.It Cm name
+What the theme is called.
+Required.
+.It Cm description
+A sentence about it.
+.It Cm types
+The page types an author picks from, in the order the editor offers
+them.
+Each has a
+.Cm name ,
+which is its template:
+.Cm brief
+is
+.Pa templates/brief.html ;
+a
+.Cm label ,
+which the editor shows; and a
+.Cm description ,
+which the editor shows under the menu when the type is chosen.
+.Cm page
+must be one of them.
+.El
+.Pp
+An unknown field is an error, as in a page's front matter.
+A type's name is lowercase letters, digits and dashes;
+.Cm index
+and
+.Cm tags
+are not types, since those templates are the theme's own.
+.Ss Page types
+A page picks its type with
+.Cm template
+in its front matter, from the
+.Sy Page type
+menu of the editor.
+A page that says nothing is a
+.Cm page .
+.Pp
+Only the declared types are types.
+A page whose type the theme does not declare fails the build, even when
+a template of that name is there, and the editor shows the type as
+missing so the author can see why.
+Changing themes therefore means giving each page a type the new theme
+has, or declaring the old names in the new theme.
+.Ss Shared pieces
+Every
+.Pa .html
+file in
+.Pa templates
+is read, and the
+.Ic {{define}}
+blocks in each are shared by all.
+A file that
+.Pa theme.yaml
+does not declare is not a type, so it is the place for the pieces the
+templates share: the head of a page, the masthead, the footer.
+The shipped themes keep them in
+.Pa parts.html :
+.Bd -literal -offset indent
+{{define "head"}}<meta charset="utf-8">
+<link rel="stylesheet" href="/news.css">{{end}}
+.Ed
+.Pp
+and a page type uses them:
+.Bd -literal -offset indent
+<head>
+{{template "head" .}}
+<title>{{.Page.Title}}</title>
+</head>
+.Ed
+.Pp
+A type that differs from another only in a class can be one line:
+.Pa brief.html
+holding
+.Ql {{template "storypage" .}} ,
+with the class taken from
+.Cm .Page.Template .
+Each file is itself a template named after the file, so do not
+.Ic {{define}}
+a name that is also a file's name.
+.Ss Escaping
+Files ending in
+.Pa .html
+are rendered with Go's
+.Xr html/template 7 ,
+which escapes values according to where they appear: a title in an HTML
+attribute is escaped for an attribute, a title in the body is escaped for
+text.
+The
+.Cm .Content
+of a page is the exception: it is already HTML and is inserted as it is.
+.Pp
+.Pa feed.xml.tmpl
+and
+.Pa sitemap.xml.tmpl
+are rendered with Go's
+.Xr text/template 7 ,
+which does no escaping at all.
+That is why the feed uses the
+.Cm esc
+and
+.Cm cdata
+functions.
+.Sh STATIC FILES
+The theme's
+.Pa static
+is copied to the root of the site, and then the site's own
+.Pa static
+over it: a file the site has, such as
+.Pa robots.txt
+or a favicon, wins.
+A
+.Pa .gitkeep
+is not copied; other dot files, such as
+.Pa .well-known ,
+are.
+.Pp
+Refer to them from the root,
+.Ql /news.css ,
+and name them after the theme, so they do not collide with a site's own
+files.
+.Sh WRITING TEMPLATES THAT COPE
+The builder gives a template what the page has, and nothing else: a page
+may have no title, no date, no description, no author and no tags.
+The page is built all the same.
+The theme decides what it looks like then, and should make it look
+deliberate rather than broken.
+.Pp
+A missing value is empty, and an empty value is false in
+.Ic {{if}}
+and
+.Ic {{with}} :
+.Bl -bullet
+.It
+No title: show the slug where a name is needed, and no empty heading.
+.Bd -literal -offset indent
+{{define "name"}}{{if .Title}}{{.Title}}{{else}}{{.Slug}}{{end}}{{end}}
+<title>{{template "name" .Page}}</title>
+{{with .Page.Title}}<h1>{{.}}</h1>{{end}}
+.Ed
+.It
+No date: a date that was never set is the zero time, which prints as
+.Ql 0001-01-01 .
+Ask for it:
+.Bd -literal -offset indent
+{{if not .Page.Date.IsZero}}<time datetime="{{date .Page.Date}}">
+  {{.Page.Date.Format "2 January 2006"}}</time>{{end}}
+.Ed
+.It
+No description, author or tags: leave the part out, and any separator
+with it.
+.Bd -literal -offset indent
+{{with .Page.Author}}By {{.}}{{end}}
+{{- if and .Page.Author (not .Page.Date.IsZero)}}, {{end}}
+{{- if not .Page.Date.IsZero}}{{date .Page.Date}}{{end}}
+.Ed
+.It
+One element of a list:
+.Ql index
+on an empty list is an error, so check first.
+.Bd -literal -offset indent
+{{with .Tags}}<a href="/tags/{{index . 0}}.html">{{index . 0}}</a>{{end}}
+.Ed
+.It
+An empty list: say so, with
+.Ic {{range}} ... {{else}} .
+.Bd -literal -offset indent
+{{range .Pages}}...{{else}}<p>Nothing is published yet.</p>{{end}}
+.Ed
+.It
+A value of a page in the feed: the feed is read by programs that expect
+its elements, so leave an element out rather than write it empty.
+.El
+.Pp
+The sample site
+.Pq Sx TESTING A THEME
+has pages with none of these, so a theme can be tried against them.
+.Pp
+Go templates have variables, so a template can work out more than it is
+given; the
+.Cm docs
+theme finds the pages before and after the current one in
+.Cm .Nav
+this way:
+.Bd -literal -offset indent
+{{$prev := false}}{{$next := false}}{{$found := false}}
+{{range .Nav}}
+  {{if $found}}{{if not $next}}{{$next = .}}{{end}}
+  {{else if eq .Slug $.Page.Slug}}{{$found = true}}
+  {{else}}{{$prev = .}}{{end}}
+{{end}}
+.Ed
+.Pp
+What templates cannot do, a stylesheet or a script in
+.Pa static
+may: the
+.Cm news
+theme shows the first picture of a story with CSS, and the
+.Cm docs
+theme builds a page's table of contents with a script.
+.Sh THE DATA EACH TEMPLATE RECEIVES
+Each template is given a different set of values.
+Using a value a template does not receive, such as
+.Sq .Page
+in
+.Cm index ,
+is an error at build time that names the template and the value.
+.Bl -tag -width Ds
+.It .Site
+The site, as configured in
+.Pa site.yaml :
+.Bl -tag -width Ds -compact
+.It Va .Title
+The name of the site.
+.It Va .BaseURL
+The address the site is served from.
+.It Va .Author
+The default author.
+.It Va .Language
+The language of the site.
+.It Va .Theme
+The name of the theme, as
+.Cm theme
+says it.
+.It Va .OutputDir
+Where the generated site is written.
+.It Va .Nav
+The navigation, as a list of slugs.
+.El
+.It .Page
+The page being rendered.
+.It .Pages
+The published pages, newest first.
+.It .Nav
+The pages named in the navigation, in the order they are named in.
+.It .Tags
+Every tag of the site, sorted.
+.It .Tag
+The tag of the page being rendered.
+.It .Items
+The feed items: the twenty most recent published pages.
+.El
+.Pp
+Which of these a template receives depends on the template:
+.Bl -tag -width "feed.xml.tmpl" -compact
+.It Cm index
+.Sq .Site .Pages .Nav .Tags
+.It Cm page
+.Sq .Site .Page .Nav .Tags
+.It Cm tags
+.Sq .Site .Tag .Pages .Tags .Nav
+.It Cm feed.xml.tmpl
+.Sq .Site .Items
+.It Cm sitemap.xml.tmpl
+.Sq .Site .Pages .Nav .Tags
+.El
+.Pp
+A page, and every entry in
+.Sq .Pages ,
+.Sq .Nav
+and
+.Sq .Items ,
+has these fields:
+.Bl -tag -width Ds -compact
+.It Va .Title
+The title of the page.
+.It Va .Slug
+The slug of the page, which is also the name of the file it is written to.
+.It Va .Published
+Whether the page is published.
+.It Va .Date
+The date of the page.
+.It Va .Updated
+When the page was last saved.
+.It Va .ID
+The page's ID, empty for a page that has none.
+An add-on's markup goes inside
+.Ql {{if .Page.ID}} ... {{end}} .
+.It Va .Description
+The one line summary.
+.It Va .Author
+The author of the page.
+.It Va .Template
+The page type, as the page's front matter says it: empty for
+.Cm page
+unless the page spells it out.
+.It Va .Tags
+The tags of the page, as a list.
+.It Va .Content
+The body of the page, rendered from Markdown to HTML.
+.El
+.Ss Actions
+The actions of a Go template are written between double braces.
+An action that produces output is written directly; an action that
+controls what happens is written as a block that is closed with
+.Cm end .
+.Bl -tag -width Ds
+.It Ic {{if}}
+Output the block when the condition is true.
+An empty string, a zero number, a nil value and an empty list are all
+false.
+.It Ic {{else}}
+The alternative to an
+.Cm if
+block.
+.It Ic {{range}}
+Repeat the block once for every element of a list.
+Inside the block,
+.Cm {{.}}
+is the current element, so
+.Cm {{.Title}}
+is the title of the current page.
+.It Ic {{with}}
+Output the block when the value is not empty, and let the value be
+.Cm {{.}}
+inside it.
+.It Ic {{template}}
+Include another template:
+.Cm {{template "name" .}}
+passes the current data to it.
+.It Ic {{define}}
+Define a template inside a file:
+.Cm {{define "name"}}...{{end}} .
+.It Ic {{block}}
+Define a template and use it in the same place.
+.It Ic {{end}}
+Close a block.
+.It Ic {{$name}}
+A variable.
+.Cm {{$name := .Title}}
+assigns one, and
+.Cm {{$name}}
+uses it.
+.It Ic {{/* ... */}}
+A comment.
+.El
+.Pp
+The value of an action can be piped into another with a vertical bar:
+.Cm {{.Title | printf "%s"}}
+is the same as
+.Cm {{printf "%s" .Title}} .
+.Pp
+The spaces around an action can be trimmed with a minus sign:
+.Cm {{- if .Description}}
+removes the whitespace before the action, and
+.Cm {{end -}}
+the whitespace after it.
+That is how the templates keep their output tidy.
+.Pp
+For example, a page that shows a summary only when there is one:
+.Bd -literal -offset indent
+{{if .Description}}<p>{{.Description}}</p>{{end}}
+.Ed
+.Pp
+and an index that lists the pages with their tags:
+.Bd -literal -offset indent
+<ul>
+{{range .Pages}}<li>
+  <a href="/{{.Slug}}.html">{{.Title}}</a>
+  <time datetime="{{date .Date}}">{{date .Date}}</time>
+  {{if .Tags}}<span>{{range .Tags}}{{.}} {{end}}</span>{{end}}
+</li>
+{{end}}</ul>
+.Ed
+.Ss Functions
+Besides the functions of Go's template packages, these are available:
+.Bl -tag -width Ds
+.It Cm date
+A date as
+.Ql YYYY-MM-DD .
+.It Cm rfc822
+A date in the format the RSS feed uses:
+.Ql Mon, 02 Jan 2006 15:04:05 GMT .
+Text templates only.
+.It Cm esc
+A string escaped for XML.
+Text templates only.
+.It Cm cdata
+A string wrapped in a CDATA section, for content that is not escaped.
+Text templates only.
+.El
+.Sh DARK AND LIGHT
+The shipped themes follow the reader's system, and offer a button to
+choose light or dark instead.
+The pattern:
+.Bl -enum
+.It
+Every colour is a custom property on
+.Cm :root ,
+set again for dark under
+.Ql @media (prefers-color-scheme: dark)
+on
+.Ql :root:not([data-theme="light"]) ,
+and again on
+.Ql :root[data-theme="dark"] .
+.It
+.Ql <meta name="color-scheme" content="light dark">
+and the
+.Cm color-scheme
+property, so form controls and scroll bars follow.
+.It
+A line of script at the top of the head applies a choice kept in
+.Cm localStorage
+before the page is drawn, so there is no flash of the other scheme.
+.It
+The button is in the page with
+.Cm hidden ;
+the theme's script shows it.
+Without JavaScript the page follows the system and shows no button that
+does nothing.
+.El
+.Pp
+Give print its own colours: a print style that sets the properties on
+.Ql html:root:not([data-theme="x"])
+wins over both dark rules.
+.Sh RESPONSIVE AND ACCESSIBLE
+The shipped themes hold to these; a theme of your own should too.
+.Bl -bullet
+.It
+Nothing from another site: no web fonts, no CDN, no framework.
+Use system font stacks.
+Every request a page makes goes to the site itself.
+.It
+.Ql <meta name="viewport" content="width=device-width, initial-scale=1"> ,
+and no fixed widths: nothing scrolls sideways at 360 pixels.
+Images get
+.Ql max-width: 100% ;
+tables and code blocks scroll inside themselves.
+Long words break
+.Pq Ql overflow-wrap: break-word .
+.It
+Text and links at 4.5:1 contrast with their background, in both schemes.
+.It
+Landmarks
+.Pq Aq header , Aq nav , Aq main , Aq article ,
+a link to skip to the content, headings in order, a visible focus.
+.It
+Navigation that works without JavaScript: the nav wraps on a narrow
+screen, or folds into
+.Aq details .
+.It
+Motion only when
+.Ql prefers-reduced-motion
+allows it.
+.El
+.Sh SEARCH
+.Pa site-search.js ,
+among the example hooks, searches the site in the browser from the index
+the
+.Pa post-build-search-index
+hook writes
+.Pq Xr scribe-hooks 8 .
+The shipped themes carry it in
+.Pa static ,
+and a search box that stays hidden unless
+.Pa /search-index.json
+is there, so the box appears when the admin installs the hook.
+.Sh THE THEMES THAT COME WITH SCRIBE
+.Bl -tag -width Ds
+.It Cm basic
+Built into
+.Xr scribe-init 8 .
+One column, the system's light or dark mode, no script.
+Its type is
+.Cm page .
+.It Cm blog
+A writer's journal: a serif column, the date in the margin, an archive
+by year.
+Types
+.Cm page
+(a post),
+.Cm wide
+(images and tables wider than the text) and
+.Cm plain
+(no date or byline).
+.It Cm news
+A local paper: the newest story leads the front page, the rest follow in
+columns, and each tag is a section.
+Types
+.Cm page
+(a story; one that starts with an image has it as its lead),
+.Cm brief
+and
+.Cm feature
+(a big headline, and an opening image the width of the screen).
+.It Cm docs
+A manual: the nav in a sidebar, in order, a table of contents on each
+page, and previous and next.
+The order of the manual is
+.Cm nav
+in
+.Pa site.yaml .
+Types
+.Cm page ,
+.Cm reference
+(full width, for wide tables) and
+.Cm landing
+(no sidebar, for the front of the manual).
+.El
+.Pp
+.Cm blog ,
+.Cm news
+and
+.Cm docs
+are in
+.Pa /usr/local/share/examples/scribe/themes .
+.Sh INSTALLING A THEME
+.Bd -literal -offset indent
+$ cp -R /usr/local/share/examples/scribe/themes/news content/themes/
+$ vi content/site.yaml                # theme: news
+$ scribe build -content content
+$ git -C content add themes/news site.yaml
+$ git -C content commit -m 'theme: news'
+.Ed
+.Pp
+The copy is the site's: upgrading scribe never changes it, and it can be
+edited like any other file in the repository.
+To take a newer version, copy it over again.
+.Pp
+Pages whose types the new theme lacks fail the build; the error names
+them.
+.Sh MOVING A SITE FROM BEFORE THEMES
+Before 0.19.0 a site kept its templates in
+.Pa templates
+and its stylesheet in
+.Pa static ,
+at the root.
+That layout no longer builds, and a root
+.Pa templates
+is an error that says where to move it.
+To move a site:
+.Bl -enum
+.It
+.Ql mkdir -p themes/<name>
+and
+.Ql git mv templates themes/<name>/templates .
+.It
+Move the theme's files from
+.Pa static
+to
+.Pa themes/<name>/static .
+Leave the site's own files, such as
+.Pa robots.txt ,
+in
+.Pa static .
+.It
+Write
+.Pa themes/<name>/theme.yaml ,
+declaring
+.Cm page
+and every other template a page names in
+.Cm template .
+.It
+Add
+.Ql theme: <name>
+to
+.Pa site.yaml ,
+run
+.Ql scribe build ,
+and commit.
+.El
+.Sh TESTING A THEME
+Build the site and look at it:
+.Ql scribe build
+stops at the first problem and names the file.
+Then look at the pages that lack something: one with no title, no date,
+no description; a long title; a wide table.
+.Pp
+In scribe's source tree,
+.Ql make themes-check
+builds a sample site with every shipped theme
+.Pq Pa internal/build/testdata/sample
+and opens each page in a headless browser, at a phone's, a tablet's and a
+desktop's width, in light and dark: it fails on a page that scrolls
+sideways, a request to another site, text below 4.5:1 contrast, a toggle
+that does not switch or is not remembered, and a page that is empty or
+shows a dead button without JavaScript.
+.Sh DIAGNOSTICS
+.Bl -tag -width Ds
+.It site.yaml has no theme
+Set
+.Cm theme
+to a directory in
+.Pa themes .
+.It site.yaml names the theme Qo x Qc , but there is no directory themes/x
+The name is wrong, or the theme was not copied.
+.It templates/ at the root of the content directory is no longer read
+The site is from before themes; see
+.Sx MOVING A SITE FROM BEFORE THEMES .
+.It themes/x/theme.yaml is missing
+A theme needs its
+.Pa theme.yaml .
+.It themes/x/templates/brief.html is missing
+A type is declared without its template, or a required template is
+missing.
+.It page Qo p Qc : theme x has no page type Qo post Qc
+The page names a type the theme does not declare.
+Pick another in the editor, or declare it.
+.It execute page: ... can't evaluate field Page
+A template used a value it does not receive; see
+.Sx THE DATA EACH TEMPLATE RECEIVES .
+.El
+.Sh SEE ALSO
+.Xr scribe 1 ,
+.Xr scribe-build 8 ,
+.Xr scribe-content 5 ,
+.Xr scribe-hooks 8 ,
+.Xr scribe-init 8

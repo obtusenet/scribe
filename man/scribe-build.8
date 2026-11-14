@@ -1,0 +1,87 @@
+.\" Copyright (c) 2026 Obtuse Networking LLC
+.\" SPDX-License-Identifier: MIT
+.\" $OpenBSD: man,scribe-build 8
+.Dd $Mdocdate$
+.Dt SCRIBE-BUILD 8
+.Os
+.Sh NAME
+.Nm scribe-build
+.Nd generate the static site from a content repository
+.Sh SYNOPSIS
+.Nm scribe-build
+.Op Fl content Ar dir
+.Op Fl out Ar dir
+.Sh DESCRIPTION
+.Nm
+reads a content repository and writes the static site that the proxy
+serves.
+.Pp
+The site is built with the theme
+.Cm theme
+in
+.Pa site.yaml
+names, from
+.Pa themes/<theme>
+.Pq Xr scribe-themes 5 .
+Published pages are rendered with the template of their page type,
+.Cm template
+in their front matter, or
+.Pa page.html
+if they do not name one.
+The index, the RSS feed, the sitemap and one index page per tag are written
+as well, along with the theme's
+.Pa static ,
+the site's own
+.Pa static
+over it, and the assets of each page.
+.Pp
+The build fails, naming the file, when
+.Cm theme
+is missing or names no directory, when the theme lacks
+.Pa theme.yaml
+or a template it needs, when a page names a page type the theme does not
+declare, and when a root
+.Pa templates
+directory is left from before themes.
+.Pp
+The site is written to a temporary directory and moved into place at the
+end, so a reader never sees a half-written site.
+.Pp
+The command exits non-zero if the site cannot be built; nothing is
+changed in the content repository.
+.Sh OPTIONS
+.Bl -tag -width Ds
+.It Fl content Ar dir
+The content repository.
+The default is
+.Pa content
+in the current directory.
+.It Fl out Ar dir
+Where to write the site.
+If unset,
+.Pa output_dir
+from
+.Pa site.yaml
+is used, resolved relative to the content repository, so the generated site
+can live outside the repository and stay out of git.
+.El
+.Sh TAGS
+Pages may carry tags in their front matter.
+The build writes one index page per tag to
+.Pa tags/<tag>.html
+and adds the tags of each page to its entry in the RSS feed.
+The tag pages are only generated if the theme has a
+.Pa tags.html
+template; without one they are skipped.
+.Pp
+Tags are normalized the way slugs are:
+.Cm Web Dev
+becomes
+.Cm web-dev .
+.Sh SEE ALSO
+.Xr scribe 1 ,
+.Xr scribe-content 5 ,
+.Xr scribe-themes 5 ,
+.Xr scribe-hooks 8 ,
+.Xr scribe-init 8 ,
+.Xr scribe-serve 8

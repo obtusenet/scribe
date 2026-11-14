@@ -1,0 +1,241 @@
+/* Copyright (c) 2026 Obtuse Networking LLC
+   SPDX-License-Identifier: MIT */
+
+/* The news theme.
+ *
+ * A local paper: a cobalt masthead band, headlines in a bold condensed
+ * sans, stories in a sturdy serif.  The front page leads with the newest
+ * story; the rest follow in columns, each under a heavy rule.  Light and
+ * dark follow the system unless the reader picks one (news.js). */
+
+:root {
+  color-scheme: light;
+  --paper: #ffffff;
+  --ink: #1b1e22;
+  --quiet: #59606a;
+  --cobalt: #1d3fa6;
+  --on-cobalt: #ffffff;
+  --link: #1d3fa6;
+  --rule: #d9dde3;
+  --well: #f1f3f6;
+
+  --head: "Bahnschrift Condensed", "Roboto Condensed", "Arial Narrow", "Nimbus Sans Narrow", "Liberation Sans Narrow", "DejaVu Sans Condensed", sans-serif-condensed, sans-serif;
+  --text: Charter, "Bitstream Charter", "Sitka Text", Cambria, "Noto Serif", "DejaVu Serif", serif;
+  --mono: ui-monospace, "Cascadia Code", "Source Code Pro", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+
+  --page: 72rem;
+  --measure: 38rem;
+  --pad: clamp(1rem, 4vw, 2rem);
+  /* The band and the section bar run the width of the screen, with their
+   * contents lined up on the page's column. */
+  --inset: max(var(--pad), (100% - var(--page)) / 2 + var(--pad));
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --paper: #14171c;
+    --ink: #e9ecf1;
+    --quiet: #a3abb7;
+    --cobalt: #2747b3;
+    --link: #9db8ff;
+    --rule: #2b3038;
+    --well: #1c2027;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #14171c;
+  --ink: #e9ecf1;
+  --quiet: #a3abb7;
+  --cobalt: #2747b3;
+  --link: #9db8ff;
+  --rule: #2b3038;
+  --well: #1c2027;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 1.0625rem/1.6 var(--text);
+  overflow-wrap: break-word;
+}
+a { color: var(--link); text-underline-offset: .15em; }
+:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
+.skip { position: absolute; left: -999rem; }
+.skip:focus { left: 1rem; top: 1rem; z-index: 1; background: var(--paper); padding: .4rem .8rem; }
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap;
+}
+
+/* Headlines: one face, condensed and heavy, tight. */
+h1, h2, h3, .paper, .section, .sections, .scheme, .byline, .filed, .foot h2, .foot ul {
+  font-family: var(--head);
+  font-stretch: condensed;
+}
+h1, h2, h3 { font-weight: 700; line-height: 1.05; letter-spacing: -.01em; text-wrap: balance; }
+
+/* The masthead: the paper's name on a band of cobalt. */
+.band {
+  background: var(--cobalt);
+  color: var(--on-cobalt);
+  padding: 1.1rem var(--inset) 1rem;
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+}
+.paper {
+  color: var(--on-cobalt); text-decoration: none;
+  font-weight: 700; letter-spacing: -.02em; line-height: 1;
+  font-size: clamp(2rem, 1rem + 5vw, 3.75rem);
+}
+/* The colour scheme button: an icon and the scheme's name.  It is
+ * hidden until the script has filled it, so [hidden] must win over the
+ * display below. */
+.scheme { display: inline-flex; align-items: center; gap: .35em; }
+.scheme[hidden] { display: none; }
+.scheme-icon { flex: none; }
+.scheme {
+  font-size: .95rem; font-weight: 600; color: var(--on-cobalt);
+  background: transparent; border: 2px solid currentColor; border-radius: 2rem;
+  padding: .15rem .8rem; cursor: pointer; flex: none;
+}
+.scheme:focus-visible { outline-color: var(--on-cobalt); }
+.sections {
+  display: flex; flex-wrap: wrap; gap: .2rem 1.5rem;
+  padding: .6rem var(--inset);
+  border-bottom: 3px solid var(--ink);
+  font-size: 1.05rem; font-weight: 600;
+}
+.sections a { color: var(--ink); text-decoration: none; }
+.sections a:hover { color: var(--link); text-decoration: underline; }
+
+main { max-width: var(--page); margin: 0 auto; padding: 1.75rem var(--pad) 3rem; }
+
+/* A story's section and byline. */
+.section {
+  display: inline-block; margin-bottom: .35rem;
+  font-size: 1rem; font-weight: 700; color: var(--link); text-decoration: none;
+}
+.section:hover { text-decoration: underline; }
+.byline { margin: .6rem 0 0; font-size: .98rem; color: var(--quiet); }
+.byline .author { color: var(--ink); font-weight: 600; }
+.dek { color: var(--quiet); margin: .6rem 0 0; }
+
+/* The front page: the lead story, set large. */
+.lead {
+  display: grid; gap: 1.25rem 2.5rem;
+  padding-bottom: 2rem; margin-bottom: 2rem;
+  border-bottom: 1px solid var(--rule);
+}
+.lead h2 { font-size: clamp(2.3rem, 1.2rem + 4.5vw, 4.4rem); margin: 0; }
+.lead h2 a { color: var(--ink); text-decoration: none; }
+.lead h2 a:hover { color: var(--link); }
+.lead .dek { font-size: 1.25rem; line-height: 1.45; max-width: 34rem; }
+/* Only the story's first picture shows. */
+.lead-picture > * { display: none; }
+.lead-picture > p:has(> img) { display: block; margin: 0; }
+.lead-picture > p:has(> img) ~ p:has(> img) { display: none; }
+.lead-picture img { display: block; width: 100%; height: auto; }
+.lead-picture:not(:has(img)) { display: none; }
+@media (min-width: 52rem) {
+  .lead:has(.lead-picture img) { grid-template-columns: 5fr 7fr; align-items: start; }
+  .lead:has(.lead-picture img) .lead-text { order: 1; }
+  .lead:has(.lead-picture img) .lead-picture { order: 2; }
+}
+
+/* The rest, in columns, each under a heavy rule. */
+.columns {
+  display: grid; gap: 2rem 2rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15.5rem), 1fr));
+}
+.card { border-top: 3px solid var(--ink); padding-top: .7rem; }
+.card h3 { font-size: 1.6rem; margin: 0; }
+.card h3 a { color: var(--ink); text-decoration: none; }
+.card h3 a:hover { color: var(--link); }
+.card .dek { font-size: 1rem; line-height: 1.5; }
+.empty { font-size: 1.25rem; color: var(--quiet); }
+
+.section-head { margin-bottom: 1.75rem; }
+.section-head h1 {
+  font-size: clamp(2.6rem, 1.5rem + 5vw, 5rem); margin: 0;
+  color: var(--link);
+}
+
+/* A story. */
+.story-head { max-width: 52rem; margin-bottom: 1.75rem; }
+.story-head h1 { font-size: clamp(2.2rem, 1.3rem + 4vw, 4rem); margin: 0; }
+.story-head .dek { font-size: 1.3rem; line-height: 1.45; }
+.body { max-width: var(--measure); }
+.body > * { margin: 0 0 1.1em; }
+.body h2 { font-size: 1.75rem; margin-top: 1.6em; margin-bottom: .4em; }
+.body h3 { font-size: 1.35rem; margin-top: 1.4em; margin-bottom: .3em; }
+.body img { display: block; max-width: 100%; height: auto; }
+.body blockquote {
+  margin: 1.5em 0; padding: 0;
+  font: 700 clamp(1.5rem, 1rem + 2vw, 2rem)/1.15 var(--head); font-stretch: condensed;
+  color: var(--link);
+}
+.body blockquote p { margin: 0; }
+.body li:has(> input[type="checkbox"]) { list-style: none; margin-left: -1.3em; }
+.body input[type="checkbox"] { margin: 0 .5em 0 0; accent-color: var(--cobalt); }
+.body code { font: .85em var(--mono); background: var(--well); padding: .1em .3em; border-radius: 2px; }
+.body pre { font: .85rem/1.5 var(--mono); background: var(--well); padding: .9rem 1rem; overflow-x: auto; }
+.body pre code { background: none; padding: 0; }
+.body table {
+  display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse;
+  font: 1rem/1.4 var(--head); font-stretch: condensed; font-variant-numeric: tabular-nums;
+}
+.body th, .body td { padding: .4rem 1.2rem .4rem 0; border-bottom: 1px solid var(--rule); text-align: left; }
+.body th { border-bottom: 2px solid var(--ink); }
+.body hr { border: 0; border-top: 3px solid var(--ink); width: 4rem; margin: 2em 0; }
+
+/* A story that starts with a picture: that is its lead, wider than the
+ * text. */
+.type-page .body > p:first-child:has(> img) { max-width: none; width: min(52rem, 100%); }
+@media (min-width: 52rem) {
+  .type-page .body > p:first-child:has(> img) { width: 52rem; }
+}
+
+/* A brief: small, and plain. */
+.type-brief .story-head h1 { font-size: clamp(1.8rem, 1.3rem + 2vw, 2.4rem); }
+.type-brief .story-head .dek { font-size: 1.1rem; }
+
+/* A feature: the headline set big, the opening picture the width of the
+ * screen. */
+.type-feature .story-head { max-width: 60rem; margin: 1rem auto 2rem; text-align: center; }
+.type-feature .story-head h1 { font-size: clamp(2.6rem, 1rem + 7vw, 6.5rem); }
+.type-feature .body { margin: 0 auto; }
+.type-feature .body > p:first-child:has(> img) {
+  max-width: none; width: 100vw; margin-left: calc(50% - 50vw); margin-bottom: 2.5rem;
+}
+.type-feature .body > p:first-child:has(> img) img { width: 100%; max-height: 80vh; object-fit: cover; }
+.type-feature .filed { margin: 3rem auto 0; }
+
+.filed { max-width: var(--measure); margin-top: 2.5rem; border-top: 3px solid var(--ink); padding-top: .6rem; }
+.filed h2, .foot h2 { font-size: 1rem; margin: 0 0 .3rem; color: var(--quiet); }
+.filed ul, .foot ul { display: flex; flex-wrap: wrap; gap: .2rem 1.25rem; list-style: none; margin: 0; padding: 0; font-size: 1.15rem; font-weight: 700; }
+.filed a, .foot ul a { text-decoration: none; }
+.filed a:hover, .foot ul a:hover { text-decoration: underline; }
+
+.foot {
+  max-width: var(--page); margin: 0 auto; padding: 1.5rem var(--pad) 3rem;
+  border-top: 1px solid var(--rule); color: var(--quiet); font-size: .95rem;
+  display: grid; gap: 1.25rem;
+}
+.foot .imprint { margin: 0; }
+.search label { display: block; font: 600 1rem var(--head); font-stretch: condensed; margin-bottom: .3rem; }
+.search input {
+  font: 1rem var(--text); width: min(100%, 24rem); padding: .4rem .6rem;
+  color: var(--ink); background: var(--paper); border: 2px solid var(--ink); border-radius: 0;
+}
+.search ul { list-style: none; padding: 0; margin: .5rem 0 0; }
+
+@media print {
+  html:root:not([data-theme="print"]) { --paper: #fff; --ink: #000; --quiet: #333; --link: #000; --cobalt: #fff; --on-cobalt: #000; --rule: #bbb; --well: #f2f2f2; color-scheme: light; }
+  .sections, .scheme, .foot, .skip, .lead-picture { display: none; }
+  .band { padding: 0 0 .5rem; border-bottom: 3px solid #000; }
+  .type-feature .body > p:first-child:has(> img) { width: 100%; margin-left: 0; }
+  body { font-size: 11pt; }
+}

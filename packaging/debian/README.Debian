@@ -1,0 +1,84 @@
+scribe for Debian
+=================
+
+The package installs the program, the manual pages, the examples, a
+sample configuration and two systemd units.  It does not make a site,
+enable the service or set up a proxy: those are the administrator's.
+
+Setting up
+----------
+
+1. Edit /etc/scribe/scribe.yaml.  It says where the content repository
+   and the built site are (/var/lib/scribe/content and
+   /var/lib/scribe/site-out), where to listen (127.0.0.1:8080), and how
+   users are checked; see scribe-serve(8).  If it names a signet API key
+   file, make that file owned by root:_scribe, mode 0640, and keep the
+   key out of scribe.yaml.
+
+2. Make the content repository, as the service user:
+
+     runuser -u _scribe -- scribe init /var/lib/scribe/content
+
+   It installs the basic theme.  Others are in
+   /usr/share/doc/scribe/examples/themes; see scribe-themes(5).
+
+3. Put a proxy in front of it: TLS and authentication belong there.
+   Examples for Caddy and nginx are in
+   /usr/share/doc/scribe/examples/web-servers.
+   The proxy serves the built site from /var/lib/scribe/site-out.
+
+4. Enable and start it:
+
+     systemctl enable --now scribe
+
+   Its output is in the journal: journalctl -u scribe.
+
+The unit is hardened: the file system is read-only to scribe except
+/var/lib/scribe.  A site kept elsewhere is added with a drop-in:
+
+     systemctl edit scribe
+
+     [Service]
+     ReadWritePaths=/srv/www/example
+
+More than one instance
+----------------------
+
+scribe@.service runs one more instance per configuration file:
+scribe@blog reads /etc/scribe/blog.yaml.
+
+     cp /etc/scribe/scribe.yaml /etc/scribe/blog.yaml
+     chown root:_scribe /etc/scribe/blog.yaml
+     chmod 0640 /etc/scribe/blog.yaml
+     (give it its own listen, content and out)
+     systemctl enable --now scribe@blog
+
+FastCGI on a Unix socket
+------------------------
+
+An instance that answers FastCGI for nginx puts its socket in a runtime
+directory of its own, and nginx (www-data) joins the _scribe group to
+reach it.  The socket is made mode 0660, group _scribe.
+
+     usermod -aG _scribe www-data
+     systemctl edit scribe@blog
+
+     [Service]
+     RuntimeDirectory=scribe-blog
+     RuntimeDirectoryMode=0750
+
+     listen: /run/scribe-blog/fcgi.sock     (in /etc/scribe/blog.yaml)
+
+Removing it
+-----------
+
+"apt remove scribe" keeps the configuration and the sites.  "apt purge
+scribe" removes the configuration and the _scribe user; the sites in
+/var/lib/scribe stay, as they are the administrator's data.
+
+Licenses
+--------
+
+scribe is under the MIT license (/usr/share/doc/scribe/copyright).  The
+other projects' code it contains is listed in sbom.spdx.json, with the
+license texts in THIRD-PARTY-NOTICES, both in /usr/share/doc/scribe.

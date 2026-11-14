@@ -1,0 +1,90 @@
+{{- /* Copyright (c) 2026 Obtuse Networking LLC. SPDX-License-Identifier: MIT */ -}}
+{{/* The pieces the news theme's pages share.  Not a page type:
+     theme.yaml does not declare it. */}}
+
+{{define "head"}}<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<script>try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="alternate" type="application/rss+xml" title="{{.Site.Title}}" href="/feed.xml">
+<link rel="stylesheet" href="/news.css">
+<script src="/news.js" defer></script>
+<script src="/site-search.js" defer></script>{{end}}
+
+{{/* A story's name: its headline, or its slug when it has none. */}}
+{{define "name"}}{{if .Title}}{{.Title}}{{else}}{{.Slug}}{{end}}{{end}}
+
+{{/* A story's section is its first tag. */}}
+{{define "section"}}{{with .Tags}}<a class="section" href="/tags/{{index . 0}}.html">{{index . 0}}</a>{{end}}{{end}}
+
+{{/* "By Rowan Hale, 30 October 2026", or whichever half there is. */}}
+{{define "byline"}}{{if or .Author (not .Date.IsZero)}}<p class="byline">
+  {{- with .Author}}By <span class="author">{{.}}</span>{{end}}
+  {{- if and .Author (not .Date.IsZero)}}, {{end}}
+  {{- if not .Date.IsZero}}<time datetime="{{date .Date}}">{{.Date.Format "2 January 2006"}}</time>{{end -}}
+</p>{{end}}{{end}}
+
+{{define "masthead"}}<a class="skip" href="#main">Skip to the stories</a>
+<header class="masthead">
+  <div class="band">
+    <a class="paper" href="/">{{.Site.Title}}</a>
+    <button type="button" class="scheme" data-theme-toggle hidden>Auto</button>
+  </div>
+  {{with .Nav}}<nav class="sections" aria-label="Site">
+    {{range .}}<a href="/{{.Slug}}.html">{{template "name" .}}</a>
+    {{end}}</nav>{{end}}
+</header>{{end}}
+
+{{define "footer"}}<footer class="foot">
+  {{with .Tags}}<nav aria-label="Sections">
+    <h2>Sections</h2>
+    <ul>{{range .}}<li><a href="/tags/{{.}}.html">{{.}}</a></li>{{end}}</ul>
+  </nav>{{end}}
+  <form class="search" data-search hidden role="search">
+    <label for="q">Search the stories</label>
+    <input id="q" type="search" data-site-search autocomplete="off">
+    <ul data-site-search-results></ul>
+  </form>
+  <p class="imprint">{{.Site.Title}}{{with .Site.Author}}, edited by {{.}}{{end}}. <a href="/feed.xml">Every story by RSS</a>.</p>
+</footer>{{end}}
+
+{{/* A story in a column of the front page or a section. */}}
+{{define "card"}}<article class="card">
+  {{template "section" .}}
+  <h3><a href="/{{.Slug}}.html">{{template "name" .}}</a></h3>
+  {{with .Description}}<p class="dek">{{.}}</p>{{end}}
+  {{template "byline" .}}
+</article>{{end}}
+
+{{/* A story, for page, brief and feature. */}}
+{{define "story"}}<article class="story type-{{if .Page.Template}}{{.Page.Template}}{{else}}page{{end}}">
+  <header class="story-head">
+    {{template "section" .Page}}
+    {{with .Page.Title}}<h1>{{.}}</h1>{{end}}
+    {{with .Page.Description}}<p class="dek">{{.}}</p>{{end}}
+    {{template "byline" .Page}}
+  </header>
+  <div class="body">
+{{.Page.Content}}
+  </div>
+  {{with .Page.Tags}}<footer class="filed">
+    <h2>More in</h2>
+    <ul>{{range .}}<li><a href="/tags/{{.}}.html">{{.}}</a></li>{{end}}</ul>
+  </footer>{{end}}
+</article>{{end}}
+
+{{define "storypage"}}<!DOCTYPE html>
+<html lang="{{.Site.Language}}">
+<head>
+{{template "head" .}}
+<title>{{template "name" .Page}} – {{.Site.Title}}</title>
+{{with .Page.Description}}<meta name="description" content="{{.}}">
+{{end}}</head>
+<body>
+{{template "masthead" .}}
+<main id="main">
+{{template "story" .}}
+</main>
+{{template "footer" .}}
+</body>
+</html>{{end}}

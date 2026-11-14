@@ -1,0 +1,198 @@
+# How scribe works, and why
+
+This is the design of scribe: what it is made of, the rules each part
+keeps, and the reasons for them.  The manual pages are the reference for
+using it (`scribe(1)` and the pages it names); this document is for
+someone changing it.
+
+## The shape
+
+```
+ browser: the editor (Milkdown), served by scribe
+        |  HTTPS
+        v
+ proxy: TLS, sign-in (basic auth, or a Signet cookie), serves the site
+        |  HTTP on the loopback, or FastCGI on a Unix socket
+        v
+ scribe serve: the editor's files and the API under /api
+        |
+        +-- git (the program) --> the content repository
+        |
+        +-- the builder: goldmark and html/template --> the site, on disk
+        |
+        +-- hooks: programs in hooks/, run around saves and publishes
+```
+
+One binary has the subcommands `serve`, `build`, `init`, `page-ids` and
+`version`.  The editor's client is built with Vite and embedded with
+`go:embed`, so a server needs the binary, git and a content repository,
+and nothing from npm.
+
+There are two repositories.  The application's (this one) holds code.
+A site's content repository holds its pages, assets, theme, hooks and
+`site.yaml`.  Scribe writes to the content repository; it never pushes
+it anywhere.  Backing it up is the administrator's (a clone, a bundle,
+rsync).
+
+## Choices, and what they were chosen over
+
+| Question | Chosen | Instead of, and why not |
+|---|---|---|
+| Server language | Go: one static binary that embeds the client, with the standard library's HTTP server | Python: an interpreter and packages to keep on the server |
+| Editor | Milkdown: its document model is Markdown, so Markdown goes in and comes out | Block editors such as Editor.js: a lossy converter between blocks and Markdown |
+| Site builder | Its own, in the same binary, on goldmark | 11ty and other generators: a Node runtime on the server.  One can still run as a hook |
+| Extending it | Hooks: programs in `hooks/`, in any language | Go plugins (fragile across builds), or an embedded language |
+| Storage | git: the repository is the store, and its history is the undo | A database: a second store to back up, and history to build by hand |
+| Two people, one page | An ETag and `If-Match`; a stale save gets 412 and a dialog | CRDTs: too much for a few writers.  Last write wins blindly: data loss |
+| Signing in | The proxy's, or a Signet session checked by scribe | Its own accounts: one more password store for a few people |
+| FastCGI | `net/http/fcgi`, chosen by the shape of the one `listen` address | A second setting that could disagree with `listen`, or a second binary |
+
+**The server never converts content.**  The Markdown body is produced
+only by the client and written to the file as it arrives; the server
+writes the front matter around it.  The builder renders the same bytes.
+
+## The content repository
+
+```
+site.yaml         the site's settings
+pages/<slug>.md   the live version of each published page
+drafts/<slug>.md  the working copy of each page being written
+assets/<slug>/    uploaded files, one directory per page
+themes/<name>/    templates and static files
+static/           the site's own files, copied over the theme's
+hooks/            hook programs
+```
+
+`scribe-content(5)` describes every file and field.
+
+- **The slug is the file name**: lowercase letters, digits and dashes,
+  at most 64 characters, checked on every request, with the resolved
+  path checked to be inside the repository.  A rename moves the files
+  and the assets in one commit, and fixes `nav` in `site.yaml`.
+- **Two homes for a page.**  The editor writes `drafts/`; the builder
+  reads only `pages/`.  Publishing copies the draft to `pages/`.  A
+  draft can never reach the site by accident, and unpublishing keeps
+  the work.  A page is *draft* (never published), *published* (live,
+  nothing waiting) or *modified* (live, with changes not on the site).
+- **Autosave writes the working copy without a commit**, so typing does
+  not fill the history.  Save commits; publish commits the live version
+  and moves the tag `published/<slug>` to it, as a record.
+- **The page ID**: a lowercase version 4 UUID, given once, when the page
+  is created or first published.  A save keeps it whatever the client
+  sends, and it survives a rename, a restore and unpublishing.  Add-ons
+  such as a comment service key on it.  Two published pages with one ID
+  fail the build.
+- **An unknown front-matter field is an error**, so a typo in a file
+  edited by hand is reported, not dropped.
+
+## Git
+
+- Each commit names exactly the paths it staged.  A file staged by hand
+  is never swept in, and nothing staged means no commit.
+- Messages are `<slug>: <action> by <user>`, with the action one of
+  create, save, delete, publish, unpublish or restore; a rename is
+  `<old> -> <new>: save by <user>`.  The author is the user signed in.
+- History is never rewritten.  A restore puts an old version into the
+  working copy, as an edit to look at and publish.
+- One mutex is held around git operations.  Scribe is for a handful of
+  writers, so nothing cleverer is needed.
+
+## The Markdown subset
+
+The editor and the builder agree on one subset: CommonMark with GFM
+tables, strikethrough and task lists.  Footnotes and raw HTML are not
+part of it.  goldmark runs without raw HTML, so HTML typed into a page
+is kept as inert text and left out of the output.
+
+The editor writes a canonical form (`*` bullets, `***` rules, `| --- |`
+table delimiters).  Markdown written by hand is rewritten to it on the
+first save; the rewrite is idempotent, and
+`internal/build/canonical_test.go` checks that the canonical and the
+hand-written forms render to the same HTML.
+
+## Who is asking
+
+Every API request needs an identity, or it gets 401.  There are two
+sources, and when both are present they must name the same person:
+
+- **A session cookie**, checked with Signet's `POST /api/v1/validate`,
+  as a client registered with an API key.  A good answer is cached for
+  `cache` (a minute by default).  The page list and publishing are
+  checked again without the cache, so a revoked session cannot publish.
+- **`X-Forwarded-User`**, set by the proxy after its own sign-in.
+  Scribe trusts it completely, which is why a TCP listener must stay on
+  the loopback, or the socket be reachable only by the proxy.
+
+`--dev-user` skips both, for development only, and logs a warning.
+
+### Roles
+
+A role comes from Signet's `claims.role`: `"publisher"`, `"editor"` or
+`"contributor"`.  No role claim, or no Signet at all, means publisher:
+nothing was said, so nothing is taken away.  Any other value means
+contributor, and is logged: a role was meant, so the least is given.
+
+| Operation | publisher | editor | contributor |
+|---|---|---|---|
+| list, open, search, history | ✓ | ✓ | ✓ |
+| create, save, autosave, restore into the draft | ✓ | ✓ | ✓ |
+| upload an image | ✓ | ✓ | ✓ |
+| rename or delete a page that is not live | ✓ | ✓ | ✗ |
+| rename or delete a live page | ✓ | ✗ | ✗ |
+| publish, unpublish | ✓ | ✗ | ✗ |
+
+The table is one place in the code (`internal/api/permissions.go`);
+`internal/api/roles_test.go` checks every cell for every role.  A
+refusal is 403 with the role.  `/api/me` tells the client what the role
+may do, so the client hides what it cannot use; the server's 403 is the
+rule.
+
+## Hooks
+
+Hooks are executables in the content repository's `hooks/`, named after
+their event.  `scribe-hooks(8)` is the contract.
+
+- `pre-*` hooks run before an operation and may refuse it: the operation
+  does not happen, and the user sees the hook's message.
+- `post-*` hooks run after the operation succeeded.  A failure is
+  logged and reported to the user, and the operation stands: hooks
+  never roll back a commit.
+- On publish: the commit, the build, `post-build`, then `post-publish`.
+  A failed build does not fail the request; the answer carries a
+  warning.
+- Each hook runs in the content repository with `SCRIBE_EVENT`,
+  `SCRIBE_SLUG`, `SCRIBE_USER`, `SCRIBE_CONTENT` and `SCRIBE_OUT`, and
+  is bounded by a timeout.
+
+## The builder and themes
+
+`scribe build`, and every publish, renders `pages/` with the theme named
+in `site.yaml` into the output directory.  The theme declares its page
+types; a page whose `template` names a type the theme does not declare
+fails the build.  `scribe-themes(5)` is the contract.
+
+The build writes a new directory beside the output and swaps it in by
+renaming, so the site is never half written.  For that reason the
+output directory cannot itself be a mount point.
+
+The site is served from disk by the proxy, never by scribe.
+The editor serves uploads with a sandbox `Content-Security-Policy`,
+because an SVG can carry script; the proxy examples give the site's
+copies under `/assets/` the same header, which matters most when the
+editor shares the site's host.
+
+## Transports
+
+`listen` is one address.  A path starting with `/` is a Unix socket
+answering FastCGI, created 0660; anything else is a TCP address for the
+HTTP server.  The editor can be served under a path prefix
+(`base_path`), which the proxy forwards unchanged and scribe strips.
+
+## What is out of scope
+
+Comments, members and other dynamic pages are not part of scribe; a
+separate service can add them, keyed on the page ID.  So are syntax
+highlighting (a hook can add it) and multi-tenant hosting.
+
+<!-- Copyright (c) 2026 Obtuse Networking LLC
+     SPDX-License-Identifier: MIT -->

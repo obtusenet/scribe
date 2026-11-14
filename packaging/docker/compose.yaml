@@ -1,0 +1,54 @@
+# Copyright (c) 2026 Obtuse Networking LLC
+# SPDX-License-Identifier: MIT
+#
+# scribe and Caddy.  Caddy serves the built site, and
+# the editor behind a password; scribe is reached only by Caddy, on this
+# project's own network.  See README.md beside this file.
+#
+#   1. the editors' passwords, hashed, in ./editors (one "user hash" a line):
+#        docker run --rm caddy:2 caddy hash-password --plaintext 'secret'
+#   2. docker compose run --rm scribe init /srv/scribe/content
+#   3. docker compose up -d
+#
+# The site is then on 127.0.0.1:8080 and the editor on 127.0.0.1:8081.
+# Both ports are published on the loopback only: put TLS in front, or
+# give Caddy a hostname in Caddyfile.compose and let it get a
+# certificate, before opening them up.
+
+name: scribe
+
+services:
+  scribe:
+    image: scribe:${SCRIBE_VERSION:-latest}
+    restart: unless-stopped
+    # No ports: scribe trusts X-Forwarded-User from whoever reaches it,
+    # so only Caddy may.
+    volumes:
+      - content:/srv/scribe/content
+      # The site is built into public/site.  The volume is its parent,
+      # because a build renames the site's directory, and a mount point
+      # cannot be renamed.
+      - public:/srv/scribe/public
+      # Your own configuration, instead of the image's sample:
+      # - ./scribe.yaml:/etc/scribe/scribe.yaml:ro
+      # A secret (the signet API key) as a file, never an environment
+      # variable:
+      # - ./signet.key:/etc/scribe/signet.key:ro
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [scribe]
+    ports:
+      - "127.0.0.1:${SITE_PORT:-8080}:8080"
+      - "127.0.0.1:${EDITOR_PORT:-8081}:8081"
+    volumes:
+      - ./Caddyfile.compose:/etc/caddy/Caddyfile:ro
+      - ./editors:/etc/caddy/editors:ro
+      - public:/srv/public:ro
+      - caddy-data:/data
+
+volumes:
+  content:
+  public:
+  caddy-data:

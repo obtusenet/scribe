@@ -1,0 +1,31 @@
+#!/bin/sh
+# Copyright (c) 2026 Obtuse Networking LLC
+# SPDX-License-Identifier: MIT
+#
+# The service user, and the configuration readable by it and not by
+# others (it may name the signet API key file).
+set -e
+
+if [ "$1" = configure ]; then
+	if ! getent group _scribe >/dev/null; then
+		addgroup --system --gid 620 _scribe 2>/dev/null || addgroup --system _scribe
+	fi
+	if ! getent passwd _scribe >/dev/null; then
+		adduser --system --uid 620 --ingroup _scribe --home /var/lib/scribe \
+			--no-create-home --gecos "scribe" --shell /usr/sbin/nologin _scribe 2>/dev/null ||
+		adduser --system --ingroup _scribe --home /var/lib/scribe \
+			--no-create-home --gecos "scribe" --shell /usr/sbin/nologin _scribe
+	fi
+	# 0755: the proxy, another user, serves the built site from here.
+	if [ ! -d /var/lib/scribe ]; then
+		install -d -o _scribe -g _scribe -m 0755 /var/lib/scribe
+	fi
+	if ! dpkg-statoverride --list /etc/scribe/scribe.yaml >/dev/null; then
+		chown root:_scribe /etc/scribe/scribe.yaml
+		chmod 0640 /etc/scribe/scribe.yaml
+	fi
+fi
+
+#DEBHELPER#
+
+exit 0

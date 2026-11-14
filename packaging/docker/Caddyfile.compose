@@ -1,0 +1,31 @@
+# Copyright (c) 2026 Obtuse Networking LLC
+# SPDX-License-Identifier: MIT
+#
+# Caddy for compose.yaml: the built site on :8080, the editor on :8081.
+# Plain HTTP on the loopback; for TLS, replace ":8080" and ":8081" with
+# the site's and the editor's hostnames.
+{
+	admin off
+}
+
+:8080 {
+	# The uploads get the sandbox the editor gives them (an SVG can carry
+	# script); examples/web-servers/Caddyfile explains why.
+	header /assets/* X-Content-Type-Options nosniff
+	@upload_svg path_regexp (?i)^/assets/.+\.svg$
+	header @upload_svg Content-Security-Policy "sandbox; default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; frame-ancestors 'none'"
+	root * /srv/public/site
+	file_server
+}
+
+:8081 {
+	# The editors and their hashed passwords, one "user hash" a line.
+	basic_auth {
+		import /etc/caddy/editors
+	}
+	# Caddy sets the header from the user it checked, replacing any the
+	# client sent.
+	reverse_proxy scribe:8080 {
+		header_up X-Forwarded-User {http.auth.user.id}
+	}
+}

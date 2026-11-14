@@ -1,0 +1,33 @@
+# Copyright (c) 2026 Obtuse Networking LLC
+# SPDX-License-Identifier: MIT
+#
+# scribe, the editor and its API, reading /etc/scribe/scribe.yaml.  A
+# site outside /var/lib/scribe needs its paths added to ReadWritePaths
+# with a drop-in (systemctl edit scribe); see README.Debian.
+
+[Unit]
+Description=scribe editor and static site generator
+Documentation=man:scribe-serve(8) file:///usr/share/doc/scribe/README.Debian
+After=network.target
+
+[Service]
+Type=simple
+User=_scribe
+Group=_scribe
+ExecStart=/usr/bin/scribe serve --config /etc/scribe/scribe.yaml
+Restart=on-failure
+
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+ReadWritePaths=/var/lib/scribe
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,32 @@
+#!/bin/sh
+# Copyright (c) 2026 Obtuse Networking LLC
+# SPDX-License-Identifier: MIT
+#
+# post-build-pagefind: index the site with Pagefind.
+#
+# A post-build hook (scribe-hooks(8)).  Pagefind reads the built site
+# and writes its index and its search UI into $SCRIBE_OUT/pagefind/;
+# a template then loads that UI where the search box goes:
+#
+#   <link href="/pagefind/pagefind-ui.css" rel="stylesheet">
+#   <script src="/pagefind/pagefind-ui.js"></script>
+#   <div id="search"></div>
+#   <script>
+#     window.addEventListener('DOMContentLoaded', () =>
+#       new PagefindUI({ element: '#search', showSubResults: true }))
+#   </script>
+#
+# Pagefind has no OpenBSD build; this is for a host that has one.
+# PAGEFIND names the program if it is not on the PATH.  With run-parts,
+# it can run beside post-build-search-index, and a theme can use
+# either.
+
+set -eu
+PAGEFIND=${PAGEFIND:-pagefind}
+out=${SCRIBE_OUT:?SCRIBE_OUT is not set}
+
+if ! command -v "$PAGEFIND" >/dev/null 2>&1; then
+	echo "post-build-pagefind: $PAGEFIND is not installed"
+	exit 1
+fi
+"$PAGEFIND" --site "$out"

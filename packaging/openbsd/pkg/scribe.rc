@@ -1,0 +1,33 @@
+#!/bin/ksh
+#
+# Copyright (c) 2026 Obtuse Networking LLC
+# SPDX-License-Identifier: MIT
+#
+# scribe, the editor and its API.  Each instance reads the configuration
+# file named after it: scribe reads ${SYSCONFDIR}/scribe.yaml.  A second
+# instance is a link to this script under another name, and reads its
+# own file (see ${TRUEPREFIX}/share/doc/pkg-readmes/scribe):
+#
+#	ln -s scribe /etc/rc.d/scribefcgi     # reads ${SYSCONFDIR}/scribefcgi.yaml
+#
+# Because each instance's flags differ, rc.subr tells their processes
+# apart.
+# The output goes to syslog (daemon.info, /var/log/daemon), tagged with
+# the instance's name.
+
+# The instance's name is the script's, or, when rcctl reads the defaults
+# (it sources the script rather than running it), the service rcctl was
+# asked about.
+_instance=${_svc:-${0##*/}}
+
+daemon="${TRUEPREFIX}/sbin/scribe"
+daemon_flags="serve --config ${SYSCONFDIR}/${_instance}.yaml"
+daemon_user="_scribe"
+daemon_logger="daemon.info"
+
+. /etc/rc.d/rc.subr
+
+rc_bg=YES
+rc_reload=NO
+
+rc_cmd $1

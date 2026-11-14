@@ -1,0 +1,21 @@
+#!/bin/sh
+# Copyright (c) 2026 Obtuse Networking LLC
+# SPDX-License-Identifier: MIT
+#
+# purge removes the configuration (dpkg does that) and the user.  The
+# sites in /var/lib/scribe are the administrator's data and stay.
+set -e
+
+if [ "$1" = purge ]; then
+	if getent passwd _scribe >/dev/null; then
+		deluser --system --quiet _scribe || true
+	fi
+	if getent group _scribe >/dev/null; then
+		delgroup --system --quiet _scribe || true
+	fi
+	rmdir /etc/scribe 2>/dev/null || true
+fi
+
+#DEBHELPER#
+
+exit 0

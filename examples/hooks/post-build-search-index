@@ -1,0 +1,128 @@
+#!/bin/sh
+# Copyright (c) 2026 Obtuse Networking LLC
+# SPDX-License-Identifier: MIT
+#
+# post-build-search-index: write the search index of the site.
+#
+# The index is a JSON file, search-index.json at the root of the site,
+# with one entry per published page: its address, its title and its
+# text.  site-search.js downloads it and searches it in the browser, so
+# there is nothing to run on the server and nothing to install.
+#
+# Pagefind ranks better; post-build-pagefind plugs it in instead, or as
+# well.  This is built with awk, which every system has.
+#
+# The hook runs with the content repository as its working directory, and
+# with these in the environment:
+#
+#   SCRIBE_EVENT   post-build
+#   SCRIBE_OUT     where the site was written
+#   SCRIBE_CONTENT the content repository
+#   SCRIBE_USER    who caused the build
+#   SCRIBE_SLUG    the page whose change caused the build; empty for scribe build
+
+set -eu
+
+out=${SCRIBE_OUT:-}
+if [ -z "$out" ]; then
+	echo "post-build-search-index: SCRIBE_OUT is not set" >&2
+	exit 1
+fi
+
+content=${SCRIBE_CONTENT:-.}
+pages="$content/pages"
+if [ ! -d "$pages" ]; then
+	echo "post-build-search-index: no pages directory in $content" >&2
+	exit 1
+fi
+
+# The build has normally made the directory already, but the hook should
+# also work on its own.
+mkdir -p "$out"
+
+tmp="$out/search-index.json.tmp"
+
+# One entry per published page.  The title and the text come from the
+# front matter and the body of the Markdown file; the Markdown is stripped
+# roughly, which is good enough for matching on.
+{
+	set -- "$pages"/*.md
+	if [ ! -e "$1" ]; then
+		printf '[]\n'
+		exit 0
+	fi
+	printf '['
+	awk '
+	function esc(s) {
+		gsub(/\\/, "\\\\", s)
+		gsub(/"/, "\\\"", s)
+		gsub(/\r/, "", s)
+		gsub(/\n/, " ", s)
+		gsub(/\t/, " ", s)
+		return s
+	}
+	function flush(   t) {
+		if (!have) return
+		if (published != "true") { have = 0; return }
+		t = body
+		gsub(/[#*_`>]/, " ", t)
+		gsub(/\[[^]]*\]/, " ", t)
+		gsub(/[ \t]+/, " ", t)
+		gsub(/^ | $/, "", t)
+		if (n > 0) printf ","
+		printf "{\"url\":\"/%s.html\",\"title\":\"%s\",\"text\":\"%s\"}", esc(slug), esc(title), esc(t)
+		n++
+		have = 0
+	}
+	FNR == 1 {
+		flush()
+		slug = FILENAME
+		sub(/^.*\//, "", slug)
+		sub(/\.md$/, "", slug)
+		have = 1
+		fm = 1
+		closed = 0
+		title = ""
+		published = "false"
+		body = ""
+	}
+	fm && !closed {
+		line = $0
+		sub(/\r$/, "", line)
+		if (line ~ /^---[[:space:]]*$/) {
+			if (FNR == 1) next
+			closed = 1
+			fm = 0
+			next
+		}
+		if (line ~ /^title:/) {
+			t = line
+			sub(/^title:[ \t]*/, "", t)
+			# A quoted YAML scalar: double quotes with backslash
+			# escapes, or single quotes with a doubled one for a
+			# quote (\047 is the single quote).
+			if (t ~ /^".*"$/) {
+				t = substr(t, 2, length(t) - 2)
+				gsub(/\\"/, "\"", t)
+				gsub(/\\\\/, "\\", t)
+			} else if (t ~ /^\047.*\047$/) {
+				t = substr(t, 2, length(t) - 2)
+				gsub(/\047\047/, "\047", t)
+			}
+			title = t
+		}
+		if (line ~ /^published:/) {
+			p = line
+			sub(/^published:[ \t]*/, "", p)
+			published = p
+		}
+		next
+	}
+	!fm { body = body " " $0 }
+	END { flush() }
+	' "$@"
+	printf ']\n'
+} > "$tmp"
+
+mv "$tmp" "$out/search-index.json"
+echo "wrote $out/search-index.json"

@@ -1,0 +1,24 @@
+{
+  "name": "scribe-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Editor client for scribe. Dev-time only: the built bundle is vendored into web/dist and embedded in the Go binary.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@milkdown/kit": "7.22.3"
+  },
+  "devDependencies": {
+    "jsdom": "^26.1.0",
+    "typescript": "^5.9.2",
+    "vite": "^7.1.5",
+    "vitest": "~5.0.5"
+  }
+}

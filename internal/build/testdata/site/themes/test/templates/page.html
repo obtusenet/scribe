@@ -1,0 +1,17 @@
+{{- /* Copyright (c) 2026 Obtuse Networking LLC. SPDX-License-Identifier: MIT */ -}}
+<!DOCTYPE html>
+<html lang="{{.Site.Language}}">
+<head>
+<meta charset="utf-8">
+<title>{{.Page.Title}} :: {{.Site.Title}}</title>
+</head>
+<body>
+<nav><a href="/">Home</a></nav>
+<article>
+<h1>{{.Page.Title}}</h1>
+{{if .Page.Tags}}<p class="tags">{{range .Page.Tags}}<a href="/tags/{{.}}.html">{{.}}</a>
+{{end}}</p>{{end}}
+{{.Page.Content}}
+</article>
+</body>
+</html>

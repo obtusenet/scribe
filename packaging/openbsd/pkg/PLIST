@@ -1,0 +1,93 @@
+@newgroup _scribe:620
+@newuser _scribe:620:_scribe::scribe Account:${LOCALSTATEDIR}/www/scribe:/sbin/nologin
+@rcscript ${RCDIR}/scribe
+@man man/man1/scribe.1
+@man man/man5/scribe-content.5
+@man man/man5/scribe-themes.5
+@man man/man8/scribe-api.8
+@man man/man8/scribe-build.8
+@man man/man8/scribe-hooks.8
+@man man/man8/scribe-init.8
+@man man/man8/scribe-page-ids.8
+@man man/man8/scribe-serve.8
+@bin sbin/scribe
+share/doc/scribe/
+share/doc/scribe/AGENTS-content.md
+share/doc/scribe/LICENSE
+share/doc/scribe/README.md
+share/doc/scribe/THIRD-PARTY-NOTICES
+share/doc/scribe/sbom.spdx.json
+share/doc/pkg-readmes/${PKGSTEM}
+share/examples/scribe/
+share/examples/scribe/hooks/
+share/examples/scribe/hooks/post-build-pagefind
+share/examples/scribe/hooks/post-build-search-index
+share/examples/scribe/hooks/post-publish-notify
+share/examples/scribe/hooks/pre-publish-check
+share/examples/scribe/hooks/pre-publish-image-sizes
+share/examples/scribe/hooks/run-parts
+share/examples/scribe/hooks/site-search.js
+share/examples/scribe/scribe.yaml
+@owner root
+@group _scribe
+@mode 0640
+@sample ${SYSCONFDIR}/scribe.yaml
+@owner _scribe
+@group _scribe
+@mode 0755
+@sample ${LOCALSTATEDIR}/www/scribe/
+@owner
+@group
+@mode
+share/examples/scribe/signet/
+share/examples/scribe/signet/scribe-roles.csv
+share/examples/scribe/signet/signet-claims-roles.sh
+share/examples/scribe/themes/
+share/examples/scribe/themes/blog/
+share/examples/scribe/themes/blog/static/
+share/examples/scribe/themes/blog/static/blog.css
+share/examples/scribe/themes/blog/static/blog.js
+share/examples/scribe/themes/blog/static/site-search.js
+share/examples/scribe/themes/blog/templates/
+share/examples/scribe/themes/blog/templates/feed.xml.tmpl
+share/examples/scribe/themes/blog/templates/index.html
+share/examples/scribe/themes/blog/templates/page.html
+share/examples/scribe/themes/blog/templates/parts.html
+share/examples/scribe/themes/blog/templates/plain.html
+share/examples/scribe/themes/blog/templates/sitemap.xml.tmpl
+share/examples/scribe/themes/blog/templates/tags.html
+share/examples/scribe/themes/blog/templates/wide.html
+share/examples/scribe/themes/blog/theme.yaml
+share/examples/scribe/themes/docs/
+share/examples/scribe/themes/docs/static/
+share/examples/scribe/themes/docs/static/docs.css
+share/examples/scribe/themes/docs/static/docs.js
+share/examples/scribe/themes/docs/static/site-search.js
+share/examples/scribe/themes/docs/templates/
+share/examples/scribe/themes/docs/templates/feed.xml.tmpl
+share/examples/scribe/themes/docs/templates/index.html
+share/examples/scribe/themes/docs/templates/landing.html
+share/examples/scribe/themes/docs/templates/page.html
+share/examples/scribe/themes/docs/templates/parts.html
+share/examples/scribe/themes/docs/templates/reference.html
+share/examples/scribe/themes/docs/templates/sitemap.xml.tmpl
+share/examples/scribe/themes/docs/templates/tags.html
+share/examples/scribe/themes/docs/theme.yaml
+share/examples/scribe/themes/news/
+share/examples/scribe/themes/news/static/
+share/examples/scribe/themes/news/static/news.css
+share/examples/scribe/themes/news/static/news.js
+share/examples/scribe/themes/news/static/site-search.js
+share/examples/scribe/themes/news/templates/
+share/examples/scribe/themes/news/templates/brief.html
+share/examples/scribe/themes/news/templates/feature.html
+share/examples/scribe/themes/news/templates/feed.xml.tmpl
+share/examples/scribe/themes/news/templates/index.html
+share/examples/scribe/themes/news/templates/page.html
+share/examples/scribe/themes/news/templates/parts.html
+share/examples/scribe/themes/news/templates/sitemap.xml.tmpl
+share/examples/scribe/themes/news/templates/tags.html
+share/examples/scribe/themes/news/theme.yaml
+share/examples/scribe/web-servers/
+share/examples/scribe/web-servers/Caddyfile
+share/examples/scribe/web-servers/nginx.conf

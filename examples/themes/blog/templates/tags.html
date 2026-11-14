@@ -1,0 +1,23 @@
+{{- /* Copyright (c) 2026 Obtuse Networking LLC. SPDX-License-Identifier: MIT */ -}}
+<!DOCTYPE html>
+<html lang="{{.Site.Language}}">
+<head>
+{{template "head" .}}
+<title>{{.Tag}} – {{.Site.Title}}</title>
+</head>
+<body>
+{{template "masthead" .}}
+<main id="main">
+<header class="topic-head">
+  <p>Posts filed under</p>
+  <h1>{{.Tag}}</h1>
+</header>
+{{template "archive" .Pages}}
+{{if gt (len .Tags) 1}}<nav class="topics" aria-label="Topics">
+  <h2>Other topics</h2>
+  <ul>{{range .Tags}}{{if ne . $.Tag}}<li><a href="/tags/{{.}}.html">{{.}}</a></li>{{end}}{{end}}</ul>
+</nav>{{end}}
+</main>
+{{template "footer" .}}
+</body>
+</html>
