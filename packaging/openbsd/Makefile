@@ -92,6 +92,34 @@ do-build:
 do-test:
 	cd ${WRKSRC} && ${GOENV} go test ./...
 
+# The user.  pkg_create refuses the PLIST's @newuser and @newgroup unless
+# _scribe is in the ports tree's user.list, and it is not upstream, so
+# its line is added here when it is missing; an update of the ports tree
+# takes it out again.  The framework does not let a port define
+# pre-package, so this is pre-fake, which runs as root before the fake
+# install and the package.  It refuses if 620 or _scribe is already
+# someone else's.
+SCRIBE_ID =	620
+USER_LIST =	${PORTSDIR}/infrastructure/db/user.list
+# Ours, and anything that would clash with it.
+SCRIBE_SP =	[[:space:]]
+USER_OURS =	^${SCRIBE_ID}${SCRIBE_SP}+_scribe${SCRIBE_SP}+_scribe${SCRIBE_SP}
+USER_CLASH =	^${SCRIBE_ID}${SCRIBE_SP}|${SCRIBE_SP}_scribe${SCRIBE_SP}
+
+pre-fake:
+	@u=${USER_LIST}; \
+	if grep -Eq '${USER_OURS}' $$u; then \
+		:; \
+	elif grep -Eq '${USER_CLASH}' $$u; then \
+		echo >&2 "Error: ${SCRIBE_ID} or _scribe is taken in $$u:"; \
+		grep -E '${USER_CLASH}' $$u >&2; \
+		exit 1; \
+	else \
+		printf '%s\t_scribe\t\t_scribe\t\t%s\n' \
+		    ${SCRIBE_ID} ${PKGPATH} >>$$u; \
+		echo "===>  Registered _scribe (${SCRIBE_ID}) in $$u"; \
+	fi
+
 # Where the documents are installed.  The variable keeps the install
 # lines short: the tree's own checker complains about a line over 80
 # characters, and the paths are long.

@@ -53,7 +53,12 @@ a test box, and restarts its services.
 The package makes `_scribe`, uid and gid 620, as `@newuser` and
 `@newgroup`.  `pkg_create` refuses a user that is not in the ports
 tree's `infrastructure/db/user.list`.  `_scribe` is not upstream, so the
-script adds its line to the box's copy when it is missing:
+port's `pre-fake` target adds its line to the tree's copy when it is
+missing, before the fake install and the package (the framework does not
+let a port define `pre-package`), and stops if 620 or `_scribe` is
+already someone else's.  An update of the ports tree takes the line out
+again; the next build puts it back.  The line, with the port's own
+`PKGPATH`:
 
 ```
 620	_scribe		_scribe		www/scribe
