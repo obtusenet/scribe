@@ -7,7 +7,7 @@ It is built for OpenBSD 7.9 and 8.0 from the same files.
 ## Why it builds from a tarball
 
 The port builds from a tarball that the repository produces, and that
-each GitHub release carries (`MASTER_SITES` points there), rather than
+each GitHub release carries (`SITES` points there), rather than
 from the module proxy the way most Go ports do:
 
 ```
@@ -138,7 +138,7 @@ whose file list differs otherwise.
 
 To turn this into a port in the OpenBSD ports tree, the changes needed:
 - use the module proxy: set `MODGO_MODNAME` to `github.com/obtusenet/scribe`,
-  drop `ALL_TARGET`, `MODGO_SUBDIR`, `MASTER_SITES` and `DISTFILES`, and
+  drop `ALL_TARGET`, `MODGO_SUBDIR`, `SITES` and `DISTFILES`, and
   generate `modules.inc` with `make modgo-gen-modules`;
 - register `_scribe` in `user.list` upstream, which gives it another
   uid;

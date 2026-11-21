@@ -3,11 +3,13 @@
 
 COMMENT =	WYSIWYG editor and static site generator
 
-# The source is not published anywhere: build it from a tarball made by
-# scripts/mkdistfile.sh and dropped into the distfiles directory, e.g.
+# The source is the tarball each GitHub release carries (SITES),
+# made by scripts/mkdistfile.sh; make fetch downloads it.  A version not
+# released yet builds from a tarball dropped into the distfiles directory
+# instead, which is what scripts/pkg-openbsd.sh does:
 #
 #	make distfile
-#	cp dist/scribe-0.5.tar.gz /usr/ports/distfiles/
+#	cp dist/scribe-<version>.tar.gz /usr/ports/distfiles/
 #	cd /usr/ports/www/scribe && make install
 #
 # The Go dependencies are vendored in the repository and the built client
@@ -57,7 +59,7 @@ MODGO_LDFLAGS =	-X ${MODNAME}/internal/version.Version=${MODGO_VERSION}
 # MODGO_SUBDIR is left at its default, which is the directory the tarball
 # unpacks into.
 ALL_TARGET =	scribe
-MASTER_SITES =	https://github.com/obtusenet/scribe/releases/download/v${MODGO_VERSION}/
+SITES =		https://github.com/obtusenet/scribe/releases/download/v${MODGO_VERSION}/
 DISTFILES =	${DISTNAME}.tar.gz
 
 # The Go toolchain on OpenBSD is trimmed: it needs GOROOT in the
