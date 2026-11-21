@@ -6,8 +6,8 @@
 #
 #   ./scripts/check-dist.sh [version]       # make check-dist
 #
-# - dist/scribe-<version>.tar.gz matches the checksum in the OpenBSD
-#   distinfo, and the checksum and size in the FreeBSD one;
+# - dist/scribe-<version>.tar.gz matches the checksum
+#   and size in both ports' distinfo files;
 # - dist/scribe-<version>.spdx.json is the sbom.spdx.json inside that
 #   tarball, and it names scribe <version>.
 #
@@ -32,7 +32,8 @@ have=$(sha256sum "dist/$T" | cut -d' ' -f1)
 size=$(wc -c < "dist/$T" | tr -d ' ')
 
 want=$(sed -n "s/^SHA256 ($T) = //p" packaging/openbsd/distinfo)
-[ "$want" = "$have" ] && ok "$T matches packaging/openbsd/distinfo" ||
+wsize=$(sed -n "s/^SIZE ($T) = //p" packaging/openbsd/distinfo)
+[ "$want" = "$have" ] && [ "$wsize" = "$size" ] && ok "$T matches packaging/openbsd/distinfo" ||
 	no "$T does not match packaging/openbsd/distinfo"
 
 want=$(sed -n "s/^SHA256 ($T) = //p" packaging/freebsd/distinfo)

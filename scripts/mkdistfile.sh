@@ -74,11 +74,13 @@ mv "$tmp" "$OUT"
 SBOM="dist/$DISTNAME.spdx.json"
 git show "$REF:sbom.spdx.json" > "$SBOM"
 
-# The port's distinfo holds the checksum of the distfile, so it is
-# written here as well.
+# The ports' distinfo files hold the checksum and the size of the
+# distfile, so they are written here as well.  OpenBSD's ports refuse a
+# distfile whose size is not recorded.
 if [ -d "$(dirname "$DISTINFO")" ]; then
-	printf 'SHA256 (%s) = %s\n' "$DISTNAME.tar.gz" \
-		"$(sha256sum "$OUT" | cut -d' ' -f1)" > "$DISTINFO"
+	printf 'SHA256 (%s) = %s\nSIZE (%s) = %s\n' \
+		"$DISTNAME.tar.gz" "$(sha256sum "$OUT" | cut -d' ' -f1)" \
+		"$DISTNAME.tar.gz" "$(wc -c < "$OUT" | tr -d ' ')" > "$DISTINFO"
 	echo "wrote $DISTINFO"
 fi
 printf 'TIMESTAMP = %s\nSHA256 (%s) = %s\nSIZE (%s) = %s\n' "$(date +%s)" \
