@@ -18,8 +18,8 @@
 # dependency then took the name scribe.)
 #
 # A port's user must be listed in the ports tree's user.list, or
-# pkg_create refuses it.  _scribe is not upstream, so the line is added
-# to the box's copy if it is missing.
+# pkg_create refuses it; the port's own pre-fake target adds _scribe's
+# line when it is missing.
 #
 # The port builds and runs the tests; nothing is installed.  The box's
 # user needs doas without a password.
@@ -30,7 +30,6 @@ RELEASE=$(sed -n 's/^var Version = "\(.*\)"$/\1/p' internal/version/version.go)
 V=${2:-$RELEASE}
 TARBALL="dist/scribe-$V.tar.gz"
 [ -f "$TARBALL" ] || { echo "$TARBALL is missing: make distfile, or scripts/predist.sh $V" >&2; exit 1; }
-UID_LINE=$(printf '620\t_scribe\t\t_scribe\t\twww/scribe')
 STAGE=/tmp/scribe-port-$V
 
 ssh -q "$BOX" "rm -rf $STAGE && mkdir -p $STAGE/pkg"
@@ -44,9 +43,6 @@ ssh -q "$BOX" "set -e
 	doas install -m 0644 $STAGE/scribe-$V.tar.gz /usr/ports/distfiles/
 	for f in Makefile distinfo modules.inc; do doas install -m 0644 $STAGE/\$f \$P/\$f; done
 	for f in DESCR PLIST README scribe.rc; do doas install -m 0644 $STAGE/pkg/\$f \$P/pkg/\$f; done
-	U=/usr/ports/infrastructure/db/user.list
-	grep -q '^620[[:space:]]' \$U || printf '%s\n' '$UID_LINE' | doas tee -a \$U >/dev/null
-	grep -q '^620[[:space:]]*_scribe[[:space:]]' \$U || { echo 'uid 620 is taken in user.list' >&2; exit 1; }
 	cd \$P
 	if [ '$V' != '$RELEASE' ]; then
 		doas sed -i -e 's/^DISTNAME =.*/DISTNAME =	scribe-$V/' -e 's/^MODGO_VERSION =.*/MODGO_VERSION =	$V/' Makefile
