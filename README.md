@@ -485,6 +485,35 @@ unpublish is one git commit, by the user who made it.
 `docs/AGENTS-content.md` is the guide to writing pages, templates and
 hooks, written to be handed to an LLM.
 
+The repository belongs to the user scribe runs as (`_scribe` in the
+packages): its top directory, `.git` and everything in it.  git refuses
+to work in a repository that belongs to someone else ("detected dubious
+ownership"), so if it does not, every save writes the file and then
+fails at the commit: the editor reports "write failed", while the
+change is there after a reload.  To hand a repository to the service
+(the path is OpenBSD's; use the system's from the table above):
+
+```sh
+chown -R _scribe:_scribe /var/www/scribe/content
+```
+
+Run git in it as that user from then on (`doas -u _scribe git ...` or
+`sudo -H -u _scribe git ...`): a git command run as root can leave files in
+`.git` that the service cannot write.  To keep another owner instead,
+trust the directory in the service user's own git configuration (its
+home has to exist and belong to it), and restart the service:
+
+```sh
+doas -u _scribe git config --global --add safe.directory /var/www/scribe/content
+```
+
+A `git config --global` run as yourself or as root does not help: it
+writes your configuration, not the service's.  The reason for a failed
+commit is in the service's log, as `api: <action> <slug>: ...`:
+`/var/log/daemon` on OpenBSD, `/var/log/daemon.log` on FreeBSD,
+`journalctl -u scribe` (or `scribe@<name>`) on Debian, and
+`docker logs` for the image.
+
 ## Upgrading
 
 - **From before 0.21.0, over FastCGI:** the user's name comes from
@@ -492,6 +521,11 @@ hooks, written to be handed to an LLM.
   nginx, replace `fastcgi_param HTTP_X_FORWARDED_USER $remote_user;`
   with `fastcgi_param REMOTE_USER $remote_user;`.  With Signet alone
   nothing changes.
+- **To the packages (0.20.0), from a scribe run as another user:** the
+  service runs as `_scribe`, so each content repository has to belong to
+  it, or every save ends in "write failed" at the commit; see
+  [The content repository](#the-content-repository).  The output goes
+  to the system's log (named there), not to a file of its own.
 - **From before 0.19.0:** sites kept `templates/` and `static/` at the
   root, which no longer builds.  Move them into `themes/<name>/`, write
   a `theme.yaml` and set `theme:`; `scribe-themes(5)` has the steps.
