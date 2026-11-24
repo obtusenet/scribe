@@ -16,6 +16,7 @@ import { accountPath } from './base'
 import { controlsFor, EVERYTHING, mayFrom, type May } from './roles'
 import { outcome, refusal } from './outcome'
 import { typeOptions, type ThemeInfo } from './pagetype'
+import { imageMarkdown, insertAt, loadView, saveView } from './source'
 import {
   facets,
   isFiltering,
@@ -71,6 +72,9 @@ interface State {
   theme: ThemeInfo | null
   /** Why the theme did not load, shown under the menu. */
   themeError: string
+  /** True while the page is shown as Markdown, in the text box, rather
+   * than in the formatted editor. */
+  markdownView: boolean
 }
 
 /** How long the editor waits after the last keystroke before it saves. */
@@ -91,8 +95,19 @@ const state: State = {
   hits: null,
   theme: null,
   themeError: '',
+  markdownView: false,
 }
 let editor: EditorHandle | null = null
+/** The Markdown view's text box; see source.ts. */
+let source: HTMLTextAreaElement | null = null
+
+/** The body as it is on the screen: the text box's, word for word, in
+ * the Markdown view, and the formatted editor's canonical Markdown
+ * otherwise. */
+function currentBody(): string {
+  if (state.markdownView && source) return source.value
+  return editor?.getMarkdown() ?? state.doc?.body ?? ''
+}
 /** Toolbar buttons by command, so active state can be toggled. */
 const toolbarButtons = new Map<ToolbarCommand, HTMLButtonElement>()
 
@@ -367,6 +382,11 @@ function renderDoc(doc: PageDoc) {
   // cosmetically from the stored body.  A change that brings the text
   // back to that form is not an edit either.
   state.baseline = editor?.load(doc.body) ?? doc.body
+  // The Markdown view shows the body exactly as it is stored.
+  if (state.markdownView && source) {
+    source.value = doc.body
+    state.baseline = doc.body
+  }
   refreshSidebarMarker()
   el<HTMLDivElement>('page-title').textContent = fm.title || doc.slug
 }
@@ -497,7 +517,7 @@ async function settleAutosave(flush: boolean) {
 async function autosave() {
   const doc = state.doc
   if (!doc || state.saving || state.autosaving || !state.dirty) return
-  const markdown = editor?.getMarkdown() ?? doc.body
+  const markdown = currentBody()
   state.autosaving = true
   try {
     const saved = await api.savePage(
@@ -521,7 +541,7 @@ async function autosave() {
       }
     }
     state.baseline = markdown
-    const current = editor?.getMarkdown() ?? doc.body
+    const current = currentBody()
     state.dirty = current !== markdown
     refreshSidebarMarker()
     if (!state.dirty) setStatus(...outcome('saved', saved.warning))
@@ -634,7 +654,7 @@ async function savePage() {
     const saved = await api.savePage(
       doc.slug,
       currentFrontmatter(),
-      editor?.getMarkdown() ?? doc.body,
+      currentBody(),
       doc.etag,
       target && target !== doc.slug ? target : undefined,
       true,
@@ -644,7 +664,7 @@ async function savePage() {
     const renamed = saved.slug !== doc.slug
     state.doc = saved
     state.dirty = false
-    state.baseline = editor?.getMarkdown() ?? saved.body
+    state.baseline = currentBody()
     state.slugTouched = false
     el<HTMLInputElement>('fm-slug').value = saved.slug
     el<HTMLDivElement>('page-title').textContent =
@@ -798,7 +818,19 @@ async function uploadImage(file: File) {
   try {
     setStatus('uploading image...')
     const { path, warning } = await api.uploadAsset(doc.slug, file)
-    editor?.insertImage(path, file.name)
+    if (state.markdownView && source) {
+      const { text, caret } = insertAt(
+        source.value,
+        source.selectionStart,
+        source.selectionEnd,
+        imageMarkdown(path, file.name),
+      )
+      source.value = text
+      source.setSelectionRange(caret, caret)
+      markDirty(text)
+    } else {
+      editor?.insertImage(path, file.name)
+    }
     setStatus(...outcome(`image uploaded: ${path}`, warning))
   } catch (err) {
     setStatus(errorMessage(err), 'error')
@@ -919,7 +951,12 @@ function buildToolbar() {
     btn.dataset.cmd = cmd
     btn.addEventListener('click', async () => {
       if (cmd === 'link') {
-        const href = await showPrompt({ title: 'Link', label: 'URL', placeholder: 'https://' })
+        const href = await showPrompt({
+          title: 'Link',
+          label: 'URL (empty removes the link)',
+          value: editor?.getLink() ?? '',
+          placeholder: 'https://',
+        })
         if (href === null) return
         editor?.setLink(href)
       } else if (cmd === 'image') {
@@ -933,12 +970,70 @@ function buildToolbar() {
     toolbarButtons.set(cmd, btn)
     bar.append(btn)
   }
+  // The view switch is not a format: it sits apart, at the end.
+  const view = document.createElement('button')
+  view.type = 'button'
+  view.id = 'btn-view'
+  view.className = 'toolbar-view'
+  view.textContent = 'Markdown'
+  view.title = 'Show the page as Markdown'
+  view.setAttribute('aria-pressed', 'false')
+  view.addEventListener('click', () => setMarkdownView(!state.markdownView))
+  bar.append(view)
+}
+
+/** Switch between the formatted editor and the Markdown view.
+ *
+ * Into the Markdown view, the text box gets the body as it stands.  Out
+ * of it, the formatted editor is loaded with what the text box holds,
+ * as a load and not an edit, so switching back and forth is not a
+ * change by itself; the formatted editor's undo history starts again
+ * from there. */
+function setMarkdownView(on: boolean) {
+  if (!source || !editor || on === state.markdownView) return
+  if (on) {
+    source.value = editor.getMarkdown()
+  } else {
+    const text = source.value
+    const canonical = editor.load(text)
+    // The formatted editor writes its own form of the same text: a page
+    // that had no edits still has none.
+    if (!state.dirty) state.baseline = canonical
+  }
+  state.markdownView = on
+  saveView(on ? 'markdown' : 'formatted')
+  // The formatted editor reports an edit a moment after the keystroke,
+  // and that report is dropped in the Markdown view: an edit made just
+  // before the switch is caught here instead.
+  if (on) markDirty(source.value)
+  renderView()
+  if (on) source.focus()
+  else editor.focusStart()
+}
+
+/** Show the view that is chosen, and the toolbar that goes with it. */
+function renderView() {
+  const on = state.markdownView
+  el<HTMLDivElement>('editor').classList.toggle('markdown-view', on)
+  if (source) source.hidden = !on
+  const view = document.getElementById('btn-view')
+  if (view) {
+    view.classList.toggle('active', on)
+    view.setAttribute('aria-pressed', String(on))
+    view.title = on ? 'Show the page formatted' : 'Show the page as Markdown'
+  }
+  // The formatting buttons work on the formatted editor; an image is
+  // uploaded and written into either.
+  for (const [cmd, btn] of toolbarButtons) btn.disabled = on && cmd !== 'image'
+  updateToolbarState()
 }
 
 /** Highlight the toolbar buttons that apply at the caret, so the current
  * block type (blockquote, code block, list, heading) is visible. */
 function updateToolbarState(active?: Set<ToolbarCommand>) {
-  const commands = active ?? editor?.getActiveCommands() ?? new Set<ToolbarCommand>()
+  const commands = state.markdownView
+    ? new Set<ToolbarCommand>()
+    : active ?? editor?.getActiveCommands() ?? new Set<ToolbarCommand>()
   for (const [cmd, btn] of toolbarButtons) {
     btn.classList.toggle('active', commands.has(cmd))
   }
@@ -947,8 +1042,26 @@ function updateToolbarState(active?: Set<ToolbarCommand>) {
 async function main() {
   buildToolbar()
 
-  editor = await createEditor(el<HTMLDivElement>('editor'), (markdown) => markDirty(markdown))
+  editor = await createEditor(el<HTMLDivElement>('editor'), (markdown) => {
+    // In the Markdown view the formatted editor is not shown, and what
+    // it holds is not the page.
+    if (!state.markdownView) markDirty(markdown)
+  })
   editor.onSelectionChange((commands) => updateToolbarState(commands))
+
+  // The Markdown view's text box, in the editor's place, so the zoom
+  // and the scrolling are the same.
+  source = document.createElement('textarea')
+  source.id = 'source'
+  source.spellcheck = true
+  source.hidden = true
+  source.setAttribute('aria-label', 'The page, as Markdown')
+  source.addEventListener('input', () => markDirty(source!.value))
+  el<HTMLDivElement>('editor').append(source)
+  if (loadView() === 'markdown') {
+    state.markdownView = true
+    renderView()
+  }
 
   // The width of the page list and the size of the page are the
   // reader's own, so they are remembered in the browser.

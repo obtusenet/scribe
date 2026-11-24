@@ -18,7 +18,8 @@ import { history } from '@milkdown/kit/plugin/history'
 import { gapCursorPlugin } from '@milkdown/kit/plugin/cursor'
 import { getMarkdown, replaceAll, callCommand, $prose } from '@milkdown/kit/utils'
 import { Selection, Plugin } from '@milkdown/kit/prose/state'
-import type { Node as ProseMirrorNode } from '@milkdown/kit/prose/model'
+import type { EditorState, Transaction } from '@milkdown/kit/prose/state'
+import type { Node as ProseMirrorNode, MarkType } from '@milkdown/kit/prose/model'
 import type { NodeView } from '@milkdown/kit/prose/view'
 import { placeholderPlugin } from './placeholder'
 import { assetURL, basePath } from './base'
@@ -27,7 +28,7 @@ import {
   toggleEmphasisCommand,
   toggleInlineCodeCommand,
   toggleLinkCommand,
-  updateLinkCommand,
+  linkSchema,
   wrapInHeadingCommand,
   turnIntoTextCommand,
   wrapInBulletListCommand,
@@ -119,8 +120,12 @@ export interface EditorHandle {
   getMarkdown(): string
   /** Run a toolbar command. */
   run(cmd: ToolbarCommand): void
-  /** Apply or remove a link on the current selection. */
+  /** Link the selection to href, or change the link the caret is in;
+   * an empty href removes the link.  With nothing selected and no link
+   * at the caret, the address is inserted as its own link text. */
   setLink(href: string): void
+  /** The address of the link at the selection, or '' when there is none. */
+  getLink(): string
   /** Insert an image at the current selection. */
   insertImage(src: string, alt?: string): void
   /** Destroy the editor instance. */
@@ -214,6 +219,72 @@ export function activeCommands(ctx: Ctx): Set<ToolbarCommand> {
     out.add('paragraph')
   }
   return out
+}
+
+/** Where the link the selection is in, or covers, begins and ends.
+ *
+ * A selection over text is its own range.  A caret is in a link when the
+ * text on either side of it carries one: the range is then the whole run
+ * of text with that same link, so a link can be changed or removed
+ * without selecting all of it first.  null when there is no link. */
+export function linkRange(
+  state: EditorState,
+  type: MarkType,
+): { from: number; to: number; href: string } | null {
+  const { from, to, empty, $from } = state.selection
+  if (!empty) {
+    let href: string | null = null
+    state.doc.nodesBetween(from, to, (node) => {
+      const mark = type.isInSet(node.marks)
+      if (mark && href === null) href = String(mark.attrs.href ?? '')
+    })
+    return href === null ? null : { from, to, href }
+  }
+  const parent = $from.parent
+  const start = $from.start()
+  const offset = $from.parentOffset
+  // The children of the block, with where each begins.
+  const kids: Array<{ node: ProseMirrorNode; at: number }> = []
+  parent.forEach((node, at) => kids.push({ node, at }))
+  // The child at the caret: the one after it, or else the one before.
+  let i = kids.findIndex((k) => k.at <= offset && offset < k.at + k.node.nodeSize && type.isInSet(k.node.marks))
+  if (i < 0) i = kids.findIndex((k) => k.at + k.node.nodeSize === offset && type.isInSet(k.node.marks))
+  if (i < 0) return null
+  const mark = type.isInSet(kids[i].node.marks)!
+  let first = i
+  let last = i
+  while (first > 0 && mark.isInSet(kids[first - 1].node.marks)) first--
+  while (last < kids.length - 1 && mark.isInSet(kids[last + 1].node.marks)) last++
+  return {
+    from: start + kids[first].at,
+    to: start + kids[last].at + kids[last].node.nodeSize,
+    href: String(mark.attrs.href ?? ''),
+  }
+}
+
+/** The change that links the selection to href; see setLink.  null
+ * when there is nothing to do: no address, and no link to remove. */
+export function linkTransaction(
+  state: EditorState,
+  type: MarkType,
+  href: string,
+): Transaction | null {
+  const range = linkRange(state, type)
+  const { from, to, empty } = state.selection
+  const tr = state.tr
+  if (range) {
+    // Change or remove the link the selection is in.
+    tr.removeMark(range.from, range.to, type)
+    if (href) tr.addMark(range.from, range.to, type.create({ href }))
+  } else if (!href) {
+    return null
+  } else if (empty) {
+    // Nothing to put the link on: the address is its own text.
+    tr.insert(from, state.schema.text(href, [type.create({ href })]))
+  } else {
+    tr.addMark(from, to, type.create({ href }))
+  }
+  return tr
 }
 
 export async function createEditor(
@@ -327,8 +398,14 @@ export async function createEditor(
       }
     },
     setLink(href: string) {
-      if (href) call(updateLinkCommand, { href })
-      else call(toggleLinkCommand, { href: '' })
+      const view = editor.ctx.get(editorViewCtx)
+      const tr = linkTransaction(view.state, linkSchema.type(editor.ctx), href)
+      if (tr) view.dispatch(tr)
+      view.focus()
+    },
+    getLink() {
+      const view = editor.ctx.get(editorViewCtx)
+      return linkRange(view.state, linkSchema.type(editor.ctx))?.href ?? ''
     },
     insertImage(src: string, alt?: string) {
       call(insertImageCommand, { src, alt: alt ?? '' })

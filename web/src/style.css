@@ -608,6 +608,36 @@ button.danger:hover { border-color: var(--danger); color: var(--danger); }
   flex: 1;
 }
 
+/* The Markdown view: the body as plain text, in the page's place and
+ * the page's size, so the zoom works the same.  The formatted editor is
+ * hidden while it is shown, not removed. */
+#editor.markdown-view .milkdown { display: none; }
+
+#source {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: calc(44rem * var(--zoom, 1));
+  min-height: 60vh;
+  margin: 0 auto;
+  padding: 1.6em 1.92em;
+  background: var(--editor-bg);
+  color: var(--fg);
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: calc(var(--font) * var(--zoom, 1) * .93);
+  line-height: 1.55;
+  tab-size: 4;
+  resize: vertical;
+}
+#source:focus { outline: none; border-color: var(--accent); }
+#source[hidden] { display: none; }
+
+/* The view switch is not a format, so it stands apart at the end. */
+#toolbar .toolbar-view { margin-left: auto; }
+#toolbar button:disabled { opacity: .4; cursor: default; }
+
 #editor .ProseMirror { outline: none; }
 
 /* The placeholder on an empty page.

@@ -104,11 +104,18 @@ tables, strikethrough and task lists.  Footnotes and raw HTML are not
 part of it.  goldmark runs without raw HTML, so HTML typed into a page
 is kept as inert text and left out of the output.
 
-The editor writes a canonical form (`*` bullets, `***` rules, `| --- |`
-table delimiters).  Markdown written by hand is rewritten to it on the
-first save; the rewrite is idempotent, and
-`internal/build/canonical_test.go` checks that the canonical and the
-hand-written forms render to the same HTML.
+The formatted editor writes a canonical form (`*` bullets, `***`
+rules, `| --- |` table delimiters).  Markdown written by hand is
+rewritten to it on the first save from there; the rewrite is
+idempotent, and `internal/build/canonical_test.go` checks that the
+canonical and the hand-written forms render to the same HTML.
+
+The client's Markdown view (`web/src/source.ts`) edits the body as
+plain text and saves it word for word.  It changes nothing on the
+server's side: the body is still the client's, and the server still
+writes it as it arrives.  Switching from it back to the formatted
+editor loads the text as a load, not an edit, so the canonical form is
+only written once the page is edited there.
 
 ## Who is asking
 

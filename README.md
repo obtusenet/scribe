@@ -428,9 +428,25 @@ browser remembers them.
 
 The editor and the builder agree on CommonMark with GFM tables,
 strikethrough and task lists.  Raw HTML is kept as inert text and left
-out of the site; footnotes are not supported.  The editor writes one
-canonical form (`*` bullets, `***` breaks), so hand-written Markdown is
-rewritten on its first save, with the same result on the site.
+out of the site; footnotes are not supported.  The formatted editor
+writes one canonical form (`*` bullets, `***` breaks), so hand-written
+Markdown is rewritten on its first save there, with the same result on
+the site.
+
+**Markdown**, at the end of the toolbar, shows the page as Markdown
+instead, in a plain text box, and switches back.  It is the body only:
+the title, date, tags and the rest stay in the form above it, as they
+do in the formatted editor.  What is typed there is saved exactly as
+typed, by the autosave and by **Save**, until the page is edited in the
+formatted editor again.  Switching is not an edit by itself.  The
+formatting buttons are off in the Markdown view; **Image** uploads a
+file and writes its Markdown at the cursor.  The browser remembers which
+view you used last.
+
+**Link** links the selected text to the address you give.  With the
+cursor in a link, it shows that link's address to change; an empty
+address removes the link.  With nothing selected, the address is put in
+as its own link.
 
 ## Themes
 
