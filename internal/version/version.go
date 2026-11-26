@@ -9,4 +9,4 @@
 package version
 
 // Version is the release version of this build.
-var Version = "0.22.0"
+var Version = "0.23.0"
