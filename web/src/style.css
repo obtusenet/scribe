@@ -491,13 +491,137 @@ button {
 button:hover { border-color: var(--accent); color: var(--accent); }
 button.danger:hover { border-color: var(--danger); color: var(--danger); }
 
+/* The page details and the page.  The details sit above the page
+ * (data-details="top") or in a column to its right ("side"), and can be
+ * put away in either place, down to their header. */
+#workspace {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+#workspace[data-details="side"] { flex-direction: row; }
+
+#writing {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
 #meta {
+  border-bottom: 1px solid var(--rule);
+  background: var(--panel);
+}
+#workspace[data-details="side"] #meta {
+  order: 2;
+  flex: 0 0 18rem;
+  overflow-y: auto;
+  border-bottom: 0;
+  border-left: 1px solid var(--rule);
+}
+
+#meta-head {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  padding: .35rem 1.2rem;
+  font-size: .78rem;
+  color: var(--muted);
+}
+.meta-head-label { font-weight: 600; }
+#workspace[data-details-open="false"] #meta-head { cursor: pointer; }
+#workspace[data-details-open="false"] #meta-head:hover { color: var(--accent); }
+.meta-head-buttons { display: flex; gap: .25rem; margin-left: auto; }
+.meta-head-buttons button {
+  display: inline-flex;
+  align-items: center;
+  padding: .15rem .3rem;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+.meta-head-buttons button:hover { border-color: var(--rule); }
+.meta-head-buttons svg { transition: transform .15s ease; }
+/* The move button shows where the details would go. */
+#workspace[data-details="top"] #btn-details-move .to-top,
+#workspace[data-details="side"] #btn-details-move .to-side { display: none; }
+/* The chevron points the way the details go: up or right to put them
+ * away, down or left to bring them back. */
+#workspace[data-details="top"][data-details-open="true"] #btn-details-toggle svg { transform: rotate(180deg); }
+#workspace[data-details="side"][data-details-open="true"] #btn-details-toggle svg { transform: rotate(-90deg); }
+#workspace[data-details="side"][data-details-open="false"] #btn-details-toggle svg { transform: rotate(90deg); }
+@media (prefers-reduced-motion: reduce) {
+  .meta-head-buttons svg { transition: none; }
+}
+
+/* A field that needs attention, while the details are put away. */
+.meta-attention {
+  padding: 0 .4rem;
+  border-color: var(--danger);
+  color: var(--danger);
+  font-weight: 700;
+}
+.meta-attention:hover { border-color: var(--danger); color: var(--danger); }
+.meta-attention[hidden],
+#workspace[data-details-open="true"] .meta-attention { display: none; }
+
+/* Put away at the side: a narrow strip, the label running down it. */
+#workspace[data-details="side"][data-details-open="false"] #meta { flex-basis: auto; }
+#workspace[data-details="side"][data-details-open="false"] #meta-head {
+  flex-direction: column;
+  padding: .5rem .3rem;
+}
+#workspace[data-details="side"][data-details-open="false"] .meta-head-buttons {
+  flex-direction: column-reverse;
+  margin: 0;
+  order: -1;
+}
+#workspace[data-details="side"][data-details-open="false"] .meta-head-label {
+  writing-mode: vertical-rl;
+}
+
+#meta-fields {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: .5rem 1rem;
-  padding: .8rem 1.2rem;
-  border-bottom: 1px solid var(--rule);
-  background: var(--panel);
+  padding: .2rem 1.2rem .8rem;
+}
+#meta-fields[hidden] { display: none; }
+#workspace[data-details="side"] #meta-fields {
+  grid-template-columns: 1fr;
+  padding: .2rem 1rem 1rem;
+}
+
+/* No room for a column beside the page: the details go on top, and
+ * the move button has nothing to do. */
+@media (max-width: 900px) {
+  #workspace[data-details="side"] { flex-direction: column; }
+  #workspace[data-details="side"] #meta {
+    order: 0;
+    flex: none;
+    border-left: 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  #workspace[data-details="side"][data-details-open="false"] #meta-head {
+    flex-direction: row;
+    padding: .35rem 1.2rem;
+  }
+  #workspace[data-details="side"][data-details-open="false"] .meta-head-buttons {
+    flex-direction: row;
+    margin-left: auto;
+    order: 0;
+  }
+  #workspace[data-details="side"][data-details-open="false"] .meta-head-label {
+    writing-mode: horizontal-tb;
+  }
+  #workspace[data-details="side"] #meta-fields {
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  }
+  #workspace[data-details="side"][data-details-open="true"] #btn-details-toggle svg { transform: rotate(180deg); }
+  #workspace[data-details="side"][data-details-open="false"] #btn-details-toggle svg { transform: none; }
+  #btn-details-move { display: none; }
 }
 
 #meta label {

@@ -179,3 +179,90 @@ export function setupZoom(
   controls.out.addEventListener('click', () => apply(nextZoom(zoom, -1)))
   controls.in.addEventListener('click', () => apply(nextZoom(zoom, 1)))
 }
+
+// ------------------------------------------------------------ page details
+
+/** Where the page details (the front matter form) sit: above the page,
+ * or in a column to its right.  Either way they can be put away, to
+ * leave the writer the room. */
+export type DetailsPlace = 'top' | 'side'
+
+export interface DetailsLayout {
+  place: DetailsPlace
+  open: boolean
+}
+
+const DETAILS_KEY = 'scribe.details'
+
+export const DETAILS_DEFAULT: DetailsLayout = { place: 'top', open: true }
+
+/** The layout as the browser keeps it, "side" or "top", with ",closed"
+ * when the details are put away.  Anything else is the default. */
+export function parseDetailsLayout(raw: string | null): DetailsLayout {
+  if (!raw) return { ...DETAILS_DEFAULT }
+  const [place, open] = raw.split(',')
+  return {
+    place: place === 'side' ? 'side' : 'top',
+    open: open !== 'closed',
+  }
+}
+
+export function formatDetailsLayout(layout: DetailsLayout): string {
+  return layout.open ? layout.place : `${layout.place},closed`
+}
+
+export function loadDetailsLayout(): DetailsLayout {
+  try {
+    return parseDetailsLayout(window.localStorage.getItem(DETAILS_KEY))
+  } catch {
+    return { ...DETAILS_DEFAULT }
+  }
+}
+
+export function saveDetailsLayout(layout: DetailsLayout): void {
+  try {
+    window.localStorage.setItem(DETAILS_KEY, formatDetailsLayout(layout))
+  } catch {
+    // Ignored on purpose: the layout lasts as long as the page.
+  }
+}
+
+/** The page details' two controls: put them away or bring them back,
+ * and move them between the top and the side.  The layout is a pair of
+ * data attributes on the workspace, which the style sheet follows, and
+ * it is remembered in the browser like the zoom. */
+export function setupDetails(
+  workspace: HTMLElement,
+  controls: { toggle: HTMLButtonElement; move: HTMLButtonElement; fields: HTMLElement },
+): void {
+  let layout = loadDetailsLayout()
+
+  const apply = () => {
+    workspace.dataset.details = layout.place
+    workspace.dataset.detailsOpen = String(layout.open)
+    controls.fields.hidden = !layout.open
+    controls.toggle.setAttribute('aria-expanded', String(layout.open))
+    controls.toggle.title = layout.open ? 'Hide the page details' : 'Show the page details'
+    controls.toggle.setAttribute('aria-label', controls.toggle.title)
+    const other = layout.place === 'top' ? 'side' : 'top'
+    controls.move.title = `Move the page details to the ${other}`
+    controls.move.setAttribute('aria-label', controls.move.title)
+    saveDetailsLayout(layout)
+  }
+
+  apply()
+  controls.toggle.addEventListener('click', () => {
+    layout = { ...layout, open: !layout.open }
+    apply()
+  })
+  controls.move.addEventListener('click', () => {
+    layout = { ...layout, place: layout.place === 'top' ? 'side' : 'top' }
+    apply()
+  })
+}
+
+/** Bring the page details back when they are put away, for when a field
+ * in them needs the writer's attention. */
+export function showDetails(workspace: HTMLElement, toggle: HTMLButtonElement): void {
+  if (workspace.dataset.detailsOpen === 'false') toggle.click()
+}

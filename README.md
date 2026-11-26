@@ -417,6 +417,19 @@ Add-ons such as a comment engine key on it.  Templates see it as
 copy button.  Two published pages with the same ID (a file copied by
 hand) fail the build.
 
+### The page details
+
+The title, date, tags and the rest of the front matter are edited in
+the page details, above the page.  The chevron in their header hides
+them, down to the header, to give the page the room, and brings them
+back; so does a click anywhere on the hidden header.  The other button
+moves them to a column on the right of the page, and back to the top;
+they hide there the same way, down to a narrow strip.  A window too
+narrow for the column keeps them on top.  When a detail needs attention
+while they are hidden (a page type the theme no longer has), a red `!`
+shows in the header.  The browser remembers where they are and whether
+they are shown.
+
 ### Search and the page list
 
 The search field finds the pages whose title or text hold every word
@@ -435,7 +448,7 @@ the site.
 
 **Markdown**, at the end of the toolbar, shows the page as Markdown
 instead, in a plain text box, and switches back.  It is the body only:
-the title, date, tags and the rest stay in the form above it, as they
+the title, date, tags and the rest stay in the page details, as they
 do in the formatted editor.  What is typed there is saved exactly as
 typed, by the autosave and by **Save**, until the page is edited in the
 formatted editor again.  Switching is not an edit by itself.  The

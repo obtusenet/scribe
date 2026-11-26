@@ -8,7 +8,7 @@ import { api, ApiError, ConflictError } from './api'
 import { showDialog, showForm, showPrompt } from './dialog'
 import { showHistory } from './history'
 import { normalizeTags, slugify, validSlug } from './slug'
-import { setupSidebarResize, setupZoom } from './layout'
+import { setupDetails, setupSidebarResize, setupZoom, showDetails } from './layout'
 import type { Frontmatter, PageDoc, PageSummary, SearchHit } from './api'
 import { afterPublish, dateFor, formFields } from './doc-state'
 import { createEditor, type EditorHandle, type ToolbarCommand } from './editor'
@@ -435,6 +435,8 @@ function renderTypeHint() {
   hint.textContent = state.themeError || opt?.dataset.description || ''
   hint.dataset.kind = state.themeError || missing ? 'error' : ''
   select.classList.toggle('missing', missing)
+  // The same, on the details' header, for when they are put away.
+  el<HTMLButtonElement>('meta-attention').hidden = !(state.themeError || missing)
 }
 
 /** Show the page's ID, or hide the field when it has none yet: a page
@@ -1070,6 +1072,19 @@ async function main() {
     el<HTMLElement>('sidebar'),
     el<HTMLElement>('sidebar-resize'),
   )
+  // Where the page details sit, and whether they are shown.
+  setupDetails(el<HTMLElement>('workspace'), {
+    toggle: el<HTMLButtonElement>('btn-details-toggle'),
+    move: el<HTMLButtonElement>('btn-details-move'),
+    fields: el<HTMLElement>('meta-fields'),
+  })
+  // Put away, the whole header brings them back: at the side it is a
+  // narrow strip, and the button alone would be a small target.
+  el<HTMLElement>('meta-head').addEventListener('click', (e) => {
+    const button = (e.target as HTMLElement).closest('button')
+    if (button && button.id !== 'meta-attention') return
+    showDetails(el<HTMLElement>('workspace'), el<HTMLButtonElement>('btn-details-toggle'))
+  })
   setupZoom(el<HTMLElement>('editor'), {
     out: el<HTMLButtonElement>('btn-zoom-out'),
     in: el<HTMLButtonElement>('btn-zoom-in'),

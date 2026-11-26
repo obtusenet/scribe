@@ -64,30 +64,55 @@
 
     <div id="draft-banner" class="banner" hidden></div>
 
-    <section id="meta">
-      <label>Title <input type="text" id="fm-title"></label>
-      <label>Slug <input type="text" id="fm-slug" placeholder="derived from the title"></label>
-      <label>Date <input type="date" id="fm-date"></label>
-      <label>Description <input type="text" id="fm-description"></label>
-      <label>Author <input type="text" id="fm-author"></label>
-      <label>Page type <select id="fm-template"></select>
-        <small id="fm-template-hint" class="meta-hint"></small></label>
-      <label>Tags <input type="text" id="fm-tags" placeholder="news, tech"></label>
-      <!-- The page's ID: scribe gives it and never changes it, and the
-           add-ons (comments, ...) key on it.  Shown, never edited. -->
-      <div class="meta-id" id="fm-id-field" hidden>
-        <label for="fm-id">ID</label>
-        <span class="meta-id-row">
-          <input type="text" id="fm-id" readonly spellcheck="false"
-                 title="The page's ID: given once, never changed">
-          <button type="button" id="btn-copy-id" title="Copy the ID">Copy</button>
-        </span>
+    <!-- The page details (the front matter) and the page.  The details
+         sit above the page or to its right, and can be put away; the
+         layout is data-details on #workspace. -->
+    <div id="workspace" data-details="top" data-details-open="true">
+      <section id="meta" aria-label="Page details">
+        <div id="meta-head">
+          <span class="meta-head-label" id="meta-head-label">Page details</span>
+          <button type="button" class="meta-attention" id="meta-attention" hidden
+                  title="A page detail needs attention: show the details">!</button>
+          <span class="meta-head-buttons">
+            <!-- The icon shows where the details would go. -->
+            <button type="button" id="btn-details-move">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="to-side"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="15" y1="4" x2="15" y2="20"/></svg>
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="to-top"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            </button>
+            <!-- The chevron points the way the details go. -->
+            <button type="button" id="btn-details-toggle" aria-controls="meta-fields">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+          </span>
+        </div>
+        <div id="meta-fields">
+          <label>Title <input type="text" id="fm-title"></label>
+          <label>Slug <input type="text" id="fm-slug" placeholder="derived from the title"></label>
+          <label>Date <input type="date" id="fm-date"></label>
+          <label>Description <input type="text" id="fm-description"></label>
+          <label>Author <input type="text" id="fm-author"></label>
+          <label>Page type <select id="fm-template"></select>
+            <small id="fm-template-hint" class="meta-hint"></small></label>
+          <label>Tags <input type="text" id="fm-tags" placeholder="news, tech"></label>
+          <!-- The page's ID: scribe gives it and never changes it, and the
+               add-ons (comments, ...) key on it.  Shown, never edited. -->
+          <div class="meta-id" id="fm-id-field" hidden>
+            <label for="fm-id">ID</label>
+            <span class="meta-id-row">
+              <input type="text" id="fm-id" readonly spellcheck="false"
+                     title="The page's ID: given once, never changed">
+              <button type="button" id="btn-copy-id" title="Copy the ID">Copy</button>
+            </span>
+          </div>
+        </div>
+      </section>
+
+      <div id="writing">
+        <div id="toolbar"></div>
+
+        <div id="editor"></div>
       </div>
-    </section>
-
-    <div id="toolbar"></div>
-
-    <div id="editor"></div>
+    </div>
 
     <footer id="statusbar">
       <div id="status"></div>
