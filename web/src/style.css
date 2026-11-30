@@ -886,6 +886,49 @@ button.danger:hover { border-color: var(--danger); color: var(--danger); }
 #status[data-kind="error"] { color: var(--danger); }
 #status[data-kind="ok"] { color: var(--accent); }
 
+/* The notice under the top bar: a publish or an unpublish under way,
+   and how it ended.  Busy shows a small spinner. */
+#notice {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  margin: .5rem 1.2rem 0;
+  padding: .45rem .7rem;
+  border: 1px solid var(--rule);
+  border-left-width: 4px;
+  border-radius: 5px;
+  background: var(--panel);
+  font-size: .9rem;
+}
+#notice[hidden] { display: none; }
+#notice .notice-text { flex: 1; min-width: 0; }
+#notice .notice-close {
+  padding: 0 .45rem;
+  line-height: 1.4;
+  border-color: transparent;
+  background: transparent;
+}
+#notice[data-tone="busy"] { border-left-color: var(--muted); }
+#notice[data-tone="busy"]::before {
+  content: "";
+  flex: none;
+  width: .9rem;
+  height: .9rem;
+  border: 2px solid var(--rule);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: notice-spin .8s linear infinite;
+}
+#notice[data-tone="ok"] { border-left-color: var(--accent); color: var(--accent); }
+#notice[data-tone="warn"] { border-left-color: #b7791f; }
+#notice[data-tone="error"] { border-left-color: var(--danger); color: var(--danger); }
+@keyframes notice-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  #notice[data-tone="busy"]::before { animation: none; border-top-color: var(--muted); }
+}
+button[aria-busy="true"] { opacity: .6; cursor: progress; }
+button[aria-busy="true"]:hover { border-color: var(--rule); color: inherit; }
+
 /* ------------------------------------------------------------- modals */
 
 .modal {

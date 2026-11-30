@@ -11,6 +11,7 @@ import { normalizeTags, slugify, validSlug } from './slug'
 import { setupDetails, setupSidebarResize, setupZoom, showDetails } from './layout'
 import type { Frontmatter, PageDoc, PageSummary, SearchHit } from './api'
 import { afterPublish, dateFor, formFields } from './doc-state'
+import { busyLabel, publishBusy, publishDone, publishFailed, setupNotice, showNotice } from './notice'
 import { createEditor, type EditorHandle, type ToolbarCommand } from './editor'
 import { accountPath } from './base'
 import { controlsFor, EVERYTHING, mayFrom, type May } from './roles'
@@ -698,6 +699,9 @@ async function selectPage(slug: string) {
     const doc = await api.getPage(slug)
     renderDoc(doc)
     setStatus('', 'info')
+    // The last page's outcome is not this page's; one still out says
+    // so itself when it ends.
+    if (!publishing) showNotice(el<HTMLDivElement>('notice'), null)
     await refreshSidebar()
   } catch (err) {
     setStatus(errorMessage(err), 'error')
@@ -831,27 +835,52 @@ async function handleConflict(err: ConflictError) {
   setStatus('conflict: this page changed on the server — reload or overwrite', 'error')
 }
 
+// publishing is true while a publish or an unpublish is out: the button
+// is disabled and says so, and a second press does nothing.
+let publishing = false
+
 async function togglePublish() {
   const doc = state.doc
-  if (!doc) return
+  if (!doc || publishing) return
   const pageState = doc.state ?? (doc.frontmatter.published ? 'published' : 'draft')
   // A page with changes waiting is published again, which puts them
   // live; a page that is on the site comes off it.
-  const publishing = pageState === 'draft' || pageState === 'modified'
+  const toPublish = pageState === 'draft' || pageState === 'modified'
+  const button = el<HTMLButtonElement>('btn-publish')
+  const notice = el<HTMLDivElement>('notice')
+  publishing = true
+  button.disabled = true
+  button.setAttribute('aria-busy', 'true')
+  button.textContent = busyLabel(toPublish)
+  const busy = publishBusy(toPublish)
+  showNotice(notice, busy)
+  setStatus(busy.text)
   try {
     // Publishing takes the working copy as it is on the server, so the
     // edits on the screen are written first.
-    if (publishing) await settleAutosave(true)
-    else await settleAutosave(false)
+    await settleAutosave(toPublish)
     const current = state.doc ?? doc
-    const res = await api.setPublished(current.slug, publishing)
-    state.doc = afterPublish(current, res)
-    renderID(state.doc.frontmatter.id ?? '')
-    renderPageState(state.doc.state ?? 'draft')
+    const res = await api.setPublished(current.slug, toPublish)
+    // Another page may have been opened meanwhile: only the page that
+    // was published takes the answer.
+    if (state.doc?.slug === current.slug) {
+      state.doc = afterPublish(state.doc, res)
+      renderID(state.doc.frontmatter.id ?? '')
+      renderPageState(state.doc.state ?? 'draft')
+    }
+    showNotice(notice, publishDone(toPublish, res.warning))
+    setStatus(...outcome(toPublish ? 'published' : 'unpublished', res.warning))
     await refreshSidebar()
-    setStatus(...outcome(publishing ? 'published' : 'unpublished', res.warning))
   } catch (err) {
-    setStatus(refusal(err, publishing ? 'not published' : 'not unpublished'), 'error')
+    // The page is as it was: the button goes back to what it offered.
+    const now = state.doc
+    if (now) renderPageState(now.state ?? (now.frontmatter.published ? 'published' : 'draft'))
+    showNotice(notice, publishFailed(toPublish, err))
+    setStatus(refusal(err, toPublish ? 'not published' : 'not unpublished'), 'error')
+  } finally {
+    publishing = false
+    button.disabled = false
+    button.removeAttribute('aria-busy')
   }
 }
 
@@ -1204,6 +1233,7 @@ async function main() {
 
   el<HTMLButtonElement>('btn-save').addEventListener('click', () => void savePage())
   el<HTMLButtonElement>('btn-publish').addEventListener('click', () => void togglePublish())
+  setupNotice(el<HTMLDivElement>('notice'))
   el<HTMLButtonElement>('btn-delete').addEventListener('click', () => void deletePage())
   el<HTMLButtonElement>('btn-new').addEventListener('click', () => void createPage())
   const searchInput = el<HTMLInputElement>('search-input')

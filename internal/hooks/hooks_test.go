@@ -210,3 +210,28 @@ func TestInheritedScribeVarsAreDropped(t *testing.T) {
 		t.Errorf("hook saw %q", got)
 	}
 }
+
+// A content directory given relative to where scribe was started
+// (scribe serve --content content) still runs its hooks: the hook runs
+// in the content directory, so the paths it is given are absolute.
+func TestRelativeContentDir(t *testing.T) {
+	parent := t.TempDir()
+	art := filepath.Join(parent, "art.txt")
+	writeFile(t, filepath.Join(parent, "content", "hooks", "pre-publish"),
+		"#!/bin/sh\necho \"$SCRIBE_CONTENT $SCRIBE_OUT\" > "+art+"\n", 0o755)
+	t.Chdir(parent)
+	r := New("content", "site", log.New(&bytes.Buffer{}, "", 0))
+	if err := r.Run(Event{Name: "pre-publish", Slug: "p"}); err != nil {
+		t.Fatalf("pre-publish with a relative content dir: %v", err)
+	}
+	got, err := os.ReadFile(art)
+	if err != nil {
+		t.Fatal(err)
+	}
+	real, _ := filepath.EvalSymlinks(parent)
+	want := []string{filepath.Join(parent, "content") + " " + filepath.Join(parent, "site"),
+		filepath.Join(real, "content") + " " + filepath.Join(real, "site")}
+	if s := strings.TrimSpace(string(got)); s != want[0] && s != want[1] {
+		t.Errorf("SCRIBE_CONTENT SCRIBE_OUT = %q, want %q", s, want[0])
+	}
+}

@@ -44,9 +44,24 @@ type Runner struct {
 	PreTimeout time.Duration
 }
 
+// New makes a runner for the hooks of contentDir.  Both paths are made
+// absolute here: a hook runs in the content directory, so a relative
+// path (scribe serve --content content) would name neither the hook nor,
+// in SCRIBE_CONTENT and SCRIBE_OUT, the directories from there.
 func New(contentDir, out string, logger *log.Logger) *Runner {
-	return &Runner{contentDir: contentDir, out: out, log: logger,
+	return &Runner{contentDir: absolute(contentDir), out: absolute(out), log: logger,
 		Timeout: DefaultTimeout, PreTimeout: DefaultPreTimeout}
+}
+
+// absolute is p made absolute, or p as it is if that fails or p is empty.
+func absolute(p string) string {
+	if p == "" {
+		return p
+	}
+	if a, err := filepath.Abs(p); err == nil {
+		return a
+	}
+	return p
 }
 
 // Event is what a hook is told about.

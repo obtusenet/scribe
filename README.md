@@ -386,6 +386,14 @@ the editor writes.  Editing a published page does not change the site
 until you publish it again, and a draft can never be published by
 accident.  Unpublishing keeps the working copy.
 
+Publishing rebuilds the whole site and runs the hooks, which can take a
+while.  Until it is done the **Publish** button says *Publishing…* and a
+notice under the top bar says what is happening.  Then the notice says
+it is done and goes away by itself, or it says why the page was not
+published (a `pre-publish` hook's refusal, for one) or what went wrong
+after it was (the site could not be rebuilt), and stays until you
+dismiss it.
+
 The editor **saves by itself** a couple of seconds after you stop
 typing.  An autosave writes the working copy without a commit, so
 typing does not fill the history; the **Save** button commits, and so
