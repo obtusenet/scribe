@@ -22,6 +22,7 @@ import (
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/extension"
 	"github.com/yuin/goldmark/parser"
+	"github.com/yuin/goldmark/renderer"
 
 	"github.com/obtusenet/scribe/internal/config"
 	"github.com/obtusenet/scribe/internal/page"
@@ -40,6 +41,8 @@ var md = goldmark.New(
 		extension.TaskList,
 	),
 	goldmark.WithParserOptions(parser.WithAutoHeadingID()),
+	// A video written as an image (video.go).
+	goldmark.WithRendererOptions(renderer.WithNodeRenderers(videoNodeRenderer)),
 )
 
 const feedMaxItems = 20

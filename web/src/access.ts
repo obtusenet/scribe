@@ -19,6 +19,9 @@ export interface Level {
 export interface SiteInfo {
   levels: Level[]
   subscribe: string
+  /** The video providers site.yaml allows (video:); absent from an
+   * older server, which shows none. */
+  video?: string[]
 }
 
 export interface AccessOption {

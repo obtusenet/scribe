@@ -19,6 +19,8 @@ import (
 
 	"github.com/yuin/goldmark/ast"
 	"github.com/yuin/goldmark/text"
+
+	"github.com/obtusenet/scribe/internal/config"
 )
 
 // The sizes of an image.
@@ -93,7 +95,7 @@ func imageSizes(dir, urlPrefix, name string) []string {
 // renderPage renders a page's Markdown as renderMD does, with srcset
 // and sizes on each of its images that has sizes in contentDir.
 func renderPage(body, contentDir, slug, sizesAttr string) string {
-	return renderIn(body, contentDir, slug, sizesAttr, nil)
+	return renderIn(body, contentDir, slug, sizesAttr, config.VideoProviders, nil)
 }
 
 // renderIn renders a page as seen from a tree of the site (levels.go):
@@ -102,7 +104,10 @@ func renderPage(body, contentDir, slug, sizesAttr string) string {
 // images are in its level's directory and never at the root.  A nil
 // view leaves the links and the files' addresses as they are written.
 // The Markdown is never changed; only the HTML that is written.
-func renderIn(body, contentDir, slug, sizesAttr string, v *view) string {
+//
+// An image that is a video of a provider in videos is written as a video
+// (video.go).
+func renderIn(body, contentDir, slug, sizesAttr string, allowed []string, v *view) string {
 	src := []byte(body)
 	doc := md.Parser().Parse(text.NewReader(src))
 	prefix := "/assets/" + slug + "/"
@@ -140,6 +145,7 @@ func renderIn(body, contentDir, slug, sizesAttr string, v *view) string {
 		}
 		return ast.WalkContinue, nil
 	})
+	videos(doc, src, allowed)
 	var buf bytes.Buffer
 	if err := md.Renderer().Render(&buf, src, doc); err != nil {
 		panic(fmt.Sprintf("build: markdown render: %v", err))

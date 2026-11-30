@@ -117,6 +117,22 @@ writes it as it arrives.  Switching from it back to the formatted
 editor loads the text as a load, not an edit, so the canonical form is
 only written once the page is edited there.
 
+### Videos
+
+A video is an image whose address is a YouTube or Vimeo video, so the
+Markdown stays Markdown (other programs show a broken image, which was
+accepted) and the editor needs no new node.  The builder reads the
+address, checks the ID and writes every address on the page from it, so
+nothing the writer typed reaches a player's `src`.  It writes facts, a
+link in `<figure class="video">` with the player's address in
+`data-video-embed`, and the theme's `site-video.js` decides what a
+reader sees: the shipped themes load the player on a click, so a page
+fetches nothing from the provider until the reader asks.  The choice
+over a `video` template per theme was that a theme without one still
+shows a working link, and a feed reader gets one.  The editor shows a
+card, never the player, for the same reason.  `site.yaml` `video` names
+the providers a site allows.
+
 ## Who is asking
 
 Every API request needs an identity, or it gets 401.  There are two

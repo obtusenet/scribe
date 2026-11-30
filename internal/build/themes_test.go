@@ -56,7 +56,13 @@ func TestExampleThemes(t *testing.T) {
 			}
 			// Nothing is fetched from anywhere else.
 			for _, f := range []string{"index.html", "harbour-survey.html"} {
-				b := read(t, out, f)
+				// The survey's video is a link to the provider, which is
+				// not fetched; the player is fetched only when pressed,
+				// which themes-check holds to.
+				b := strings.ReplaceAll(read(t, out, f), `<a href="https://www.youtube.com/watch?v=dQw4w9WgXcQ&amp;t=12s">`, "")
+				if f == "harbour-survey.html" && !strings.Contains(b, `<figure class="video" data-video="youtube"`) {
+					t.Errorf("%s: the video is not a figure", f)
+				}
 				for _, ext := range []string{`src="http`, `href="http`, `src="//`, `href="//`, "@import", "fonts.googleapis"} {
 					if strings.Contains(b, ext) && !strings.Contains(b, `href="https://sample.test`) {
 						t.Errorf("%s refers to another site (%s)", f, ext)
@@ -138,6 +144,24 @@ func writeQuay(t *testing.T, path string) {
 	defer f.Close()
 	if err := png.Encode(f, img); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// Every shipped theme carries the video script, the basic theme's,
+// unchanged.
+func TestThemesCarryTheVideoScript(t *testing.T) {
+	want, err := os.ReadFile(filepath.Join("..", "scaffold", "themes", "basic", "static", "site-video.js"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"blog", "news", "docs"} {
+		got, err := os.ReadFile(filepath.Join(themeDirs[name], "static", "site-video.js"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(got) != string(want) {
+			t.Errorf("themes/%s/static/site-video.js differs from the basic theme's", name)
+		}
 	}
 }
 

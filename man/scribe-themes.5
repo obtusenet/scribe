@@ -621,6 +621,53 @@ and the shipped themes give the one of the tree the page is in:
 Without it,
 .Pa /search-index.json
 is loaded.
+.Sh VIDEOS
+A page's video
+.Pq Xr scribe-content 5 , Sx Videos
+is written as a link to the video in a figure, with the player's
+address beside it:
+.Bd -literal -offset indent
+<figure class="video" data-video="youtube"
+        data-video-embed="https://www.youtube-nocookie.com/embed/ID?start=30">
+<a href="https://www.youtube.com/watch?v=ID&t=30s">The title</a>
+</figure>
+.Ed
+.Pp
+.Cm data-video
+is
+.Cm youtube
+or
+.Cm vimeo ;
+.Cm data-video-embed
+is the player's address, which scribe writes from the video's ID.
+A theme that does nothing more shows a link, which opens the video at
+the provider; so does a feed reader.
+.Pp
+.Pa site-video.js ,
+which every shipped theme carries in
+.Pa static
+and loads with
+.Ql <script src="/site-video.js" defer> ,
+turns each figure into a 16:9 button with the title: the player is
+loaded from the provider only when the button is pressed, and then takes
+its place, with the title as its
+.Cm title .
+It adds the class
+.Cm video-ready
+to the figure, and the button has the classes
+.Cm video-play ,
+.Cm video-play-icon ,
+.Cm video-title
+and
+.Cm video-from
+for the theme's stylesheet.
+It only loads a player from
+.Pa www.youtube-nocookie.com
+or
+.Pa player.vimeo.com .
+A theme of one's own copies it from a shipped theme, with the
+.Cm figure.video
+rules of its stylesheet.
 .Sh THE THEMES THAT COME WITH SCRIBE
 .Bl -tag -width Ds
 .It Cm basic

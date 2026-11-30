@@ -78,7 +78,11 @@ What the editor needs of
 .Pa site.yaml :
 the membership levels, which it offers as Access, and the subscribe
 page's slug:
-.Cm {"levels": [{"name", "label", "dir", "includes"}], "subscribe"} .
+.Cm {"levels": [{"name", "label", "dir", "includes"}], "subscribe", "video"} ;
+.Cm video
+is the video providers the site allows, which the editor's
+.Sy Video
+button accepts.
 .Cm levels
 is empty for a site with none
 .Pq Xr scribe-content 5 .

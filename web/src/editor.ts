@@ -22,6 +22,7 @@ import type { EditorState, Transaction } from '@milkdown/kit/prose/state'
 import type { Node as ProseMirrorNode, MarkType } from '@milkdown/kit/prose/model'
 import type { NodeView } from '@milkdown/kit/prose/view'
 import { placeholderPlugin } from './placeholder'
+import { parseVideo, providerName } from './video'
 import { assetURL, basePath } from './base'
 import {
   toggleStrongCommand,
@@ -47,27 +48,61 @@ import type { Ctx } from '@milkdown/ctx'
 // they have to load from wherever the editor is mounted, so the node
 // view resolves the src for display only; the node attr, and therefore
 // the markdown that is saved, keeps the site path.
+//
+// An image whose address is a video is shown as a card instead
+// (video.ts): what it is and where from, with nothing loaded from the
+// provider.
 class AssetImageNodeView implements NodeView {
-  dom: HTMLImageElement
+  dom: HTMLElement
+  private isVideo: boolean
 
   constructor(node: ProseMirrorNode) {
-    this.dom = document.createElement('img')
+    this.isVideo = parseVideo(String(node.attrs.src ?? '')) !== null
+    this.dom = this.isVideo ? videoCard() : document.createElement('img')
     this.render(node)
   }
 
   private render(node: ProseMirrorNode): void {
-    this.dom.src = assetURL(String(node.attrs.src ?? ''))
-    this.dom.alt = String(node.attrs.alt ?? '')
+    const src = String(node.attrs.src ?? '')
+    const alt = String(node.attrs.alt ?? '')
+    if (this.isVideo) {
+      const v = parseVideo(src)!
+      this.dom.querySelector('.video-card-title')!.textContent = alt || 'Untitled video'
+      this.dom.querySelector('.video-card-from')!.textContent = `Video on ${providerName(v.provider)}`
+      this.dom.querySelector('.video-card-address')!.textContent = src
+      this.dom.setAttribute('aria-label', `Video on ${providerName(v.provider)}: ${alt || 'untitled'}`)
+      return
+    }
+    const img = this.dom as HTMLImageElement
+    img.src = assetURL(src)
+    img.alt = alt
     const title = node.attrs.title
-    if (title) this.dom.title = String(title)
-    else this.dom.removeAttribute('title')
+    if (title) img.title = String(title)
+    else img.removeAttribute('title')
   }
 
   update(node: ProseMirrorNode): boolean {
     if (node.type.name !== 'image') return false
+    // An image that became a video, or the other way round, is drawn
+    // again from the start.
+    if ((parseVideo(String(node.attrs.src ?? '')) !== null) !== this.isVideo) return false
     this.render(node)
     return true
   }
+}
+
+/** The card a video is shown as in the editor. */
+function videoCard(): HTMLElement {
+  const card = document.createElement('span')
+  card.className = 'video-card'
+  card.setAttribute('role', 'img')
+  card.contentEditable = 'false'
+  for (const part of ['from', 'title', 'address']) {
+    const s = document.createElement('span')
+    s.className = `video-card-${part}`
+    card.append(s)
+  }
+  return card
 }
 
 // Pasted HTML carries the resolved src.  Strip the mount point back off,
@@ -108,6 +143,7 @@ export type ToolbarCommand =
   | 'link'
   | 'unlink'
   | 'image'
+  | 'video'
 
 export interface EditorHandle {
   /** Replace the document with the given markdown. */
@@ -128,9 +164,13 @@ export interface EditorHandle {
   getLink(): string
   /** Insert an image at the current selection. */
   insertImage(src: string, alt?: string): void
+  /** Insert a video, an image with the video's address, in a paragraph
+   * of its own: alone in its paragraph it is a player on the site, in a
+   * sentence only a link. */
+  insertVideo(src: string, title: string): void
   /** Called when an image is clicked, with its alt text: the image is
    * selected, so setImageAlt changes that one. */
-  onImageClick(fn: (alt: string) => void): void
+  onImageClick(fn: (alt: string, src: string) => void): void
   /** Set the alt text of the selected image.  False when no image is
    * selected. */
   setImageAlt(alt: string): boolean
@@ -312,13 +352,28 @@ export function imageAltTransaction(state: EditorState, alt: string): Transactio
   return tr.setSelection(NodeSelection.create(tr.doc, img.pos))
 }
 
+/** The transaction that puts node in a paragraph of its own at the
+ * selection: in the empty paragraph the caret is in, or in a new one
+ * after the block the caret is in. */
+export function ownParagraphTransaction(state: EditorState, node: ProseMirrorNode): Transaction {
+  const para = state.schema.nodes.paragraph
+  const { $from } = state.selection
+  const block = $from.parent
+  if (block.type === para && block.content.size === 0) {
+    return state.tr.replaceWith($from.before(), $from.after(), para.create(null, node))
+  }
+  const at = $from.depth > 0 ? $from.after(Math.min($from.depth, 1)) : state.doc.content.size
+  const tr = state.tr.insert(at, para.create(null, node))
+  return tr.setSelection(NodeSelection.create(tr.doc, at + 1))
+}
+
 export async function createEditor(
   root: HTMLElement,
   onChange?: (markdown: string) => void,
 ): Promise<EditorHandle> {
   let changeCb = onChange
   let selectionCb: ((commands: Set<ToolbarCommand>) => void) | undefined
-  let imageClickCb: ((alt: string) => void) | undefined
+  let imageClickCb: ((alt: string, src: string) => void) | undefined
 
   // A click on an image selects it and asks for its alt text.
   const imageClickPlugin = $prose(
@@ -330,8 +385,9 @@ export async function createEditor(
             view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, nodePos)))
             const cb = imageClickCb
             const alt = String(node.attrs.alt ?? '')
+            const src = String(node.attrs.src ?? '')
             // After the click is done with, so the box takes the focus.
-            setTimeout(() => cb(alt), 0)
+            setTimeout(() => cb(alt, src), 0)
             return true
           },
         },
@@ -455,7 +511,13 @@ export async function createEditor(
     insertImage(src: string, alt?: string) {
       call(insertImageCommand, { src, alt: alt ?? '' })
     },
-    onImageClick(fn: (alt: string) => void) {
+    insertVideo(src: string, title: string) {
+      const view = editor.ctx.get(editorViewCtx)
+      const image = view.state.schema.nodes.image.create({ src, alt: title, title: '' })
+      view.dispatch(ownParagraphTransaction(view.state, image))
+      view.focus()
+    },
+    onImageClick(fn: (alt: string, src: string) => void) {
       imageClickCb = fn
     },
     setImageAlt(alt: string) {

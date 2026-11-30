@@ -233,6 +233,17 @@ func main() {}
 Headings get an automatic `id` from their text, so `## Getting started`
 becomes `#getting-started`.
 
+**A video** is an image whose address is a YouTube or Vimeo video, with its
+title as the alt text, alone in its paragraph:
+
+```markdown
+![A walk along the quay](https://www.youtube.com/watch?v=dQw4w9WgXcQ)
+```
+
+The site shows a button that plays it. In the middle of a sentence it is only
+a link. Do not write an `<iframe>`: raw HTML is omitted. A theme shows videos
+with `site-video.js` (scribe-themes(5), VIDEOS).
+
 ---
 
 ## 4. site.yaml
@@ -258,6 +269,7 @@ nav:
 | `theme` | yes | The theme: a directory in `themes/`. `scribe init` sets `basic`. |
 | `output_dir` | no | Where the generated site is written. Relative paths resolve against the content repository, so `../site-out` keeps the site outside the repository and out of git. |
 | `nav` | no | The pages shown in the navigation, in order, by slug. |
+| `video` | no | The providers whose videos a page may show: `[youtube, vimeo]` when not given; `[]` for none. |
 | `images.sizes` | no | How wide the theme shows an image, as an HTML `sizes` attribute (`"(max-width: 760px) 100vw, 760px"`); the browser reads it to pick one of an image's sizes. Defaults to `100vw`. |
 
 **`nav` holds slugs, not titles** — and this is the most common reason a

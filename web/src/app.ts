@@ -11,6 +11,7 @@ import { slugify, splitTagsField, validSlug } from './slug'
 import { setupDetails, setupSidebarResize, setupZoom, showDetails } from './layout'
 import type { Frontmatter, PageDoc, PageSummary, SearchHit } from './api'
 import { afterPublish, dateFor, formFields } from './doc-state'
+import { parseVideo, videoProblem } from './video'
 import { busyLabel, publishBusy, publishDone, publishFailed, setupNotice, showNotice } from './notice'
 import { createEditor, type EditorHandle, type ToolbarCommand } from './editor'
 import { accountPath } from './base'
@@ -959,6 +960,53 @@ async function deletePage() {
   }
 }
 
+/** A video's title, which the site shows on its Play button and gives
+ * the player.  Empty is an answer; null is a cancel. */
+function askVideoTitle(title: string): Promise<string | null> {
+  return showPrompt({
+    title: 'Video title',
+    body: 'The title shows on the page, on the button that plays the video.',
+    label: 'Title',
+    value: title,
+    allowEmpty: true,
+  })
+}
+
+/** Ask for a video's address and title, and put it in at the cursor:
+ * an image whose address is the video's (video.ts).  The form refuses
+ * an address that is not a video this site shows. */
+async function insertVideo() {
+  const allowed = state.site?.video ?? []
+  const values = await showForm({
+    title: 'Video',
+    body: 'Paste the address of the video. The page shows a button that plays it; nothing loads from the provider until a reader presses it.',
+    fields: [
+      { name: 'address', label: 'Address', placeholder: 'https://www.youtube.com/watch?v=…' },
+      { name: 'title', label: 'Title' },
+    ],
+    submitLabel: 'Insert',
+    validate: (v) => videoProblem(v.address, allowed),
+  })
+  if (!values) return
+  const address = values.address.trim()
+  const title = values.title.replace(/[\r\n]+/g, ' ').trim()
+  if (state.markdownView && source) {
+    // A paragraph of its own, as in the formatted editor.
+    const before = source.value.slice(0, source.selectionStart)
+    const after = source.value.slice(source.selectionEnd)
+    const lead = before === '' || before.endsWith('\n\n') ? '' : before.endsWith('\n') ? '\n' : '\n\n'
+    const tail = after.startsWith('\n\n') ? '' : after.startsWith('\n') ? '\n' : '\n\n'
+    const { text, caret } = insertAt(source.value, source.selectionStart, source.selectionEnd, lead + imageMarkdown(address, title) + tail)
+    source.value = text
+    source.setSelectionRange(caret, caret)
+    markDirty(text)
+    source.focus()
+  } else {
+    editor?.insertVideo(address, title)
+    markDirty()
+  }
+}
+
 /** Ask for an image's alt text: what it shows, for someone who cannot
  * see it.  Empty is an answer (an image that is only decoration); null
  * is a cancel. */
@@ -1094,6 +1142,7 @@ const TOOLBAR: Array<[ToolbarCommand, string, string]> = [
   ['hr', '—', 'Thematic break'],
   ['link', 'Link', 'Link'],
   ['image', 'Image', 'Insert image'],
+  ['video', 'Video', 'Insert a video'],
 ]
 
 function buildToolbar() {
@@ -1124,6 +1173,9 @@ function buildToolbar() {
         editor?.setLink(href)
       } else if (cmd === 'image') {
         el<HTMLInputElement>('image-input').click()
+      } else if (cmd === 'video') {
+        await insertVideo()
+        return
       } else {
         editor?.run(cmd)
       }
@@ -1187,7 +1239,7 @@ function renderView() {
   }
   // The formatting buttons work on the formatted editor; an image is
   // uploaded and written into either.
-  for (const [cmd, btn] of toolbarButtons) btn.disabled = on && cmd !== 'image'
+  for (const [cmd, btn] of toolbarButtons) btn.disabled = on && cmd !== 'image' && cmd !== 'video'
   updateToolbarState()
 }
 
@@ -1211,8 +1263,8 @@ async function main() {
     if (!state.markdownView) markDirty(markdown)
   })
   editor.onSelectionChange((commands) => updateToolbarState(commands))
-  editor.onImageClick(async (alt) => {
-    const text = await askAlt(alt)
+  editor.onImageClick(async (alt, src) => {
+    const text = parseVideo(src) ? await askVideoTitle(alt) : await askAlt(alt)
     if (text === null || text === alt) return
     if (editor?.setImageAlt(text)) markDirty()
   })

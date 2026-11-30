@@ -81,7 +81,7 @@ func (b *builder) toView(p page.Page, v *view) PageView {
 		Frontmatter: p.Frontmatter,
 		Slug:        p.Slug,
 		URL:         u,
-		Content:     template.HTML(renderIn(p.Body, b.contentDir, p.Slug, b.site.Images.Sizes, v)),
+		Content:     template.HTML(renderIn(p.Body, b.contentDir, p.Slug, b.site.Images.Sizes, b.site.Videos(), v)),
 	}
 }
 

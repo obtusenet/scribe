@@ -23,6 +23,8 @@ The deepest silt is no longer by the slipway. It has shifted about ninety
 metres north, to the stretch in front of the old fish market, where the
 current slows as it meets the breakwater.
 
+![The survey boat at work in the outer harbour](https://youtu.be/dQw4w9WgXcQ?t=12)
+
 ### What that means for the plan
 
 - The slipway needs **less** dredging than budgeted.

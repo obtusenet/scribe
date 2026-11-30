@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -32,6 +33,10 @@ type Site struct {
 	// Subscribe is the slug of the page a reader without a page's level
 	// is sent to by the web server.  DefaultSubscribe when not given.
 	Subscribe string `yaml:"subscribe,omitempty"`
+	// Video names the video providers whose addresses, written as an
+	// image, become a player (scribe-content(5)).  Absent: every one of
+	// VideoProviders.  Empty: none, and such an address is a link.
+	Video *[]string `yaml:"video,omitempty"`
 	// Warnings are what Load found wrong but not fatal: the keys of
 	// site.yaml that scribe does not know, which are ignored.  The
 	// builder logs them on every build.
@@ -91,7 +96,42 @@ func Load(contentDir string) (Site, error) {
 	if err := s.checkAccess(); err != nil {
 		return s, fmt.Errorf("config: site.yaml: %w", err)
 	}
+	s.checkVideo()
 	return s, nil
+}
+
+// VideoProviders are the video providers scribe knows, in the order a
+// site that does not name them allows them.
+var VideoProviders = []string{"youtube", "vimeo"}
+
+// Videos is the providers the site allows: those of video, or every one
+// of VideoProviders when video is not given.
+func (s Site) Videos() []string {
+	if s.Video == nil {
+		return slices.Clone(VideoProviders)
+	}
+	return slices.Clone(*s.Video)
+}
+
+// checkVideo keeps the providers scribe knows, lowercased, and warns of
+// the rest, like an unknown key: the site still builds.
+func (s *Site) checkVideo() {
+	if s.Video == nil {
+		return
+	}
+	known := []string{}
+	for _, p := range *s.Video {
+		n := strings.ToLower(strings.TrimSpace(p))
+		switch {
+		case slices.Contains(VideoProviders, n):
+			if !slices.Contains(known, n) {
+				known = append(known, n)
+			}
+		default:
+			s.Warnings = append(s.Warnings, fmt.Sprintf("site.yaml: video: unknown provider %q is ignored (scribe knows %s)", p, strings.Join(VideoProviders, ", ")))
+		}
+	}
+	*s.Video = known
 }
 
 // RenameSubscribeSlug rewrites site.yaml's subscribe line when it names

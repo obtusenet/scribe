@@ -185,6 +185,35 @@ for (const theme of fs.readdirSync(sites).sort()) {
     await ctx.close()
   }
 
+  // The video: a Play button, and nothing from the provider until it is
+  // pressed (the pages above, which fail any request elsewhere, are
+  // that check); pressed, the player takes its place.  The player's
+  // request is answered here, so nothing leaves the machine.
+  {
+    const ctx = await browser.newContext()
+    const page = await ctx.newPage()
+    const asked = []
+    await ctx.route(/^https:\/\/(www\.youtube-nocookie\.com|player\.vimeo\.com)\//, (route) => {
+      asked.push(route.request().url())
+      return route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>player</title>' })
+    })
+    await page.goto(`${origin}/${survey}`)
+    const play = page.locator('figure.video .video-play')
+    if (!(await play.isVisible())) fail(`${theme}: the video has no Play button`)
+    else {
+      const box = await play.boundingBox()
+      if (box && Math.abs(box.width / box.height - 16 / 9) > 0.05) fail(`${theme}: the Play box is not 16:9 (${box.width}x${box.height})`)
+      if (asked.length) fail(`${theme}: the player was fetched before Play: ${asked[0]}`)
+      await play.click()
+      const frame = page.locator('figure.video iframe')
+      await frame.waitFor({ timeout: 3000 }).catch(() => {})
+      const src = (await frame.count()) ? await frame.getAttribute('src') : ''
+      if (src !== 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?start=12&autoplay=1') fail(`${theme}: after Play, the player is ${src || 'not there'}`)
+      if ((await frame.count()) && !(await frame.getAttribute('title'))) fail(`${theme}: the player has no title`)
+    }
+    await ctx.close()
+  }
+
   // The search box: hidden while the site has no index (checked above
   // with JavaScript off, and here with it on), shown and working once
   // the post-build-search-index hook has written one.

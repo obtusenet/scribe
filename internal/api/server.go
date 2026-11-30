@@ -575,7 +575,7 @@ func (s *Server) handleSite(w http.ResponseWriter, r *http.Request) {
 	if levels == nil {
 		levels = []config.Level{}
 	}
-	writeJSON(w, 200, map[string]any{"levels": levels, "subscribe": site.Subscribe})
+	writeJSON(w, 200, map[string]any{"levels": levels, "subscribe": site.Subscribe, "video": site.Videos()})
 }
 
 // handleServerVersion reports the version of the server, which the

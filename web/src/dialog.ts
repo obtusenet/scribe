@@ -133,9 +133,14 @@ export function showForm(opts: {
   title: string
   fields: FormField[]
   submitLabel?: string
+  /** A line under the title saying what the form is for. */
+  body?: string
+  /** Why the values cannot be taken, shown in the form, or '' to take
+   * them. */
+  validate?: (values: Record<string, string>) => string
 }): Promise<Record<string, string> | null> {
   return new Promise((resolve) => {
-    const dlg = buildDialog(opts.title)
+    const dlg = buildDialog(opts.title, opts.body)
     const inputs = new Map<string, HTMLInputElement>()
     const touched = new Set<string>()
 
@@ -166,6 +171,12 @@ export function showForm(opts: {
       })
     }
 
+    const problem = document.createElement('p')
+    problem.className = 'modal-problem'
+    problem.setAttribute('role', 'alert')
+    problem.hidden = true
+    dlg.append(problem)
+
     const row = addButtonRow(dlg)
     const cancel = document.createElement('button')
     cancel.type = 'button'
@@ -175,11 +186,30 @@ export function showForm(opts: {
     ok.type = 'button'
     ok.textContent = opts.submitLabel ?? 'OK'
     ok.classList.add('primary')
-    ok.addEventListener('click', () => {
+    const submit = () => {
       const values: Record<string, string> = {}
       for (const [name, input] of inputs) values[name] = input.value
+      const why = opts.validate?.(values) ?? ''
+      if (why) {
+        problem.textContent = why
+        problem.hidden = false
+        return
+      }
       dlg.close('submit:' + JSON.stringify(values))
-    })
+    }
+    ok.addEventListener('click', submit)
+    for (const input of inputs.values()) {
+      // What was wrong is cleared by a change.
+      input.addEventListener('input', () => {
+        problem.hidden = true
+      })
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.isComposing) {
+          e.preventDefault()
+          submit()
+        }
+      })
+    }
     row.append(cancel, ok)
 
     dlg.addEventListener('close', () => {

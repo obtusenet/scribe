@@ -182,6 +182,7 @@ and `--config` names the file.  `scribe init` writes a
 | `access[].dir` | the name | The level's directory in the site; not `tags` or `assets`, and not a name the theme's or the site's `static/` uses |
 | `access[].includes` | none | The levels whose pages this level gets as well, followed through: `vip` including `advanced` including `basic` gets the `basic` pages too |
 | `subscribe` | `subscribe` | The slug of the page the web server sends a reader without the level to.  Follows a rename of the page |
+| `video` | `[youtube, vimeo]` | The providers whose videos a page may show.  `[]` turns videos off |
 
 A key `site.yaml` does not have, at the top or inside a level, is
 ignored, and every build says so: `scribe build` on its standard error,
@@ -541,6 +542,17 @@ that is only decoration.  In the editor a picture is shrunk to the
 width of the page; on the site its size is the theme's (the shipped
 themes keep it within the page).
 
+**Video** puts a YouTube or Vimeo video in the page: give its address
+and a title.  In the Markdown it is an image whose address is the
+video's, `![The title](https://youtu.be/…)`; alone in its paragraph it
+is a player on the site, and in a sentence a link to it.  The editor
+shows it as a card and loads nothing from the provider; click the card
+to change the title.  On the site the shipped themes show a button that
+loads the player only when a reader presses it, from
+`youtube-nocookie.com` or with Vimeo's do-not-track; until then nothing
+is fetched from the provider.  Other Markdown programs show it as a
+broken image.  `video` in `site.yaml` limits the providers.
+
 **Link** links the selected text to the address you give.  With the
 cursor in a link, it shows that link's address to change; an empty
 address removes the link.  With nothing selected, the address is put in
@@ -638,6 +650,13 @@ commit is in the service's log, as `api: <action> <slug>: ...`:
 
 ## Upgrading
 
+- **To 0.25.0 (videos):** an image whose address is a YouTube or
+  Vimeo video is now a video.  A site's own copy of a shipped theme shows
+  it as a link until `static/site-video.js` and the theme's
+  `figure.video` rules are copied from the new theme, with the
+  `<script src="/site-video.js" defer>` in its head
+  (`scribe-themes(5)`, VIDEOS).  `video: []` in `site.yaml` keeps such
+  images as images.
 - **To 0.25.0 (flags):** a tag written `"#name"` was the tag `name`;
   it is now a flag, saved under `flags:`.  An empty entry in `tags` or
   `flags` is now an error: a hand-written `- #name` is a YAML comment,

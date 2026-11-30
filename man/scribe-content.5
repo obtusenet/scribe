@@ -269,6 +269,15 @@ The web server sends the reader there; scribe does not serve the site.
 Defaults to
 .Cm subscribe .
 A page that is renamed takes this setting with it.
+.It Cm video
+The video providers whose videos a page may show
+.Pq see Sx Videos :
+.Cm youtube ,
+.Cm vimeo .
+Not given, both;
+.Ql video: []
+turns videos off, and a video's address is then an image like any other.
+A name scribe does not know is ignored, with a warning.
 .El
 .Pp
 A key that
@@ -302,6 +311,55 @@ of
 the browser fetches the smallest that is sharp enough for the screen.
 The sizes are copied into the site with the image.
 An image without sizes is written as it is.
+.Ss Videos
+A video is written as an image whose address is a video on YouTube or
+Vimeo; its alt text is the video's title:
+.Bd -literal -offset indent
+![A walk along the quay](https://www.youtube.com/watch?v=dQw4w9WgXcQ)
+.Ed
+.Pp
+Alone in its paragraph it becomes a player on the site; in a sentence it
+is a link to the video.
+The addresses read are YouTube's
+.Pa watch?v= ,
+.Pa youtu.be/ ,
+.Pa shorts/ ,
+.Pa embed/
+and
+.Pa youtube-nocookie.com/embed/
+ones, and Vimeo's
+.Pa vimeo.com/<id>
+(with an unlisted video's hash) and
+.Pa player.vimeo.com/video/<id> ;
+a start time
+.Pq Cm t= , Cm start= , Cm #t=
+is kept.
+Scribe checks the video's ID and writes every address the page has from
+it: YouTube's player is loaded from
+.Pa youtube-nocookie.com ,
+and Vimeo's with
+.Cm dnt=1 .
+.Pp
+The build writes a link in a figure,
+.Bd -literal -offset indent
+<figure class="video" data-video="youtube"
+        data-video-embed="https://www.youtube-nocookie.com/embed/ID">
+<a href="https://www.youtube.com/watch?v=ID">A walk along the quay</a>
+</figure>
+.Ed
+.Pp
+and the theme decides what a reader sees
+.Pq Xr scribe-themes 5 , Sx VIDEOS :
+the shipped themes show a button that loads the player only when it is
+pressed, so nothing is fetched from the provider before.
+Other Markdown programs show such a video as a broken image.
+.Pp
+The editor shows a video as a card and loads nothing from the provider;
+its
+.Sy Video
+button asks for the address and the title, refuses an address that is
+not a video the site shows, and puts the video in a paragraph of its
+own.
 .Sh DRAFTS AND PUBLISHED PAGES
 A page has two possible homes.
 .Pa pages/<slug>.md
