@@ -17,7 +17,7 @@ import { listener, listenerCtx } from '@milkdown/kit/plugin/listener'
 import { history } from '@milkdown/kit/plugin/history'
 import { gapCursorPlugin } from '@milkdown/kit/plugin/cursor'
 import { getMarkdown, replaceAll, callCommand, $prose } from '@milkdown/kit/utils'
-import { Selection, Plugin } from '@milkdown/kit/prose/state'
+import { Selection, Plugin, NodeSelection } from '@milkdown/kit/prose/state'
 import type { EditorState, Transaction } from '@milkdown/kit/prose/state'
 import type { Node as ProseMirrorNode, MarkType } from '@milkdown/kit/prose/model'
 import type { NodeView } from '@milkdown/kit/prose/view'
@@ -128,6 +128,12 @@ export interface EditorHandle {
   getLink(): string
   /** Insert an image at the current selection. */
   insertImage(src: string, alt?: string): void
+  /** Called when an image is clicked, with its alt text: the image is
+   * selected, so setImageAlt changes that one. */
+  onImageClick(fn: (alt: string) => void): void
+  /** Set the alt text of the selected image.  False when no image is
+   * selected. */
+  setImageAlt(alt: string): boolean
   /** Destroy the editor instance. */
   destroy(): Promise<void>
   /** Called whenever the document changes. */
@@ -287,12 +293,50 @@ export function linkTransaction(
   return tr
 }
 
+/** The image the selection is on, and where, or null. */
+export function selectedImage(state: EditorState): { pos: number; node: ProseMirrorNode } | null {
+  const sel = state.selection
+  if (sel instanceof NodeSelection && sel.node.type.name === 'image') return { pos: sel.from, node: sel.node }
+  return null
+}
+
+/** The transaction that sets the selected image's alt text, or null when
+ * no image is selected.  Line breaks become spaces: alt text is one line
+ * in the Markdown. */
+export function imageAltTransaction(state: EditorState, alt: string): Transaction | null {
+  const img = selectedImage(state)
+  if (!img) return null
+  const text = alt.replace(/[\r\n]+/g, ' ').trim()
+  const tr = state.tr.setNodeMarkup(img.pos, undefined, { ...img.node.attrs, alt: text })
+  // setNodeMarkup maps the selection off the node: keep it on the image.
+  return tr.setSelection(NodeSelection.create(tr.doc, img.pos))
+}
+
 export async function createEditor(
   root: HTMLElement,
   onChange?: (markdown: string) => void,
 ): Promise<EditorHandle> {
   let changeCb = onChange
   let selectionCb: ((commands: Set<ToolbarCommand>) => void) | undefined
+  let imageClickCb: ((alt: string) => void) | undefined
+
+  // A click on an image selects it and asks for its alt text.
+  const imageClickPlugin = $prose(
+    () =>
+      new Plugin({
+        props: {
+          handleClickOn(view, _pos, node, nodePos, _event, direct) {
+            if (!direct || node.type.name !== 'image' || !imageClickCb) return false
+            view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, nodePos)))
+            const cb = imageClickCb
+            const alt = String(node.attrs.alt ?? '')
+            // After the click is done with, so the box takes the focus.
+            setTimeout(() => cb(alt), 0)
+            return true
+          },
+        },
+      }),
+  )
 
   const editor = await Editor.make()
     .config((ctx) => {
@@ -321,6 +365,7 @@ export async function createEditor(
     // It marks the empty page, so the placeholder can be drawn in it.
     .use(placeholderPlugin)
     .use(assetImagePlugin)
+    .use(imageClickPlugin)
     .create()
 
   const call = <T>(cmd: $Command<T>, payload?: T) => {
@@ -409,6 +454,17 @@ export async function createEditor(
     },
     insertImage(src: string, alt?: string) {
       call(insertImageCommand, { src, alt: alt ?? '' })
+    },
+    onImageClick(fn: (alt: string) => void) {
+      imageClickCb = fn
+    },
+    setImageAlt(alt: string) {
+      const view = editor.ctx.get(editorViewCtx)
+      const tr = imageAltTransaction(view.state, alt)
+      if (!tr) return false
+      view.dispatch(tr)
+      view.focus()
+      return true
     },
     async destroy() {
       await editor.destroy()

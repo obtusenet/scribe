@@ -485,8 +485,13 @@ function renderTypeHint() {
   const hint = el<HTMLElement>('fm-template-hint')
   const opt = select.selectedOptions[0]
   const missing = opt?.dataset.missing === 'true'
-  hint.textContent = state.themeError || opt?.dataset.description || ''
-  hint.dataset.kind = state.themeError || missing ? 'error' : ''
+  // An error stays in sight; a description waits behind the i button.
+  const error = state.themeError || (missing ? opt?.dataset.description || '' : '')
+  const description = error ? '' : opt?.dataset.description || ''
+  hint.textContent = error
+  hint.dataset.kind = error ? 'error' : ''
+  el<HTMLElement>('fm-template-info').textContent = description
+  el<HTMLButtonElement>('btn-type-info').hidden = !description
   select.classList.toggle('missing', missing)
   renderAttention()
 }
@@ -954,24 +959,40 @@ async function deletePage() {
   }
 }
 
+/** Ask for an image's alt text: what it shows, for someone who cannot
+ * see it.  Empty is an answer (an image that is only decoration); null
+ * is a cancel. */
+function askAlt(alt: string): Promise<string | null> {
+  return showPrompt({
+    title: 'Image description',
+    body: 'Say what the image shows, for someone who cannot see it. Leave it empty if the image is only decoration.',
+    label: 'Alt text',
+    value: alt,
+    allowEmpty: true,
+  })
+}
+
 async function uploadImage(file: File) {
   const doc = state.doc
   if (!doc) return
   try {
     setStatus('uploading image...')
     const { path, warning } = await api.uploadAsset(doc.slug, file)
+    // The file's name is not a description: ask for one.  A cancel
+    // still puts the image in, with none.
+    const alt = (await askAlt('')) ?? ''
     if (state.markdownView && source) {
       const { text, caret } = insertAt(
         source.value,
         source.selectionStart,
         source.selectionEnd,
-        imageMarkdown(path, file.name),
+        imageMarkdown(path, alt),
       )
       source.value = text
       source.setSelectionRange(caret, caret)
       markDirty(text)
     } else {
-      editor?.insertImage(path, file.name)
+      editor?.insertImage(path, alt)
     }
     setStatus(...outcome(`image uploaded: ${path}`, warning))
   } catch (err) {
@@ -1190,6 +1211,11 @@ async function main() {
     if (!state.markdownView) markDirty(markdown)
   })
   editor.onSelectionChange((commands) => updateToolbarState(commands))
+  editor.onImageClick(async (alt) => {
+    const text = await askAlt(alt)
+    if (text === null || text === alt) return
+    if (editor?.setImageAlt(text)) markDirty()
+  })
 
   // The Markdown view's text box, in the editor's place, so the zoom
   // and the scrolling are the same.
@@ -1234,6 +1260,14 @@ async function main() {
   el<HTMLButtonElement>('btn-save').addEventListener('click', () => void savePage())
   el<HTMLButtonElement>('btn-publish').addEventListener('click', () => void togglePublish())
   setupNotice(el<HTMLDivElement>('notice'))
+  // The page type's description opens under its i button.
+  const typeInfo = el<HTMLElement>('fm-template-info')
+  typeInfo.addEventListener('toggle', (e) => {
+    if ((e as ToggleEvent).newState !== 'open') return
+    const r = el<HTMLButtonElement>('btn-type-info').getBoundingClientRect()
+    typeInfo.style.top = `${r.bottom + 6}px`
+    typeInfo.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - typeInfo.offsetWidth - 8))}px`
+  })
   el<HTMLButtonElement>('btn-delete').addEventListener('click', () => void deletePage())
   el<HTMLButtonElement>('btn-new').addEventListener('click', () => void createPage())
   const searchInput = el<HTMLInputElement>('search-input')

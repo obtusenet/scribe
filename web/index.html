@@ -98,8 +98,19 @@
           <label>Date <input type="date" id="fm-date"></label>
           <label>Description <input type="text" id="fm-description"></label>
           <label>Author <input type="text" id="fm-author"></label>
-          <label>Page type <select id="fm-template"></select>
-            <small id="fm-template-hint" class="meta-hint"></small></label>
+          <!-- The description of the chosen type is behind the i button;
+               an error about the type or the theme is shown inline. -->
+          <div class="meta-type">
+            <label for="fm-template">Page type</label>
+            <span class="meta-type-row">
+              <select id="fm-template"></select>
+              <button type="button" id="btn-type-info" class="info-button" hidden
+                      popovertarget="fm-template-info" aria-label="About this page type"
+                      title="About this page type">i</button>
+            </span>
+            <div id="fm-template-info" class="info-pop" popover></div>
+            <small id="fm-template-hint" class="meta-hint"></small>
+          </div>
           <label>Tags <input type="text" id="fm-tags" placeholder="news, tech"></label>
           <!-- Who the page is for: the membership levels of site.yaml.
                None ticked is a public page. -->

@@ -61,15 +61,20 @@ export function showDialog(opts: {
   })
 }
 
-/** Ask for a single value. Resolves with null when cancelled. */
+/** Ask for a single value. Resolves with null when cancelled.  An empty
+ * value is a cancel too, unless allowEmpty: then it is the answer.  Enter
+ * in the field is OK. */
 export function showPrompt(opts: {
   title: string
   label: string
   value?: string
   placeholder?: string
+  /** A line under the title saying what the value is for. */
+  body?: string
+  allowEmpty?: boolean
 }): Promise<string | null> {
   return new Promise((resolve) => {
-    const dlg = buildDialog(opts.title)
+    const dlg = buildDialog(opts.title, opts.body)
     const label = document.createElement('label')
     label.className = 'modal-field'
     const span = document.createElement('span')
@@ -90,13 +95,19 @@ export function showPrompt(opts: {
     ok.type = 'button'
     ok.textContent = 'OK'
     ok.classList.add('primary')
-    ok.addEventListener('click', () => dlg.close(input.value))
+    ok.addEventListener('click', () => dlg.close('ok'))
     row.append(cancel, ok)
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.isComposing) {
+        e.preventDefault()
+        dlg.close('ok')
+      }
+    })
 
     dlg.addEventListener('close', () => {
-      const value = dlg.returnValue
+      const value = dlg.returnValue === 'ok' ? input.value : null
       dlg.remove()
-      resolve(value ? value : null)
+      resolve(value === null || (value === '' && !opts.allowEmpty) ? null : value)
     })
     document.body.append(dlg)
     dlg.showModal()

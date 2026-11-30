@@ -487,13 +487,17 @@ moves them to a column on the right of the page, and back to the top;
 they hide there the same way, down to a narrow strip.  A window too
 narrow for the column keeps them on top.  When a detail needs attention
 while they are hidden (a page type the theme no longer has, or a level
-`site.yaml` does not have), a red `!` shows in the header.
+`site.yaml` does not have), a red `!` shows in the header.  The browser
+remembers where they are and whether they are shown.
+
+The theme describes each **Page type**; the `i` beside the menu shows
+the chosen type's description.  A page type the theme does not have is
+said under the menu, in red.
 
 On a site whose `site.yaml` declares membership levels, **Access** has a
 box per level.  None ticked is a public page.  A ticked level reaches the
 levels that include it too, and the line under the boxes names them.
-Publishing refuses a level the site does not have.  The browser remembers where they are and whether
-they are shown.
+Publishing refuses a level the site does not have.
 
 ### Search and the page list
 
@@ -521,6 +525,13 @@ formatted editor again.  Switching is not an edit by itself.  The
 formatting buttons are off in the Markdown view; **Image** uploads a
 file and writes its Markdown at the cursor.  The browser remembers which
 view you used last.
+
+**Image** uploads a picture and asks for its description, the alt text
+that a screen reader reads and that shows when the picture cannot.
+Click a picture in the page to change it; leave it empty for a picture
+that is only decoration.  In the editor a picture is shrunk to the
+width of the page; on the site its size is the theme's (the shipped
+themes keep it within the page).
 
 **Link** links the selected text to the address you give.  With the
 cursor in a link, it shows that link's address to change; an empty

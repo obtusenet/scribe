@@ -110,7 +110,9 @@ func sampleSite(t *testing.T, name, src string) string {
 // writeQuay draws the survey's picture: water, a quay and the sky.
 func writeQuay(t *testing.T, path string) {
 	t.Helper()
-	const w, h = 1200, 675
+	// Wider than any width themes-check looks at, so a theme that lets an
+	// image overflow the page shows it.
+	const w, h = 2400, 1350
 	img := image.NewRGBA(image.Rect(0, 0, w, h))
 	for y := 0; y < h; y++ {
 		for x := 0; x < w; x++ {

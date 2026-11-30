@@ -132,6 +132,12 @@ for (const theme of fs.readdirSync(sites).sort()) {
         const where = `${theme} ${p} ${width}px ${scheme}`
         const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
         if (wide > 1) fail(`${where}: scrolls sideways by ${wide}px`)
+        // An image wider than the window (the survey's is 2400px) is kept
+        // within it, even where something hides the overflow.
+        const spill = await page.evaluate(() => [...document.images]
+          .filter((i) => i.getBoundingClientRect().width > 0 && i.getBoundingClientRect().right > window.innerWidth + 1)
+          .map((i) => `${i.getAttribute('src')} ${Math.round(i.getBoundingClientRect().right)}px`))
+        if (spill.length) fail(`${where}: an image runs past the window: ${spill.join('; ')}`)
         const low = await page.evaluate(contrastProbe)
         if (low.length) fail(`${where}: low contrast: ${low.join('; ')}`)
         if (shots) {
