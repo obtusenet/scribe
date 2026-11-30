@@ -110,6 +110,15 @@ func TestExampleThemesWithLevels(t *testing.T) {
 			if idx := read(t, out, "basic/index.html"); !strings.Contains(idx, `href="/basic/harbour-survey.html"`) {
 				t.Errorf("basic/index.html does not link the survey in the level")
 			}
+			// A search box searches its own tree's index.
+			if strings.Contains(page, "data-site-search ") {
+				if !strings.Contains(page, `data-site-search-index="/basic/search-index.json"`) {
+					t.Errorf("basic/harbour-survey.html's search box does not load the level's index")
+				}
+				if !strings.Contains(read(t, out, "index.html"), `data-site-search-index="/search-index.json"`) {
+					t.Errorf("the public search box does not load the public index")
+				}
+			}
 			if broken := brokenLinks(t, out); len(broken) > 0 {
 				t.Errorf("links to nothing:\n%s", strings.Join(broken, "\n"))
 			}

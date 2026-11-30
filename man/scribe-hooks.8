@@ -140,6 +140,45 @@ The page's address on the site:
 .Cm base_url
 and
 .Pa /<slug>.html .
+A members page has no public address: it is the address in the first
+of the levels it reaches,
+.Pa /<dir>/<slug>.html ,
+which is the one to give a reader, since the web server lets every
+higher level in to it.
+Not set for a members page whose levels the site does not have.
+.It Ev SCRIBE_URLS
+Every address the page has, separated by spaces: the public one, or
+one in each level it reaches, in the order of
+.Pa site.yaml .
+.It Ev SCRIBE_ACCESS
+A members page's levels, as its
+.Cm access
+says them, separated by spaces
+.Pq Xr scribe-content 5 .
+Not set for a public page.
+.It Ev SCRIBE_REACH
+Every level a members page is copied to, separated by spaces, in the
+order of
+.Pa site.yaml :
+its own, and each that includes one of them.
+A page for
+.Li basic ,
+which
+.Li vip
+includes, reaches
+.Dq basic vip .
+Not set for a public page.
+.It Ev SCRIBE_LEVELS
+For
+.Pa post-build ,
+the site's levels as
+.Ar name Ns = Ns Ar dir
+pairs separated by spaces, so that a hook can find each level's
+directory under
+.Ev SCRIBE_OUT
+without reading
+.Pa site.yaml .
+Not set for a site with none.
 .It Ev SCRIBE_WAS
 For the publish and unpublish events, the page's state before:
 .Li draft
@@ -155,6 +194,13 @@ the uploaded file, relative to the content repository.
 .El
 .Pp
 A variable with no value is not set.
+A hook is given scribe's environment, less any variable whose name
+starts with
+.Ev SCRIBE_ :
+those are the event's, so that one not set is not set.
+.Pp
+The page's variables describe its working copy, which for the publish
+events is what goes live.
 .Sh THE EXAMPLE HOOKS
 The examples are in
 .Pa /usr/local/share/examples/scribe/hooks/
@@ -199,14 +245,40 @@ page with
 .Ev PUBLISH_NOTIFY
 is a file of addresses, a program that prints them, or one address for
 the mail system to expand.
+A site with levels mails by level:
+.Ev PUBLISH_NOTIFY_DIR
+.Pq Pa hooks/publish-notify.d No by default
+holds a file or a program for each audience,
+.Pa public
+and one named after each level.
+A public page mails
+.Pa public ;
+a members page mails every level in
+.Ev SCRIBE_REACH ,
+each address once, and never
+.Pa public .
+An audience with no entry is skipped, and the log says so.
+Without the directory a members page mails nobody, and the log says
+why.
+A program is given the audience's name.
 .It Pa post-build-search-index
 Writes
 .Pa search-index.json
 at the root of the site, which
 .Pa site-search.js
 searches in the browser.
+A site with levels gets one in each level's directory as well, with
+the public pages and the level's own; the public index has no members
+page.
+A page is in a tree's index when the build wrote it into that tree.
+The search box names the index it loads
+.Pq Cm data-site-search-index ,
+so a theme points each tree at its own
+.Pq Xr scribe-themes 5 .
 .It Pa post-build-pagefind
 Indexes the site with Pagefind, for a host that has it.
+With levels it indexes the public site alone: the pages at the root
+and the tag pages.
 .El
 .Sh EXAMPLES
 A check before a publish:

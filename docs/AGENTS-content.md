@@ -505,7 +505,11 @@ with these in the environment (one with no value is not set):
 | `SCRIBE_CONTENT`, `SCRIBE_OUT` | The content repository and the generated site. |
 | `SCRIBE_PAGE` | The page's file, relative: `drafts/<slug>.md`, or `pages/<slug>.md` when there is no draft. For `pre-publish`, what will go live. |
 | `SCRIBE_PAGE_ID` | The page's `id`. Not set when it has none (a `pre-publish` for a page from before IDs), nor for `post-build`. |
-| `SCRIBE_TITLE`, `SCRIBE_DESCRIPTION`, `SCRIBE_URL` | The page's title, description, and address on the site. |
+| `SCRIBE_TITLE`, `SCRIBE_DESCRIPTION`, `SCRIBE_URL` | The page's title, description, and address on the site. A members page's is in the first level it reaches: `<base_url>/<dir>/<slug>.html`. |
+| `SCRIBE_URLS` | Every address the page has, separated by spaces: the public one, or one per level it reaches. |
+| `SCRIBE_ACCESS` | A members page's levels as its `access` says them, separated by spaces. Not set for a public page. |
+| `SCRIBE_REACH` | Every level a members page is copied to (its own, and each that includes one), in `site.yaml`'s order. Not set for a public page. |
+| `SCRIBE_LEVELS` | `post-build`: the site's levels as `name=dir` pairs separated by spaces. Not set without levels. |
 | `SCRIBE_WAS` | Publish and unpublish: the state before — `draft` for a first publish. |
 | `SCRIBE_ASSET` | `post-asset-upload`: the uploaded file, relative. |
 
@@ -536,7 +540,13 @@ One file answers an event. To run several, copy the sample `run-parts` to
 the event's name and put the hooks in `hooks/<event>.d/`. The samples, in
 `examples/hooks/` (installed in `/usr/local/share/examples/scribe/hooks/`), are a
 pre-publish check, image sizes with ImageMagick, mail on publish, a search
-index for the site with `site-search.js`, and Pagefind.
+index for the site with `site-search.js`, and Pagefind.  On a site with
+levels the search index is written once per tree (the public one never
+lists a members page), Pagefind indexes the public site only, and mail on
+publish goes by level, from `hooks/publish-notify.d/<level>`.
+
+A hook is given scribe's environment less any `SCRIBE_*` variable, so a
+variable not in the table above is not set.
 
 **Image sizes.** Beside `assets/<slug>/<name>.<ext>`, files named
 `<name>-<width>w.<ext>` are its sizes. The builder gives the image a

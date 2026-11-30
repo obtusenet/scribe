@@ -191,3 +191,22 @@ func TestPreHookOutputIsBounded(t *testing.T) {
 		t.Errorf("refusal = %.80q…", err.Error())
 	}
 }
+
+// A SCRIBE_* variable in scribe's own environment is not passed on: a
+// hook finds only the event's.
+func TestInheritedScribeVarsAreDropped(t *testing.T) {
+	t.Setenv("SCRIBE_ACCESS", "vip")
+	t.Setenv("OTHER_HOOK_TEST", "kept")
+	dir := t.TempDir()
+	art := filepath.Join(dir, "art.txt")
+	writeFile(t, filepath.Join(dir, "hooks", "post-publish"),
+		"#!/bin/sh\necho \"${SCRIBE_ACCESS-unset} $OTHER_HOOK_TEST\" > "+art+"\n", 0o755)
+	r := New(dir, "", log.New(&bytes.Buffer{}, "", 0))
+	if w := r.Fire(Event{Name: "post-publish", Slug: "p"}); w != "" {
+		t.Fatal(w)
+	}
+	got, _ := os.ReadFile(art)
+	if strings.TrimSpace(string(got)) != "unset kept" {
+		t.Errorf("hook saw %q", got)
+	}
+}

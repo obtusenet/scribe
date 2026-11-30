@@ -188,12 +188,15 @@ for (const theme of fs.readdirSync(sites).sort()) {
     await page.goto(`${origin}/index.html`)
     await page.waitForTimeout(300)
     if (await page.locator('[data-search]').isVisible()) fail(`${theme}: the search box shows with no index`)
-    const index = path.join(root, 'search-index.json')
+    // With levels, the index is the level's, in its directory, and the
+    // box loads that one: there is none at the root to fall back on.
+    const tree = levels ? 'basic/' : ''
+    const index = path.join(root, tree, 'search-index.json')
     fs.writeFileSync(index, JSON.stringify([
-      { url: '/harbour-survey.html', title: 'What the harbour survey found', text: 'soundings along the east quay' },
+      { url: `/${survey}`, title: 'What the harbour survey found', text: 'soundings along the east quay' },
       { url: '/about.html', title: 'About these notes', text: 'field notes' },
     ]))
-    await page.goto(`${origin}/index.html`)
+    await page.goto(`${origin}/${tree}index.html`)
     const box = page.locator('[data-search]')
     await box.waitFor({ state: 'visible', timeout: 3000 }).catch(() => fail(`${theme}: the search box does not show with an index`))
     if (await box.isVisible()) {

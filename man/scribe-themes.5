@@ -593,6 +593,19 @@ The shipped themes carry it in
 and a search box that stays hidden unless
 .Pa /search-index.json
 is there, so the box appears when the admin installs the hook.
+.Pp
+On a site with levels each level's directory has an index of its own.
+The box names the one it loads in
+.Cm data-site-search-index ,
+and the shipped themes give the one of the tree the page is in:
+.Bd -literal -offset indent
+<input type="search" data-site-search
+       data-site-search-index="{{template "home" .}}search-index.json">
+.Ed
+.Pp
+Without it,
+.Pa /search-index.json
+is loaded.
 .Sh THE THEMES THAT COME WITH SCRIBE
 .Bl -tag -width Ds
 .It Cm basic

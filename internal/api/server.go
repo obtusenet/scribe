@@ -97,21 +97,38 @@ type Server struct {
 
 // hookEvent is what a hook is told about an event on a page: who, in
 // what role, and for a page event the page's file, title and address
-// (scribe-hooks(8)).  env adds or overrides.
+// (scribe-hooks(8)): its levels, the levels it reaches and its addresses
+// on the site, and for post-build the site's levels.  env adds or
+// overrides.
 func (s *Server) hookEvent(r *http.Request, name, slug string, env map[string]string) hooks.Event {
 	e := hooks.Event{Name: name, Slug: slug, User: userFrom(r), Role: string(roleFrom(r)),
 		Env: map[string]string{}}
+	site, siteErr := config.Load(s.repo.Dir())
+	if name == "post-build" && siteErr == nil {
+		e.Env["SCRIBE_LEVELS"] = site.LevelsEnv()
+	}
 	if slug != "" && name != "post-build" {
 		e.Env["SCRIBE_PAGE"] = s.repo.WorkingFile(slug)
+		var access []string
 		if raw, err := s.repo.ReadWorking(slug); err == nil {
 			if p, err := page.Parse(slug, raw); err == nil {
 				e.Env["SCRIBE_TITLE"] = p.Frontmatter.Title
 				e.Env["SCRIBE_DESCRIPTION"] = p.Frontmatter.Description
 				e.Env["SCRIBE_PAGE_ID"] = p.Frontmatter.ID
+				access = p.Frontmatter.Access
+				e.Env["SCRIBE_ACCESS"] = strings.Join(access, " ")
 			}
 		}
-		if site, err := config.Load(s.repo.Dir()); err == nil {
-			e.Env["SCRIBE_URL"] = site.BaseURL + "/" + slug + ".html"
+		if siteErr == nil {
+			// A level the site lacks reaches nothing: the page has no
+			// address until it is fixed, and the publish refuses it.
+			if urls := site.PageURLs(slug, access); len(urls) > 0 {
+				e.Env["SCRIBE_URL"] = urls[0]
+				e.Env["SCRIBE_URLS"] = strings.Join(urls, " ")
+			}
+			if access != nil {
+				e.Env["SCRIBE_REACH"] = strings.Join(config.LevelNames(site.Reach(access)), " ")
+			}
 		}
 	}
 	for k, v := range env {

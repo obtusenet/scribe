@@ -48,7 +48,11 @@ func main() {
 			fmt.Fprintln(os.Stderr, "scribe build:", err)
 			os.Exit(1)
 		}
-		if w := hooks.New(*content, resolved, log.Default()).Fire(hooks.Event{Name: "post-build"}); w != "" {
+		ev := hooks.Event{Name: "post-build", Env: map[string]string{}}
+		if site, err := config.Load(*content); err == nil {
+			ev.Env["SCRIBE_LEVELS"] = site.LevelsEnv()
+		}
+		if w := hooks.New(*content, resolved, log.Default()).Fire(ev); w != "" {
 			// The site is built: a hook that failed is told, not fatal.
 			fmt.Fprintln(os.Stderr, "scribe build:", w)
 		}

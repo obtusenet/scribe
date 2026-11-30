@@ -205,3 +205,37 @@ func (s Site) CheckAccess(names []string) error {
 	}
 	return nil
 }
+
+// PageURLs answers every address a page with this access has on the
+// site: the public one for a public page, else one in each level it
+// reaches, in site.yaml's order, so the first is in the first of them.
+func (s Site) PageURLs(slug string, access []string) []string {
+	if access == nil {
+		return []string{s.BaseURL + "/" + slug + ".html"}
+	}
+	var out []string
+	for _, l := range s.Reach(access) {
+		out = append(out, s.BaseURL+"/"+l.Dir+"/"+slug+".html")
+	}
+	return out
+}
+
+// LevelNames answers the names of levels, in their order.
+func LevelNames(levels []Level) []string {
+	out := make([]string, len(levels))
+	for i, l := range levels {
+		out[i] = l.Name
+	}
+	return out
+}
+
+// LevelsEnv answers the site's levels as name=dir pairs separated by
+// spaces, for a hook (scribe-hooks(8), SCRIBE_LEVELS); empty when the
+// site has none.
+func (s Site) LevelsEnv() string {
+	pairs := make([]string, len(s.Access))
+	for i, l := range s.Access {
+		pairs[i] = l.Name + "=" + l.Dir
+	}
+	return strings.Join(pairs, " ")
+}

@@ -228,3 +228,30 @@ func TestRenameSubscribeSlug(t *testing.T) {
 		t.Errorf("no site.yaml: changed = %v, err = %v", changed, err)
 	}
 }
+
+func TestPageURLsAndLevelsEnv(t *testing.T) {
+	s, err := Load(writeSite(t, levelsSite))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(s.PageURLs("p", nil), " "); got != "https://x.test/p.html" {
+		t.Errorf("public: %q", got)
+	}
+	want := "https://x.test/basic/p.html https://x.test/adv/p.html https://x.test/vip/p.html"
+	if got := strings.Join(s.PageURLs("p", []string{"basic"}), " "); got != want {
+		t.Errorf("basic: %q", got)
+	}
+	if got := s.PageURLs("p", []string{"gold"}); len(got) != 0 {
+		t.Errorf("a level the site lacks has addresses: %q", got)
+	}
+	if got := s.LevelsEnv(); got != "basic=basic advanced=adv vip=vip" {
+		t.Errorf("LevelsEnv = %q", got)
+	}
+	if got := strings.Join(LevelNames(s.Reach([]string{"advanced"})), " "); got != "advanced vip" {
+		t.Errorf("LevelNames = %q", got)
+	}
+	var none Site
+	if none.LevelsEnv() != "" {
+		t.Error("no levels, LevelsEnv not empty")
+	}
+}

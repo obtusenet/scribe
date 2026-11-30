@@ -53,7 +53,7 @@
 
 {{define "search"}}<form class="search" data-search hidden role="search">
     <label for="q">Search</label>
-    <input id="q" type="search" data-site-search autocomplete="off">
+    <input id="q" type="search" data-site-search data-site-search-index="{{template "home" .}}search-index.json" autocomplete="off">
     <ul data-site-search-results></ul>
   </form>{{end}}
 
@@ -65,7 +65,7 @@
   {{template "navlist" .}}
 </details>
 <aside class="sidebar" aria-label="Pages of this manual">
-  {{template "search"}}
+  {{template "search" .}}
   {{template "navlist" .}}
 </aside>{{end}}
 

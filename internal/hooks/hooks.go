@@ -128,7 +128,7 @@ func (r *Runner) Run(e Event) error {
 	// WaitDelay guarantees Run itself never exceeds timeout+2s.
 	cmd.WaitDelay = 2 * time.Second
 	cmd.Dir = r.contentDir
-	cmd.Env = append(os.Environ(),
+	cmd.Env = append(inherited(),
 		"SCRIBE_EVENT="+e.Name,
 		"SCRIBE_SLUG="+e.Slug,
 		"SCRIBE_USER="+e.User,
@@ -187,4 +187,17 @@ func (r *Runner) Fire(e Event) string {
 		return e.Name + " failed: " + err.Error()
 	}
 	return ""
+}
+
+// inherited is scribe's environment for a hook, less any SCRIBE_*
+// variable: those are the event's, and one unset (SCRIBE_ACCESS for a
+// public page) must not be found set by scribe's own environment.
+func inherited() []string {
+	var env []string
+	for _, kv := range os.Environ() {
+		if !strings.HasPrefix(kv, "SCRIBE_") {
+			env = append(env, kv)
+		}
+	}
+	return env
 }

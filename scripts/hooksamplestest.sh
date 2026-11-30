@@ -83,29 +83,67 @@ notify env SCRIBE_WAS=draft PUBLISH_NOTIFY="$T/list-prog" FROM=news@example.com 
 grep -q 'from=news@example.com' "$T/mail.from-program@example.com" 2>/dev/null || no "notify program/FROM"
 notify env SCRIBE_WAS=draft PUBLISH_NOTIFY=readers@lists.example.com >/dev/null
 [ -f "$T/mail.readers@lists.example.com" ] || no "notify single address"
-notify env SCRIBE_WAS=draft PUBLISH_NOTIFY=nowhere >/dev/null && no "notify: a bad PUBLISH_NOTIFY did not fail"
-notify env SCRIBE_WAS=draft PUBLISH_NOTIFY=/no/such/list@x >/dev/null && no "notify: a missing list file was taken for an address"
+notify env SCRIBE_WAS=draft PUBLISH_NOTIFY=nowhere >/dev/null 2>&1 && no "notify: a bad PUBLISH_NOTIFY did not fail"
+notify env SCRIBE_WAS=draft PUBLISH_NOTIFY=/no/such/list@x >/dev/null 2>&1 && no "notify: a missing list file was taken for an address"
 printf '#!/bin/sh\nexit 2\n' > "$T/bad-prog"; chmod +x "$T/bad-prog"
-notify env SCRIBE_WAS=draft PUBLISH_NOTIFY="$T/bad-prog" >/dev/null && no "notify: a failing program did not fail"
+notify env SCRIBE_WAS=draft PUBLISH_NOTIFY="$T/bad-prog" >/dev/null 2>&1 && no "notify: a failing program did not fail"
 printf '# nobody yet\n' > hooks/publish-notify.list
 out=$(notify env SCRIBE_WAS=draft) || no "notify: an empty list failed"
 case $out in *"nobody to tell"*) ;; *) no "notify empty list said: $out" ;; esac
+
+# By level: PUBLISH_NOTIFY_DIR has an entry per audience.
+mkdir -p hooks/publish-notify.d
+printf 'pub@example.com\n' > hooks/publish-notify.d/public
+printf 'ann@example.com\nshared@example.com\n' > hooks/publish-notify.d/basic
+printf '#!/bin/sh\necho "$1-prog@example.com"\necho shared@example.com\n' > hooks/publish-notify.d/vip; chmod +x hooks/publish-notify.d/vip
+mailed() { ls "$T" | sed -n 's/^mail\.//p' | tr '\n' ' '; }
+notify env SCRIBE_WAS=draft >/dev/null
+[ "$(mailed)" = "pub@example.com " ] || no "notify dir, public page: $(mailed)"
+out=$(notify env SCRIBE_WAS=draft SCRIBE_REACH="basic advanced vip" SCRIBE_URL=https://site.test/members/p.html 2>&1)
+[ "$(mailed)" = "ann@example.com shared@example.com vip-prog@example.com " ] || no "notify dir, members page: $(mailed)"
+case $out in *"no list for advanced"*"mailing 3 for p"*) ;; *) no "notify dir said: $out" ;; esac
+grep -q 'https://site.test/members/p.html' "$T/mail.ann@example.com" || no "notify dir: the link is not the level's"
+printf '#!/bin/sh\nexit 3\n' > hooks/publish-notify.d/vip
+notify env SCRIBE_WAS=draft SCRIBE_REACH=vip >/dev/null 2>&1 && no "notify dir: a failing program did not fail"
+rm -r hooks/publish-notify.d
+out=$(notify env SCRIBE_WAS=draft SCRIBE_REACH=basic 2>&1) || no "notify: a members page with no directory failed"
+[ -z "$(mailed)" ] || no "notify: a members page with no directory mailed $(mailed)"
+case $out in *"is for members (basic)"*"nobody to tell"*) ;; *) no "notify members, no directory, said: $out" ;; esac
 
 # ---- post-build-search-index
 printf -- '---\ntitle: "Live \\"one\\""\npublished: true\n---\nSome *text*.\n' > pages/live.md
 printf -- "---\ntitle: 'It''s'\npublished: true\n---\nx\n" > pages/quote.md
 printf -- '---\ntitle: Hidden\npublished: false\n---\nsecret\n' > pages/hidden.md
+# The index lists what the build wrote.
+mkdir -p "$T/out"
+: > "$T/out/live.html"; : > "$T/out/quote.html"
 SCRIBE_EVENT=post-build sh "$H/post-build-search-index" >/dev/null || no "search index failed"
 idx=$(cat "$T/out/search-index.json" 2>/dev/null)
 case $idx in
 '[{"url":"/live.html","title":"Live \"one\"","text":"Some text ."},{"url":"/quote.html","title":"It'"'"'s","text":"x"}]') ;;
 *) no "search index: $idx" ;;
 esac
+# With levels: the public index keeps the members page out, and each
+# level's has the public pages and its own.
+printf -- '---\ntitle: Gold\npublished: true\naccess: [vip]\n---\ngold\n' > pages/gold.md
+printf -- '---\ntitle: Club\npublished: true\naccess: [basic]\n---\nclub\n' > pages/club.md
+mkdir -p "$T/out/members" "$T/out/vip"
+: > "$T/out/members/club.html"; : > "$T/out/vip/club.html"; : > "$T/out/vip/gold.html"
+SCRIBE_LEVELS="basic=members vip=vip" SCRIBE_EVENT=post-build sh "$H/post-build-search-index" >/dev/null || no "search index with levels failed"
+urls() { grep -o '"url":"[^"]*"' "$1" | sed 's/"url":"//; s/"$//' | tr '\n' ' '; }
+[ "$(urls "$T/out/search-index.json")" = "/live.html /quote.html " ] || no "public index with levels: $(urls "$T/out/search-index.json")"
+[ "$(urls "$T/out/members/search-index.json")" = "/members/club.html /live.html /quote.html " ] || no "members index: $(urls "$T/out/members/search-index.json")"
+[ "$(urls "$T/out/vip/search-index.json")" = "/vip/club.html /vip/gold.html /live.html /quote.html " ] || no "vip index: $(urls "$T/out/vip/search-index.json")"
+out=$(SCRIBE_LEVELS="gone=gone" SCRIBE_EVENT=post-build sh "$H/post-build-search-index") || no "a level without its directory failed the index"
+case $out in *"no $T/out/gone for level gone"*) ;; *) no "a missing level directory was not told: $out" ;; esac
+rm -f pages/gold.md pages/club.md
 
 # ---- post-build-pagefind, with a pagefind that says what it was asked
 printf '#!/bin/sh\necho "$@" > %s/pagefind.args\n' "$T" > "$T/bin/pagefind"; chmod +x "$T/bin/pagefind"
 PATH=$T/bin:$PATH SCRIBE_EVENT=post-build sh "$H/post-build-pagefind" || no "pagefind failed"
 [ "$(cat "$T/pagefind.args")" = "--site $T/out" ] || no "pagefind args: $(cat "$T/pagefind.args")"
+PATH=$T/bin:$PATH SCRIBE_LEVELS="basic=members" SCRIBE_EVENT=post-build sh "$H/post-build-pagefind" || no "pagefind with levels failed"
+[ "$(cat "$T/pagefind.args")" = "--site $T/out --glob {*.html,tags/*.html}" ] || no "pagefind with levels args: $(cat "$T/pagefind.args")"
 PAGEFIND=/nonexistent/pagefind SCRIBE_EVENT=post-build sh "$H/post-build-pagefind" >/dev/null && no "pagefind missing did not fail"
 
 # ---- pre-publish-image-sizes

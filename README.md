@@ -512,6 +512,14 @@ and `run-parts` to run several for one event.  Nothing installs a hook
 into a site: that is the administrator's choice.  `scribe-hooks(8)` is
 the contract.
 
+On a site with membership levels a hook is told a page's levels, the
+levels it reaches and every address it has (`SCRIBE_ACCESS`,
+`SCRIBE_REACH`, `SCRIBE_URLS`), and `post-build` the levels and their
+directories (`SCRIBE_LEVELS`).  The search index sample writes an index
+for each level beside the public one, Pagefind indexes the public site
+only, and mail on publish mails the lists of the levels that can read
+the page (`PUBLISH_NOTIFY_DIR`, one list per level and `public`).
+
 ## The content repository
 
 ```

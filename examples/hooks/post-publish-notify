@@ -18,6 +18,24 @@
 #   - an address: one message to it, for the mail system to expand (an
 #     aliases(5) entry, a list manager).
 #
+# A site with membership levels mails by level.  PUBLISH_NOTIFY_DIR
+# (hooks/publish-notify.d by default, used when it is a directory) has
+# one entry per audience: "public", and one named after each level.  An
+# entry is a file or a program, as above; an address alone is not
+# taken, since a level's list is the administrator's to keep.  A
+# program is given the audience's name as its argument.
+#
+#   - A public page mails the "public" entry.
+#   - A members page mails the entries of every level that can read it
+#     ($SCRIBE_REACH), each address once, and never "public".
+#   - An audience with no entry is skipped, and the log says so.
+#   - Without the directory, a public page mails PUBLISH_NOTIFY as
+#     always, and a members page mails nobody, and the log says why.
+#
+# The link in the mail is $SCRIBE_URL: for a members page, its address
+# in the first of its levels, which the web server lets every higher
+# level in to.
+#
 # Each address in a list gets its own message, so no reader sees the
 # others.  The mail is sent in the background, so a long list does not
 # hold the publish up; a message mail(1) could not send is logged with
@@ -26,6 +44,7 @@
 
 set -u
 PUBLISH_NOTIFY=${PUBLISH_NOTIFY:-hooks/publish-notify.list}
+PUBLISH_NOTIFY_DIR=${PUBLISH_NOTIFY_DIR:-hooks/publish-notify.d}
 ON_REPUBLISH=${ON_REPUBLISH:-no}
 FROM=${FROM:-}
 
@@ -37,29 +56,63 @@ title=${SCRIBE_TITLE:-$SCRIBE_SLUG}
 url=${SCRIBE_URL:-}
 description=${SCRIBE_DESCRIPTION:-}
 
-if [ -f "$PUBLISH_NOTIFY" ] && [ -x "$PUBLISH_NOTIFY" ]; then
-	kind=program
-elif [ -f "$PUBLISH_NOTIFY" ]; then
-	kind=file
-else
-	case $PUBLISH_NOTIFY in
-	*/*) kind= ;;
-	*@*) kind=address ;;
-	*) kind= ;;
-	esac
-fi
-if [ -z "$kind" ]; then
-	echo "post-publish-notify: $PUBLISH_NOTIFY is not a file, a program or an address"
-	exit 1
-fi
+reach=${SCRIBE_REACH:-}
 
-# The addresses, one per line.  A program that fails fails the hook.
-addresses() {
-	case $kind in
-	program) "$PUBLISH_NOTIFY" ;;
-	file) cat "$PUBLISH_NOTIFY" ;;
-	address) printf '%s\n' "$PUBLISH_NOTIFY" ;;
+# kind <entry>: program, file or address; empty for none of them.
+kind() {
+	if [ -f "$1" ] && [ -x "$1" ]; then
+		echo program
+	elif [ -f "$1" ]; then
+		echo file
+	else
+		case $1 in
+		*/*) ;;
+		*@*) echo address ;;
+		esac
+	fi
+}
+
+# read_entry <entry> <kind> [audience]: its addresses, one per line.  A
+# program is given the audience, so that one program can serve every
+# level; one that fails fails the hook.
+read_entry() {
+	case $2 in
+	program) "$1" ${3:+"$3"} ;;
+	file) cat "$1" ;;
+	address) printf '%s\n' "$1" ;;
 	esac
+}
+
+# addresses: everyone this page is for, one per line, each once.
+addresses() {
+	if [ -d "$PUBLISH_NOTIFY_DIR" ]; then
+		for audience in ${reach:-public}; do
+			entry=$PUBLISH_NOTIFY_DIR/$audience
+			k=$(kind "$entry")
+			if [ "$k" != program ] && [ "$k" != file ]; then
+				echo "post-publish-notify: no list for $audience in $PUBLISH_NOTIFY_DIR, skipped" >&2
+				continue
+			fi
+			read_entry "$entry" "$k" "$audience" || {
+				echo "post-publish-notify: $entry failed" >&2
+				return 1
+			}
+		done
+		return 0
+	fi
+	if [ -n "$reach" ]; then
+		echo "post-publish-notify: $SCRIBE_SLUG is for members ($reach) and there is no $PUBLISH_NOTIFY_DIR: nobody mailed" >&2
+		return 0
+	fi
+	k=$(kind "$PUBLISH_NOTIFY")
+	if [ -z "$k" ]; then
+		echo "post-publish-notify: $PUBLISH_NOTIFY is not a file, a program or an address" >&2
+		return 1
+	fi
+	read_entry "$PUBLISH_NOTIFY" "$k" || {
+		echo "post-publish-notify: $PUBLISH_NOTIFY failed" >&2
+		return 1
+	}
 }
 
 body() {
@@ -69,13 +122,13 @@ body() {
 	printf -- '-- \nPublished by %s.\n' "${SCRIBE_USER:-scribe}"
 }
 
+# What it says on stderr goes to scribe's log with the rest.
 if ! raw=$(addresses); then
-	echo "post-publish-notify: $PUBLISH_NOTIFY failed"
 	exit 1
 fi
-list=$(printf '%s\n' "$raw" | sed 's/#.*//; s/^[[:space:]]*//; s/[[:space:]]*$//' | grep '@')
+list=$(printf '%s\n' "$raw" | sed 's/#.*//; s/^[[:space:]]*//; s/[[:space:]]*$//' | grep '@' | awk '!seen[$0]++')
 if [ -z "$list" ]; then
-	echo "post-publish-notify: nobody to tell ($PUBLISH_NOTIFY)"
+	echo "post-publish-notify: nobody to tell"
 	exit 0
 fi
 

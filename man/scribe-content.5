@@ -352,6 +352,16 @@ It must be public: a members page by that slug stops the build.
 .Pp
 Who may open a level's directory is the web server's to decide, not
 scribe's: scribe does not serve the site.
+.Pp
+A hook is told a page's levels, the levels it reaches and its
+addresses, and
+.Pa post-build
+the site's levels and their directories
+.Pq Ev SCRIBE_ACCESS , SCRIBE_REACH , SCRIBE_URLS , SCRIBE_LEVELS No in Xr scribe-hooks 8 .
+The example hooks follow the levels: the search index is written once
+for the public site and once in each level's directory, Pagefind
+indexes the public site alone, and mail on publish goes to the lists
+of the levels that can read the page.
 .Sh THE PUBLISHED TAG
 When a page is published, a git tag named
 .Pa published/<slug>

@@ -14,6 +14,15 @@
 //   <script src="/site-search.js" defer></script>
 //
 // Nothing else is needed; style the list as the theme likes.
+//
+// On a site with membership levels, each level's directory has its own
+// index, with the level's pages as well as the public ones.  The box
+// names the index to load, the one of the tree the page is in:
+//
+//   <input type="search" data-site-search
+//          data-site-search-index="{{template "home" .}}search-index.json">
+//
+// Without the attribute it loads /search-index.json.
 
 (function () {
 	"use strict";
@@ -25,7 +34,7 @@
 
 	function load() {
 		if (index) return Promise.resolve(index);
-		return fetch("/search-index.json")
+		return fetch(input.getAttribute("data-site-search-index") || "/search-index.json")
 			.then(function (r) {
 				if (!r.ok) throw new Error("no search index");
 				return r.json();

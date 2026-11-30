@@ -9,6 +9,12 @@
 # text.  site-search.js downloads it and searches it in the browser, so
 # there is nothing to run on the server and nothing to install.
 #
+# A site with membership levels gets one index more in each level's
+# directory, with the public pages and the level's own: a members page
+# is never in the public index.  Which pages a tree has is read from
+# the site the build wrote, so the levels' includes need no reading
+# here: a page is in a tree's index when the build put it in that tree.
+#
 # Pagefind ranks better; post-build-pagefind plugs it in instead, or as
 # well.  This is built with awk, which every system has.
 #
@@ -18,6 +24,7 @@
 #   SCRIBE_EVENT   post-build
 #   SCRIBE_OUT     where the site was written
 #   SCRIBE_CONTENT the content repository
+#   SCRIBE_LEVELS  the site's levels, name=dir pairs; unset with none
 #   SCRIBE_USER    who caused the build
 #   SCRIBE_SLUG    the page whose change caused the build; empty for scribe build
 
@@ -40,19 +47,30 @@ fi
 # also work on its own.
 mkdir -p "$out"
 
-tmp="$out/search-index.json.tmp"
-
-# One entry per published page.  The title and the text come from the
-# front matter and the body of the Markdown file; the Markdown is stripped
-# roughly, which is good enough for matching on.
-{
+# index <dir>: the index of a tree, the public site's for "", else the
+# level's in <dir>.  One entry per page the build wrote into the tree:
+# the public pages at the root, and in a level's tree its members pages
+# as well.  The title and the text come from the front matter and the
+# body of the Markdown file; the Markdown is stripped roughly, which is
+# good enough for matching on.
+index() {
+	tree=$1
+	tmp="$out${tree:+/$tree}/search-index.json.tmp"
 	set -- "$pages"/*.md
 	if [ ! -e "$1" ]; then
-		printf '[]\n'
-		exit 0
+		printf '[]\n' > "$tmp"
+	else
+		{ printf '['; entries "$tree" "$@"; printf ']\n'; } > "$tmp"
 	fi
-	printf '['
-	awk '
+	mv "$tmp" "${tmp%.tmp}"
+	echo "wrote ${tmp%.tmp}"
+}
+
+# entries <dir> <file>...: the entries of the index, comma separated.
+entries() {
+	tree=$1
+	shift
+	awk -v out="$out" -v dir="$tree" '
 	function esc(s) {
 		gsub(/\\/, "\\\\", s)
 		gsub(/"/, "\\\"", s)
@@ -61,18 +79,27 @@ tmp="$out/search-index.json.tmp"
 		gsub(/\t/, " ", s)
 		return s
 	}
-	function flush(   t) {
+	# Whether the build wrote the file: getline answers -1 for none.
+	function built(f,   l, r) {
+		r = (getline l < f) >= 0
+		close(f)
+		return r
+	}
+	function flush(   t, url) {
 		if (!have) return
-		if (published != "true") { have = 0; return }
+		have = 0
+		if (published != "true") return
+		if (built(out "/" slug ".html")) url = "/" slug ".html"
+		else if (dir != "" && built(out "/" dir "/" slug ".html")) url = "/" dir "/" slug ".html"
+		else return
 		t = body
 		gsub(/[#*_`>]/, " ", t)
 		gsub(/\[[^]]*\]/, " ", t)
 		gsub(/[ \t]+/, " ", t)
 		gsub(/^ | $/, "", t)
 		if (n > 0) printf ","
-		printf "{\"url\":\"/%s.html\",\"title\":\"%s\",\"text\":\"%s\"}", esc(slug), esc(title), esc(t)
+		printf "{\"url\":\"%s\",\"title\":\"%s\",\"text\":\"%s\"}", esc(url), esc(title), esc(t)
 		n++
-		have = 0
 	}
 	FNR == 1 {
 		flush()
@@ -121,8 +148,14 @@ tmp="$out/search-index.json.tmp"
 	!fm { body = body " " $0 }
 	END { flush() }
 	' "$@"
-	printf ']\n'
-} > "$tmp"
+}
 
-mv "$tmp" "$out/search-index.json"
-echo "wrote $out/search-index.json"
+index ""
+for level in ${SCRIBE_LEVELS:-}; do
+	d=${level#*=}
+	if [ -d "$out/$d" ]; then
+		index "$d"
+	else
+		echo "post-build-search-index: no $out/$d for level ${level%%=*}"
+	fi
+done

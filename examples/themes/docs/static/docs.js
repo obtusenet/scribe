@@ -50,11 +50,15 @@
 	}
 
 	// The search box shows only when the site has an index, which the
-	// post-build-search-index hook writes.  site-search.js does the rest.
+	// post-build-search-index hook writes (one per level, in its
+	// directory).  site-search.js does the rest.
 	var search = document.querySelector("[data-search]");
 	if (search && window.fetch) {
 		search.addEventListener("submit", function (ev) { ev.preventDefault(); });
-		fetch("/search-index.json", { method: "HEAD" }).then(function (r) {
+		// The index of the tree the page is in: a level has its own.
+		var box = search.querySelector("[data-site-search-index]");
+		var index = (box && box.getAttribute("data-site-search-index")) || "/search-index.json";
+		fetch(index, { method: "HEAD" }).then(function (r) {
 			if (r.ok) search.hidden = false;
 		}, function () {});
 	}
