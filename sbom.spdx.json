@@ -2,10 +2,10 @@
   "spdxVersion": "SPDX-2.3",
   "dataLicense": "CC0-1.0",
   "SPDXID": "SPDXRef-DOCUMENT",
-  "name": "scribe-0.23.0",
-  "documentNamespace": "https://github.com/obtusenet/scribe/spdx/scribe-0.23.0",
+  "name": "scribe-0.24.0",
+  "documentNamespace": "https://github.com/obtusenet/scribe/spdx/scribe-0.24.0",
   "creationInfo": {
-    "created": "2026-11-26T02:09:57Z",
+    "created": "2026-11-30T18:26:25Z",
     "creators": [
       "Organization: Obtuse Networking LLC",
       "Tool: scripts/sbom.mjs"
@@ -15,7 +15,7 @@
     {
       "name": "scribe",
       "SPDXID": "SPDXRef-scribe",
-      "versionInfo": "0.23.0",
+      "versionInfo": "0.24.0",
       "supplier": "Organization: Obtuse Networking LLC",
       "downloadLocation": "NOASSERTION",
       "filesAnalyzed": false,

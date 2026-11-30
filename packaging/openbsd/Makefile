@@ -15,7 +15,7 @@ COMMENT =	WYSIWYG editor and static site generator
 # The Go dependencies are vendored in the repository and the built client
 # bundle is committed with it, so the port builds without network access.
 
-DISTNAME =	scribe-0.23.0
+DISTNAME =	scribe-0.24.0
 PKGNAME =	${DISTNAME}
 
 # No REVISION yet.  A REVISION is for a change to the CONTENTS of a
@@ -47,7 +47,7 @@ RUN_DEPENDS =	devel/git
 # The Go toolchain. Building Go from the ports takes a while; an
 # installed package is faster: pkg_add go.
 MODULES =	lang/go
-MODGO_VERSION =	0.23.0
+MODGO_VERSION =	0.24.0
 # The module path, kept here because the -X flag needs it and the line
 # would otherwise be too long for the ports tree.
 MODNAME =	github.com/obtusenet/scribe
