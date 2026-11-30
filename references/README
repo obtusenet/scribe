@@ -2,6 +2,10 @@ Material from outside sources that scribe is written against.  Not
 shipped in packages.
 
 SIGNET-API.md
-    Signet's HTTP API contract, version 0.13.25 (signet-api(7) in
-    markdown form).  From the signet repository; copied 2026-11-07.
-    Supersedes the 0.5.2 copy scribe 0.9.0 was written against.
+    Signet's HTTP API contract, version 0.16.0 (signet-api(7) in
+    markdown form): docs/API.md at tag v0.16.0 of
+    https://github.com/obtusenet/signet; copied 2026-11-30.
+    Supersedes the 0.13.25 copy (2026-11-07).  0.16.0 adds the claim
+    check on GET /session (section 4.4) and the one directory per
+    level proxy samples (section 6.3a), which scribe's members pages
+    rely on.
