@@ -57,7 +57,36 @@ type Frontmatter struct {
 	Description string   `yaml:"description,omitempty" json:"description,omitempty"`
 	Author      string   `yaml:"author,omitempty" json:"author,omitempty"`
 	Template    string   `yaml:"template,omitempty" json:"template,omitempty"`
-	Tags        []string `yaml:"tags,omitempty" json:"tags,omitempty"`
+	// Access names the membership levels of site.yaml the page is for.
+	// Absent is a public page.  Which names are levels is the site's
+	// business (config.Site.CheckAccess); the page checks only their
+	// shape, so a mistake never quietly makes a page public.
+	Access []string `yaml:"access,omitempty" json:"access,omitempty"`
+	Tags   []string `yaml:"tags,omitempty" json:"tags,omitempty"`
+}
+
+// CheckAccess checks the shape of a page's access: nil is a public page;
+// an empty list, a name that cannot be a level, or a name given twice is
+// an error.  An empty list is refused rather than read as public, since
+// Render would drop it and the page would reach the public site.
+func CheckAccess(names []string) error {
+	if names == nil {
+		return nil
+	}
+	if len(names) == 0 {
+		return errors.New("access is empty: leave it out for a public page, or name a level")
+	}
+	seen := make(map[string]bool, len(names))
+	for _, n := range names {
+		if !ValidSlug(n) {
+			return fmt.Errorf("access names %q, which cannot be a level: lowercase letters, digits and dashes", n)
+		}
+		if seen[n] {
+			return fmt.Errorf("access names %q twice", n)
+		}
+		seen[n] = true
+	}
+	return nil
 }
 
 // Page is a parsed content file.
@@ -98,6 +127,9 @@ func Parse(slug string, raw []byte) (*Page, error) {
 	}
 	if fm.ID != "" && !ValidID(fm.ID) {
 		return nil, fmt.Errorf("page: front matter: id %q is not a page ID (a lowercase version 4 UUID); scribe writes it, it is not edited by hand", fm.ID)
+	}
+	if err := CheckAccess(fm.Access); err != nil {
+		return nil, fmt.Errorf("page: front matter: %w", err)
 	}
 	body := strings.Join(lines[closer+1:], "\n")
 	body = strings.TrimPrefix(body, "\n") // Render adds exactly one

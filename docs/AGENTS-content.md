@@ -102,6 +102,7 @@ The body of the page.
 | `description` | no | One line summary, used in the index and the feed. |
 | `author` | no | The author of the page. |
 | `template` | no | The page type: which of the theme's templates renders it. Defaults to `page`. Must be a type the theme declares. |
+| `access` | no | The membership levels the page is for, a list of names from `site.yaml`'s `access` (`[basic]`). Leave it out for a public page; never write `access: []`, which is an error. |
 | `tags` | no | Labels. Normalized like slugs: `Web Dev` becomes `web-dev`. |
 
 **An unknown field is an error.** The parser is strict, so a typo like

@@ -19,6 +19,10 @@ export interface Frontmatter {
   description?: string
   author?: string
   template?: string
+  /** The membership levels of site.yaml the page is for; absent for a
+   * public page.  The editor keeps it through a save (the form starts
+   * from the loaded front matter); 26.7 adds the control. */
+  access?: string[]
   tags?: string[]
 }
 

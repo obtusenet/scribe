@@ -798,6 +798,14 @@ func (s *Server) handlePut(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "title is required")
 		return
 	}
+	// The levels are kept as sent, like the page type; whether the site
+	// has them is checked when the page is published.  Their shape is
+	// checked now: an empty list would be dropped and the page made
+	// public.
+	if err := page.CheckAccess(in.Frontmatter.Access); err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
 	ifMatch := strings.Trim(r.Header.Get("If-Match"), `"`)
 	if ifMatch == "" {
 		writeErr(w, 428, "If-Match with current etag is required")

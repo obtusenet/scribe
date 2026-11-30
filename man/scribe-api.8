@@ -120,6 +120,15 @@ which is kept as the page has it whether it is sent, left out, empty or
 different, and is never given by a save.
 A client that does not know the field cannot wipe it.
 .Pp
+.Cm access ,
+the page's membership levels, is kept as sent, like
+.Cm template ;
+whether the site has the levels is checked when the page is published.
+Left out, the page is public from its next publish, so a client that
+does not know the field must send it back as it read it.
+An empty list, a name given twice, or one that cannot be a level is
+refused with 400, and the page is left as it was.
+.Pp
 .Cm commit
 says whether the working copy is committed as well.
 It is true by default; an autosave sends false, so that typing does not
@@ -250,7 +259,9 @@ The page was created.
 .It 400 Bad Request
 The request was malformed, a JSON body was not sent as
 .Cm application/json ,
-the slug was not valid, or the commit hash was not a hash.
+the slug was not valid, the commit hash was not a hash, or a save's
+.Cm access
+was malformed.
 .It 401 Unauthorized
 The request carried no identity, or its session is not good; the body
 carries the login page.

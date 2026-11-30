@@ -90,6 +90,17 @@ Defaults to
 .Cm page .
 A type the theme does not declare fails the build
 .Pq Xr scribe-themes 5 .
+.It Cm access
+The membership levels the page is for, as a list of the names
+.Cm access
+declares in
+.Pa site.yaml .
+Without it the page is public.
+A page for a level is written into the directory of that level, and of
+every level that includes it, and not at the root of the site.
+An empty list, a name given twice, or one that cannot be a level is an
+error, so a mistake never makes a page public; a name that is not a
+level of the site stops the publish and the build.
 .It Cm tags
 Labels for the page.
 They are normalized like slugs:
@@ -103,7 +114,9 @@ An unknown field is an error, so a typo in a hand-edited file is reported
 instead of being silently dropped.
 This is also why a version of scribe older than 0.18.0 cannot read pages
 that carry an
-.Cm id .
+.Cm id ,
+and one older than 0.24.0 pages that carry
+.Cm access .
 .Pp
 The body is Markdown: CommonMark, plus tables, strikethrough and task
 lists.

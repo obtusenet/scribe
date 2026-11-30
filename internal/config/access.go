@@ -4,7 +4,6 @@
 package config
 
 import (
-	"errors"
 	"fmt"
 	"strings"
 
@@ -193,13 +192,9 @@ func (s Site) Reach(names []string) []Level {
 // given twice is an error, so a mistake never makes a page public or
 // gives it to the wrong readers.
 func (s Site) CheckAccess(names []string) error {
-	if names == nil {
-		return nil
+	if err := page.CheckAccess(names); err != nil {
+		return err
 	}
-	if len(names) == 0 {
-		return errors.New("access is empty: leave it out for a public page, or name a level")
-	}
-	seen := make(map[string]bool, len(names))
 	for _, n := range names {
 		if _, ok := s.Level(n); !ok {
 			if len(s.Access) == 0 {
@@ -207,10 +202,6 @@ func (s Site) CheckAccess(names []string) error {
 			}
 			return fmt.Errorf("access names %q, which is not a level of the site", n)
 		}
-		if seen[n] {
-			return fmt.Errorf("access names %q twice", n)
-		}
-		seen[n] = true
 	}
 	return nil
 }
