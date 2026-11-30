@@ -160,6 +160,56 @@ is best given its own hostname.
 The examples in
 .Pa examples/web-servers/
 do this.
+.Ss Membership levels
+A site whose
+.Pa site.yaml
+declares levels has a directory for each
+.Pq Xr scribe-content 5 ,
+which only the members who have the level may open.
+That is the proxy's to enforce:
+.Nm
+does not serve the site.
+The examples
+.Pa Caddyfile-levels
+and
+.Pa nginx-levels.conf
+ask signet, 0.16.0 or later, for every request in a level's directory,
+with its claim check:
+.Pa /session?claim=tier&in=basic,vip .
+.Bl -bullet -compact
+.It
+The claim is the one signet's claims hook gives each member;
+.Li tier
+in the examples.
+.It
+The values that open a directory are the level's own name and every
+level that includes it, directly or through another.
+.It
+Signet answers 200 and the file is served; 401, not signed in, and the
+visitor is sent to signet's login page, which sends them back; 403,
+signed in without the level, and the visitor is sent to the subscribe
+page with a 302.
+.It
+The check's query is written in the proxy's configuration: the
+visitor's own query string never reaches it.
+.It
+A level's uploads,
+.Pa /<dir>/assets/ ,
+are sent with the same headers as
+.Pa /assets/ ,
+and need the level like the rest of its directory.
+.It
+Signet's own pages must be on the site's host, since signet sends a
+visitor back only to an address on its own host.
+.El
+.Pp
+Members often arrive from a link in mail; signet's
+.Cm cookie_samesite : lax
+keeps them signed in when they do.
+OpenBSD's
+.Xr httpd 8
+cannot ask another service whether a request may go on, so a site with
+levels is served by Caddy or nginx.
 .Ss Example with Caddy
 The public site is served from disk and needs no authentication; the editor
 gets its own hostname by default, because the application serves the client at
@@ -636,6 +686,9 @@ in the Docker image.
 A Caddy configuration for the site and the editor over HTTP.
 .It Pa /usr/local/share/examples/scribe/web-servers/nginx.conf
 An nginx configuration for the site and the editor over FastCGI.
+.It Pa /usr/local/share/examples/scribe/web-servers/Caddyfile-levels , nginx-levels.conf
+Caddy and nginx configurations for a site with membership levels,
+guarded by signet.
 .It Pa /usr/local/share/examples/scribe/web-servers/httpd.conf
 An OpenBSD
 .Xr httpd 8

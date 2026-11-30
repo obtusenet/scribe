@@ -138,6 +138,8 @@ do-install:
 	# installed into a site or a configuration.
 	${INSTALL_DATA_DIR} ${EXDIR} ${EXDIR}/hooks ${EXDIR}/signet ${EXDIR}/web-servers
 	${INSTALL_DATA} ${WRKSRC}/examples/web-servers/Caddyfile ${EXDIR}/web-servers/Caddyfile
+	${INSTALL_DATA} ${WRKSRC}/examples/web-servers/Caddyfile-levels ${EXDIR}/web-servers/Caddyfile-levels
+	${INSTALL_DATA} ${WRKSRC}/examples/web-servers/nginx-levels.conf ${EXDIR}/web-servers/nginx-levels.conf
 	${INSTALL_DATA} ${WRKSRC}/examples/web-servers/nginx.conf ${EXDIR}/web-servers/nginx.conf
 	${INSTALL_DATA} ${WRKSRC}/examples/web-servers/httpd.conf ${EXDIR}/web-servers/httpd.conf
 	# The sample configuration; @sample copies it to ${SYSCONFDIR}.

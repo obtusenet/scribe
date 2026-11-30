@@ -195,6 +195,32 @@ because an SVG can carry script; the proxy examples give the site's
 copies under `/assets/` the same header, which matters most when the
 editor shares the site's host.
 
+## Members pages
+
+A site can declare membership levels, and a page can name the levels
+that may read it.  The build writes such a page into a directory per
+level that can read it, and the web server guards each directory by
+asking signet whether the session has the level.
+
+- **Copies, not one page with a check.**  A page is copied into every
+  level that can read it, so that a directory is all one level, and the
+  rule at the web server is one path prefix and one list of values.
+  Disk is cheap; a rule per page, or a server that reads the page to
+  decide, is not.  Each copy is rendered from its level, so its links
+  stay within what the reader can open.
+- **The proxy decides, not scribe.**  Scribe does not serve the site,
+  and nothing about who may read a page should depend on scribe
+  running.  The site stays files; signet answers the question, and the
+  web server enforces it.  With signet down, nothing opens.
+- **A redirect to the subscribe page.**  A reader without the level is
+  sent to a page the site publishes, which can say how to join.  The
+  web server sends it, since only it knows the answer.
+- **No feed or sitemap per level.**  Feed readers and crawlers do not
+  sign in.
+- **Facts, not policy, for add-ons.**  Hooks are told the levels a page
+  reaches and its addresses; what to do with them (mail, search, a
+  comment engine's rules) is the hook's or the add-on's.
+
 ## Transports
 
 `listen` is one address.  A path starting with `/` is a Unix socket
@@ -204,8 +230,9 @@ HTTP server.  The editor can be served under a path prefix
 
 ## What is out of scope
 
-Comments, members and other dynamic pages are not part of scribe; a
-separate service can add them, keyed on the page ID.  So are syntax
+Comments and other dynamic pages are not part of scribe; a separate
+service can add them, keyed on the page ID.  Members pages are static:
+scribe writes them, and the web server and signet decide who reads them.  So are syntax
 highlighting (a hook can add it) and multi-tenant hosting.
 
 <!-- Copyright (c) 2026 Obtuse Networking LLC

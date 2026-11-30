@@ -38,8 +38,10 @@ undo.
 - **Packaging:** OpenBSD and FreeBSD ports, a Debian 13 package and a
   Docker image with a compose example.
 
-**What it is not:** a multi-tenant hosted CMS, or a site with comments,
-members or anything else dynamic.  The public site is files on disk.
+**What it is not:** a multi-tenant hosted CMS, or a site with comments
+or anything else dynamic.  The site is files on disk; even
+[members pages](#members-pages) are files, in a directory per level that
+the web server guards.
 
 Scribe runs the `git` program.  It is built from the Go standard
 library, goldmark and yaml.v3, with the editor's client embedded.
@@ -223,6 +225,8 @@ uploads a page publishes (under `/assets/`) the way the editor does:
 an SVG with a sandbox `Content-Security-Policy`, so a script in it never
 runs when the file is opened on its own, and every upload with
 `X-Content-Type-Options: nosniff`.  An `<img>` still shows the SVG.
+A site with membership levels also needs the proxy to guard each
+level's directory, with signet; see [Members pages](#members-pages).
 
 With Caddy 2.8 or later (`examples/web-servers/Caddyfile` is the full
 example):
@@ -427,6 +431,44 @@ Add-ons such as a comment engine key on it.  Templates see it as
 copy button.  Two published pages with the same ID (a file copied by
 hand) fail the build.
 
+### Members pages
+
+A site can keep pages for members.  `site.yaml` declares the levels
+(`access`, above), each with a directory, and a level may include
+others: `vip` including `basic` gets the `basic` pages too.  A page
+whose `access` names a level is a members page; a page without one is
+public.  In the editor, **Access** in the page details sets it.
+
+The build writes a public page once, at the root, and a members page
+into the directory of every level that can read it, and never at the
+root:
+
+```
+site-out/
+├── index.html, feed.xml, sitemap.xml, tags/   public pages only
+├── <slug>.html, assets/<slug>/                a public page
+├── subscribe.html                             where the web server sends a reader without the level
+└── basic/, vip/                               one per level: its index, tags, pages and their files
+```
+
+Each copy is rendered as seen from its level: its links, images and the
+theme's lists point into that directory.  Feeds and sitemaps list public
+pages only.
+
+**Who may open a directory is the web server's to decide**, not
+scribe's, since scribe does not serve the site.  The examples
+`Caddyfile-levels` and `nginx-levels.conf` ask signet (0.16.0 or later)
+whether the visitor's session has a claim that admits the level: a
+visitor who is not signed in goes to the login page and comes back, and
+one without the level goes to the subscribe page.  `scribe-serve(8)`
+says what the proxy must do; OpenBSD's httpd cannot, so a site with
+levels needs Caddy or nginx.
+
+Hooks are told a page's levels and addresses; the search index sample
+writes one index per level, and mail on publish mails the lists of the
+levels that can read the page ([Hooks](#hooks)).  Every copy has the
+page's `id`, so comments keyed on it span the levels.
+
 ### The page details
 
 The title, date, tags and the rest of the front matter are edited in
@@ -569,6 +611,22 @@ commit is in the service's log, as `api: <action> <slug>: ...`:
 
 ## Upgrading
 
+- **To 0.24.0 (membership levels):** nothing changes for a site
+  without `access` in `site.yaml`, except:
+  - `site.yaml` keys scribe does not know are now logged as warnings at
+    each build, so a misspelt key shows.
+  - A hook no longer inherits `SCRIBE_*` variables from scribe's own
+    environment.
+  - `post-build-search-index` lists the pages the build wrote, so run it
+    after the build (as `post-build`), not on its own before one.
+  - `post-publish-notify` uses `hooks/publish-notify.d/` when that
+    directory exists, in place of `PUBLISH_NOTIFY`.
+
+  To add levels: a custom theme should build its links with `url` and
+  `tagurl` and its home link with the level's directory
+  (`scribe-themes(5)`), and copy the new `site-search.js`; the shipped
+  themes do this already.  Then put the level directories behind the web
+  server (`Caddyfile-levels`, `nginx-levels.conf`).
 - **From before 0.21.0, over FastCGI:** the user's name comes from
   `REMOTE_USER` only, and an `X-Forwarded-User` header is dropped.  In
   nginx, replace `fastcgi_param HTTP_X_FORWARDED_USER $remote_user;`

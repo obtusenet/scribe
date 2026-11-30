@@ -116,7 +116,16 @@ the example's own ports, with its own scribe: over HTTP behind Caddy,
 over FastCGI behind nginx and httpd.  For each, the editor needs the
 password, a publish through it is committed as the user who logged in
 even when the client sends its own `X-Forwarded-User`, the site serves
-it, and the uploads get the sandbox and `nosniff`.  Nothing in `/etc`
+it, and the uploads get the sandbox and `nosniff`.
+
+The levels' examples (`Caddyfile-levels`, `nginx-levels.conf`) are
+checked against a real signet, built from a signet checkout
+(`SIGNET_SRC`, `../signet` by default, 0.16.0 or later) whose claims
+hook gives each member a tier: no session goes to sign in, the wrong
+level to the subscribe page, the right one or a higher one opens, and
+with signet down nothing opens.  Signet needs cgo, so it is built here
+for the Debian container and on the box for OpenBSD and FreeBSD, which
+then needs Go; without it the check says it skipped the levels.  Nothing in `/etc`
 is touched, and everything is removed at the end.  The boxes need
 Caddy, nginx, curl and git installed; httpd needs OpenBSD 8.0 or later.
 The Debian container installs its own from Debian's packages, so it

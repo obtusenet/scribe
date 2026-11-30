@@ -236,6 +236,58 @@ for expected in "e2e-page: create by e2e" "e2e-page -> e2e-renamed: save by e2e"
 done
 pass "git history records every action"
 
+# --- members pages -----------------------------------------------------------
+# Two levels, vip including basic.  A page follows its access: into each
+# level that can read it, out of the levels that no longer can, and to
+# the root once public.
+cat >> "$CONTENT/site.yaml" <<'YAML'
+access:
+  - name: basic
+  - name: vip
+    includes: [basic]
+YAML
+etag=$(curl -sf -X POST -H "$UH" -H "$JH" -d '{"title":"Members E2E"}' "$API/pages" |
+	sed -n 's/.*"etag":"\([0-9a-f]*\)".*/\1/p')
+# save_access level-json: save members-e2e with that access ("null": none).
+save_access() {
+	local fm
+	if [ "$1" = null ]; then fm='{"title":"Members E2E"}'
+	else fm="{\"title\":\"Members E2E\",\"access\":$1}"
+	fi
+	etag=$(curl -sf -X PUT -H "$UH" -H "$JH" -H "If-Match: $etag" \
+		-d "{\"frontmatter\":$fm,\"body\":\"Members only text.\\n\"}" "$API/pages/members-e2e" |
+		sed -n 's/.*"etag":"\([0-9a-f]*\)".*/\1/p')
+	[ -n "$etag" ] || fail "saving members-e2e with access $1"
+}
+publish_members() {
+	curl -sf -X POST -H "$UH" "$API/pages/members-e2e/publish" | grep -q '"published":true' ||
+		fail "publishing members-e2e"
+	etag=$(curl -sf -H "$UH" "$API/pages/members-e2e" | sed -n 's/.*"etag":"\([0-9a-f]*\)".*/\1/p')
+}
+save_access '["basic"]'
+publish_members
+[ -f "$OUT/basic/members-e2e.html" ] || fail "a basic page is not in basic/"
+[ -f "$OUT/vip/members-e2e.html" ] || fail "a basic page is not in vip/, which includes basic"
+[ ! -f "$OUT/members-e2e.html" ] || fail "a basic page is on the public site"
+! grep -q members-e2e "$OUT/feed.xml" "$OUT/sitemap.xml" "$OUT/index.html" || fail "the public lists name a members page"
+[ -f "$OUT/subscribe.html" ] || fail "no subscribe page"
+pass "a members page is in each level that can read it, and nowhere public"
+save_access '["vip"]'
+publish_members
+[ -f "$OUT/vip/members-e2e.html" ] || fail "a vip page is not in vip/"
+[ ! -f "$OUT/basic/members-e2e.html" ] || fail "moved to vip, the page is still in basic/"
+pass "moved to another level, the old copies are gone"
+save_access null
+publish_members
+[ -f "$OUT/members-e2e.html" ] || fail "made public, the page is not at the root"
+[ ! -f "$OUT/vip/members-e2e.html" ] || fail "made public, the page is still in vip/"
+pass "made public, it is at the root only"
+save_access '["gold"]'
+code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "$UH" "$API/pages/members-e2e/publish")
+[ "$code" = 400 ] || fail "publishing a level the site lacks: $code, want 400"
+[ -f "$OUT/members-e2e.html" ] || fail "a refused publish changed the site"
+pass "a level the site does not have is refused, and the site is left alone"
+
 # --- delete ----------------------------------------------------------------
 curl -sf -X DELETE -H "$UH" "$API/pages/$slug" >/dev/null || fail "delete failed"
 code=$(curl -s -o /dev/null -w '%{http_code}' -H "$UH" "$API/pages/$slug")

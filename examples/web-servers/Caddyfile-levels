@@ -1,0 +1,114 @@
+# Copyright (c) 2026 Obtuse Networking LLC
+# SPDX-License-Identifier: MIT
+
+# Caddy for a scribe site with membership levels (scribe-content(5),
+# MEMBERS PAGES).
+#
+# The build writes a public page at the root of the site and a members
+# page into the directory of each level that can read it.  Who may open
+# a directory is decided here, by asking signet (0.16.0 or later)
+# whether the visitor's session has a claim that admits it: signet's
+# /session?claim=<claim>&in=<values> answers 200 (yes), 403 (signed in,
+# not this level) or 401 (not signed in).  Scribe takes no part: the
+# site is files, and scribe does not serve it.
+#
+#   - 401 sends the visitor to signet's login page, which sends them back.
+#   - 403 sends them to the subscribe page (subscribe in site.yaml,
+#     /subscribe.html by default) with a 302.
+#   - A public page needs no session.
+#
+# This site block replaces the :8180 block of Caddyfile, and its
+# (uploads) snippet replaces that one: it covers the uploads the build
+# copies into the levels' directories as well.  The editor's block is
+# unchanged.
+#
+# Adapt to site.yaml:
+#
+#   - one handle per level, on the level's dir;
+#   - the claim: "tier" here, whatever signet's claims hook gives each
+#     member (a list claim such as RADIUS "groups" works the same way);
+#   - the values that open a directory: the level's own name and every
+#     level that includes it, directly or through another.  Below, vip
+#     includes basic, so basic/ opens to basic and vip, and vip/ to vip.
+#
+# Members often arrive from a link in mail.  With signet's default
+# cookie_samesite: strict the browser leaves the cookie out of such a
+# visit and a signed-in member is asked to sign in again; set
+# cookie_samesite: lax in signet's configuration.
+#
+# Signet's own URIs must be on this host, since signet only sends a
+# visitor back to an address on its own host.  Signet listens on
+# 127.0.0.1:9090 here.
+
+# Signet's pages, the WebAuthn and email-PIN callbacks, avatars and the
+# one script the login page loads.
+(signet) {
+	@signet path /login /logout /session /recover /register /account
+	handle @signet {
+		reverse_proxy 127.0.0.1:9090
+	}
+	handle /webauthn/* {
+		reverse_proxy 127.0.0.1:9090
+	}
+	handle /email-pin/* {
+		reverse_proxy 127.0.0.1:9090
+	}
+	handle /avatar/* {
+		reverse_proxy 127.0.0.1:9090
+	}
+	handle /static/js/webauthn.js {
+		reverse_proxy 127.0.0.1:9090
+	}
+}
+
+# The uploads, at /assets/ and in each level's /<dir>/assets/: an SVG
+# opened on its own runs nothing, and no upload is sniffed as something
+# more active than its type (see Caddyfile).
+(uploads) {
+	@uploads path_regexp ^/([^/]+/)?assets/
+	header @uploads X-Content-Type-Options nosniff
+	@upload_svg path_regexp (?i)^/([^/]+/)?assets/.+\.svg$
+	header @upload_svg Content-Security-Policy "sandbox; default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; frame-ancestors 'none'"
+}
+
+# A level's directory: open to the sessions whose claim "tier" is one of
+# the values given.  The check's query is written here: the visitor's
+# own query string never reaches it.
+(level) {
+	forward_auth 127.0.0.1:9090 {
+		uri /session?claim=tier&in={args[0]}
+		@unauthenticated status 401
+		handle_response @unauthenticated {
+			redir * /login?referrer={uri} 302
+		}
+		@forbidden status 403
+		handle_response @forbidden {
+			redir * /subscribe.html 302
+		}
+	}
+	file_server
+}
+
+:8182 {
+	log {
+		output file /var/log/caddy/members.log {
+			mode 0644
+		}
+	}
+	import uploads
+	import signet
+	root * /var/www/scribe/site-out
+
+	handle /basic/* {
+		import level basic,vip
+	}
+	handle /vip/* {
+		import level vip
+	}
+
+	# Everything else is public: the public pages, the subscribe page,
+	# the feed and the sitemap.
+	handle {
+		file_server
+	}
+}

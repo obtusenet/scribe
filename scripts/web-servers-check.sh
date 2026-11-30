@@ -22,6 +22,25 @@
 #   - the commit is by the user who logged in, even when the client
 #     sends its own X-Forwarded-User (which httpd refuses outright);
 #   - an uploaded SVG is sandboxed, also as .SVG, and uploads are nosniff.
+#
+# With signet beside it (<dir>/signet, and its web/ as <dir>/signet-web;
+# web-servers-box.sh builds them from a signet checkout), the levels'
+# examples are checked as well, for Caddy (Caddyfile-levels, on 8182)
+# and nginx (nginx-levels.conf, on 8282), against a real signet whose
+# claims hook gives each member a "tier".  The site gets two levels,
+# basic and vip, which includes basic; a page of each is published
+# through the editor.  Checked:
+#
+#   - a public page and the subscribe page open with no session;
+#   - a level sends a visitor with no session to sign in, and back;
+#   - a basic member opens basic/, and is sent to the subscribe page
+#     from vip/, whatever query they add;
+#   - a vip member opens vip/, and basic/ too;
+#   - a level's uploads are sandboxed and nosniff, and need the level;
+#   - with signet down, no level opens.
+#
+# httpd cannot guard a level (its example says so), and is not checked
+# for them.
 set -eu
 DIR=$(cd "${1:?usage: web-servers-check.sh <dir> [server ...]}" && pwd)
 shift
@@ -44,6 +63,10 @@ D=/var/www/scribe-check.$$
 if [ "$OS" = OpenBSD ]; then C=${D#/var/www}; else C=$D; fi
 PASS=check-$$
 HTTP_PORT=18080
+SIGNET_PORT=19090
+MPASS=members-check-password-$$
+SIGNET=
+[ -x "$DIR/signet" ] && [ -d "$DIR/signet-web" ] && SIGNET=yes
 
 fails=0
 pids=
@@ -66,12 +89,21 @@ trap cleanup EXIT INT TERM
 ports() {
 	case $1 in caddy) echo "8180 8181" ;; nginx) echo "8280 8281" ;; httpd) echo "8380 8381" ;; esac
 }
+# levels_port server: the port of its levels example; none for httpd.
+levels_port() {
+	case $1 in caddy) echo 8182 ;; nginx) echo 8282 ;; esac
+}
 for s in $SERVERS; do
-	for p in $(ports "$s"); do
+	for p in $(ports "$s") ${SIGNET:+$(levels_port "$s")}; do
 		[ "$(code "http://127.0.0.1:$p/")" = 000 ] ||
 			{ echo "web-servers-check: port $p ($s) is in use" >&2; exit 1; }
 	done
 done
+
+if [ -n "$SIGNET" ]; then
+	[ "$(code "http://127.0.0.1:$SIGNET_PORT/")" = 000 ] ||
+		{ echo "web-servers-check: port $SIGNET_PORT (signet) is in use" >&2; exit 1; }
+fi
 
 mkdir -p "$D/conf" "$D/log" "$D/home"
 install -d -o "$RUNAS" -g "$WWW" -m 2770 "$D/run"
@@ -123,6 +155,17 @@ start_caddy() {
 	chown "$RUNAS" "$D/conf/Caddyfile"
 	as_user "cd $D/home && HOME=$D/home XDG_DATA_HOME=$D/home XDG_CONFIG_HOME=$D/home exec caddy run --adapter caddyfile --config $D/conf/Caddyfile >>$D/log/caddy.log 2>&1 & echo \$! > $D/home/caddy.pid"
 	pids="$pids $(cat "$D/home/caddy.pid")"
+	[ -n "$SIGNET" ] || return 0
+	{
+		printf '{\n\tadmin off\n}\n'
+		sed -e "s|/var/www/scribe/site-out|$D/caddy/site-out|" \
+		    -e "s|/var/log/caddy/|$D/log/caddy-|" \
+		    -e "s|127.0.0.1:9090|127.0.0.1:$SIGNET_PORT|g" \
+		    "$DIR/Caddyfile-levels"
+	} > "$D/conf/Caddyfile-levels"
+	chown "$RUNAS" "$D/conf/Caddyfile-levels"
+	as_user "cd $D/home && HOME=$D/home XDG_DATA_HOME=$D/home XDG_CONFIG_HOME=$D/home exec caddy run --adapter caddyfile --config $D/conf/Caddyfile-levels >>$D/log/caddy-levels.log 2>&1 & echo \$! > $D/home/caddy-levels.pid"
+	pids="$pids $(cat "$D/home/caddy-levels.pid")"
 }
 
 start_nginx() {
@@ -134,6 +177,11 @@ start_nginx() {
 	    -e "s|root /scribe/site-out;|root $C/nginx/site-out;|" \
 	    -e "s|/etc/nginx/scribe.htpasswd|$C/conf/nginx/scribe.htpasswd|" \
 	    "$DIR/nginx.conf" > "$D/conf/nginx-scribe.conf"
+	if [ -n "$SIGNET" ]; then
+		sed -e "s|root /scribe/site-out;|root $C/nginx/site-out;|" \
+		    -e "s|127.0.0.1:9090|127.0.0.1:$SIGNET_PORT|" \
+		    "$DIR/nginx-levels.conf" >> "$D/conf/nginx-scribe.conf"
+	fi
 	cat > "$D/conf/nginx.conf" <<EOF
 user $WWW;
 worker_processes 1;
@@ -167,6 +215,59 @@ start_httpd() {
 	httpd -n -f "$D/conf/httpd.conf" >/dev/null 2>&1 || { no "httpd -n accepts the example"; return 1; }
 	httpd -d -f "$D/conf/httpd.conf" >>"$D/log/httpd.log" 2>&1 &
 	pids="$pids $!"
+}
+
+# start_signet: a signet with two members, basic@ and vip@, whose
+# claims hook gives each the tier its address names.
+start_signet() {
+	install -d -o "$RUNAS" -m 0700 "$D/signet"
+	cp "$DIR/signet" "$D/signet-bin"
+	cp -R "$DIR/signet-web" "$D/signet-web"
+	chmod -R a+rX "$D/signet-bin" "$D/signet-web"
+	cat > "$D/conf/tier-hook" <<'HOOK'
+#!/bin/sh
+read -r line
+case $line in
+*'"vip@'*) tier=vip ;;
+*) tier=basic ;;
+esac
+echo "{\"type\":\"claim_response\",\"claims\":{\"tier\":\"$tier\"}}"
+HOOK
+	chmod 0755 "$D/conf/tier-hook"
+	cat > "$D/conf/signet.yaml" <<CONF
+listen: "127.0.0.1:$SIGNET_PORT"
+database_path: "$D/signet/sessions.db"
+csv_path: "$D/signet/users.csv"
+templates_dir: "$D/signet-web/templates"
+static_dir: "$D/signet-web/static"
+cookie_secret: "$(openssl rand -hex 32)"
+cookie_secure: false
+cookie_samesite: lax
+log_syslog: false
+public_url: "http://127.0.0.1:8182"
+webauthn_rpid: "127.0.0.1"
+webauthn_origins:
+  - "http://127.0.0.1:8182"
+auth_methods:
+  password: "enabled"
+mail:
+  program: ""
+claims_hook:
+  enabled: true
+  program: "$D/conf/tier-hook"
+  timeout_seconds: 5
+trusted_proxies: ["127.0.0.1", "::1"]
+CONF
+	chown "$RUNAS" "$D/conf/signet.yaml"
+	chmod 0600 "$D/conf/signet.yaml"
+	install -o "$RUNAS" -m 0644 /dev/null "$D/log/signet.log"
+	for m in basic vip; do
+		as_user "HOME=$D/home $D/signet-bin user-add -config $D/conf/signet.yaml $m@example.com '$MPASS'" >>"$D/log/signet.log" 2>&1 ||
+			{ no "signet user-add $m"; return 1; }
+	done
+	as_user "cd $D/home && HOME=$D/home exec $D/signet-bin serve -config $D/conf/signet.yaml >>$D/log/signet.log 2>&1 & echo \$! > $D/home/signet.pid"
+	pids="$pids $(cat "$D/home/signet.pid")"
+	wait_for "http://127.0.0.1:$SIGNET_PORT/login" || { no "signet answers"; return 1; }
 }
 
 check() {
@@ -212,6 +313,8 @@ check() {
 	cp "$D/$s/site-out/assets/hello/x.svg" "$D/$s/site-out/assets/hello/Y.SVG"
 	echo png > "$D/$s/site-out/assets/hello/z.png"
 	chmod 0644 "$D/$s/site-out/assets/hello/"*
+	# scribe's, like the rest of the site: the next build swaps it out.
+	chown -R "$RUNAS" "$D/$s/site-out/assets"
 	for f in x.svg Y.SVG; do
 		hdr=$(curl -sI "$site/assets/hello/$f" | tr -d '\r')
 		case $hdr in
@@ -226,11 +329,128 @@ check() {
 	esac
 }
 
+# publish slug title level: a page for that level, through the editor.
+publish() {
+	etag=$(curl -s -u "alice:$PASS" -H 'Content-Type: application/json' \
+		-d "{\"title\":\"$2\"}" "$editor/api/pages" | sed -n 's/.*"etag":"\([0-9a-f]*\)".*/\1/p')
+	is "the $3 page $1 is saved with its level" "$(code -u "alice:$PASS" -X PUT \
+		-H 'Content-Type: application/json' -H "If-Match: $etag" \
+		-d "{\"frontmatter\":{\"title\":\"$2\",\"access\":[\"$3\"]},\"body\":\"MEMBERS-$1\\n\"}" \
+		"$editor/api/pages/$1")" 200
+	answer=$(curl -s -u "alice:$PASS" -X POST -H 'Content-Type: application/json' "$editor/api/pages/$1/publish" || true)
+	case $answer in
+	*'"published":true'*warning*|*warning*'"published":true'*) no "the $3 page $1 is published: $answer" ;;
+	*'"published":true'*) ok "the $3 page $1 is published" ;;
+	*) no "the $3 page $1 is published: $answer" ;;
+	esac
+	if [ -f "$D/$s/site-out/$3/$1.html" ]; then ok "and built into $3/"
+	else no "and built into $3/ ($(cd "$D/$s/site-out" && find . -name '*.html' | tr '\n' ' '))"
+	fi
+}
+
+# signin jar member: a session for basic@ or vip@, through the site.
+signin() {
+	rm -f "$1"
+	curl -s -o /dev/null -c "$1" -H "Origin: $members" \
+		--data-urlencode "email=$2@example.com" --data-urlencode "password=$MPASS" "$members/login" || true
+}
+location() { curl -s -o /dev/null -w '%{redirect_url}' "$@" || true; }
+body() { curl -s "$@" || true; }
+
+levels_check() {
+	s=$1
+	members=http://127.0.0.1:$(levels_port "$s")
+	set -- $(ports "$s")
+	editor=http://127.0.0.1:$2
+	echo "--- $s levels ($OS): site ${members##*:}"
+	cat >> "$D/$s/content/site.yaml" <<YAML
+access:
+  - name: basic
+  - name: vip
+    includes: [basic]
+YAML
+	publish club Club basic
+	publish gold Gold vip
+	wait_for "$members/" || { no "$s levels answers"; return; }
+
+	is "a public page opens with no session" "$(code "$members/hello.html")" 200
+	is "the subscribe page opens with no session" "$(code "$members/subscribe.html")" 200
+	is "a level with no session sends to sign in" "$(code "$members/basic/club.html")" 302
+	case $(location "$members/basic/club.html") in
+	*/login\?referrer=*club.html*) ok "to the login page, to come back" ;;
+	*) no "to the login page, to come back (got $(location "$members/basic/club.html"))" ;;
+	esac
+	case $(body "$members/basic/club.html") in
+	*MEMBERS-club*) no "a visitor with no session sees nothing of the level" ;;
+	*) ok "a visitor with no session sees nothing of the level" ;;
+	esac
+
+	jar=$D/home/jar-$s-basic
+	signin "$jar" basic
+	is "a basic member opens basic/" "$(code -b "$jar" "$members/basic/club.html")" 200
+	case $(body -b "$jar" "$members/basic/club.html") in
+	*MEMBERS-club*) ok "and reads the page" ;;
+	*) no "and reads the page" ;;
+	esac
+	is "a basic member is sent on from vip/" "$(code -b "$jar" "$members/vip/gold.html")" 302
+	case $(location -b "$jar" "$members/vip/gold.html") in
+	*/subscribe.html) ok "to the subscribe page" ;;
+	*) no "to the subscribe page (got $(location -b "$jar" "$members/vip/gold.html"))" ;;
+	esac
+	is "the visitor's query cannot choose the check" \
+		"$(code -b "$jar" "$members/vip/gold.html?claim=tier&in=basic")" 302
+
+	jar=$D/home/jar-$s-vip
+	signin "$jar" vip
+	is "a vip member opens vip/" "$(code -b "$jar" "$members/vip/gold.html")" 200
+	is "a vip member opens basic/, which vip includes" "$(code -b "$jar" "$members/basic/club.html")" 200
+	is "and the basic page's copy in vip/" "$(code -b "$jar" "$members/vip/club.html")" 200
+
+	install -d -m 0755 "$D/$s/site-out/basic/assets/club"
+	echo '<svg xmlns="http://www.w3.org/2000/svg"/>' > "$D/$s/site-out/basic/assets/club/x.svg"
+	echo png > "$D/$s/site-out/basic/assets/club/z.png"
+	chmod 0644 "$D/$s/site-out/basic/assets/club/"*
+	chown -R "$RUNAS" "$D/$s/site-out/basic/assets"
+	hdr=$(curl -sI -b "$jar" "$members/basic/assets/club/x.svg" | tr -d '\r')
+	case $hdr in
+	*" 200"*"Content-Security-Policy: sandbox;"*) ok "a level's SVG upload is sandboxed" ;;
+	*) no "a level's SVG upload is sandboxed" ;;
+	esac
+	hdr=$(curl -sI -b "$jar" "$members/basic/assets/club/z.png" | tr -d '\r')
+	case $hdr in
+	*" 200"*"X-Content-Type-Options: nosniff"*) ok "a level's upload is nosniff" ;;
+	*) no "a level's upload is nosniff" ;;
+	esac
+	is "a level's upload needs the level too" "$(code "$members/basic/assets/club/z.png")" 302
+}
+
+if [ -n "$SIGNET" ]; then
+	start_signet || SIGNET=
+fi
+[ -n "$SIGNET" ] || echo "web-servers-check: levels skipped: no signet in $DIR"
+
 for s in $SERVERS; do
 	command -v "$s" >/dev/null || { no "$s is installed"; continue; }
 	"start_$s" || continue
 	check "$s"
+	if [ -n "$SIGNET" ] && [ -n "$(levels_port "$s")" ]; then
+		levels_check "$s"
+	fi
 done
+
+# Last: with signet down, no level opens.
+if [ -n "$SIGNET" ]; then
+	kill "$(cat "$D/home/signet.pid")" 2>/dev/null || true
+	sleep 1
+	for s in $SERVERS; do
+		p=$(levels_port "$s")
+		[ -n "$p" ] || continue
+		case $(curl -s -b "$D/home/jar-$s-vip" "http://127.0.0.1:$p/basic/club.html" || true) in
+		*MEMBERS-club*) no "$s: with signet down, a level opens" ;;
+		*) ok "$s: with signet down, no level opens" ;;
+		esac
+	done
+fi
 
 if [ "$fails" = 0 ]; then
 	echo "web-servers-check ($OS: $SERVERS): ok"
