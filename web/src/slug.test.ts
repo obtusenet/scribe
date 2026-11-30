@@ -7,7 +7,7 @@
 // back, or tags that never match the ones on disk.
 
 import { describe, expect, it } from 'vitest'
-import { normalizeTag, normalizeTags, slugify, validSlug } from './slug'
+import { normalizeTag, normalizeTags, slugify, splitTagsField, tagsField, validSlug } from './slug'
 
 describe('slugify', () => {
   it('lowercases and dash-separates', () => {
@@ -77,5 +77,26 @@ describe('tag normalization', () => {
     for (const t of normalizeTags('Web Dev, 2024, !!!, C++')) {
       expect(validSlug(t)).toBe(true)
     }
+  })
+})
+
+describe('the Tags field', () => {
+  it('takes "#name" entries as flags, and normalizes both', () => {
+    expect(splitTagsField('Web Dev, #Featured, go,  #members only, #featured')).toEqual({
+      tags: ['web-dev', 'go'],
+      flags: ['featured', 'members-only'],
+    })
+    expect(splitTagsField('')).toEqual({ tags: [], flags: [] })
+    expect(splitTagsField('#')).toEqual({ tags: [], flags: [] })
+  })
+
+  it('shows the tags, then the flags as "#name"', () => {
+    expect(tagsField(['news', 'go'], ['featured'])).toBe('news, go, #featured')
+    expect(tagsField(undefined, ['featured'])).toBe('#featured')
+    expect(tagsField(undefined, undefined)).toBe('')
+  })
+
+  it('reads back what it shows', () => {
+    expect(splitTagsField(tagsField(['news'], ['featured', 'pinned']))).toEqual({ tags: ['news'], flags: ['featured', 'pinned'] })
   })
 })

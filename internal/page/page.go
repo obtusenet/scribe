@@ -63,6 +63,10 @@ type Frontmatter struct {
 	// shape, so a mistake never quietly makes a page public.
 	Access []string `yaml:"access,omitempty" json:"access,omitempty"`
 	Tags   []string `yaml:"tags,omitempty" json:"tags,omitempty"`
+	// Flags mark a page for the theme: a template can ask whether a page
+	// has one (scribe-themes(5)).  Unlike a tag, a flag makes no tag
+	// page, link or feed category.  A tag written "#name" is a flag.
+	Flags []string `yaml:"flags,omitempty" json:"flags,omitempty"`
 }
 
 // CheckAccess checks the shape of a page's access: nil is a public page;
@@ -131,16 +135,19 @@ func Parse(slug string, raw []byte) (*Page, error) {
 	if err := CheckAccess(fm.Access); err != nil {
 		return nil, fmt.Errorf("page: front matter: %w", err)
 	}
+	if err := checkEntries(strings.Join(lines[:closer], "\n")); err != nil {
+		return nil, fmt.Errorf("page: front matter: %w", err)
+	}
 	body := strings.Join(lines[closer+1:], "\n")
 	body = strings.TrimPrefix(body, "\n") // Render adds exactly one
-	fm.Tags = NormalizeTags(fm.Tags)
+	fm.Tags, fm.Flags = SplitFlags(fm.Tags, fm.Flags)
 	return &Page{Slug: slug, Frontmatter: fm, Body: body, Etag: Etag(raw)}, nil
 }
 
 // Render assembles a canonical content file: normalized front matter block
 // plus the body verbatim, ending with exactly one trailing newline.
 func Render(fm Frontmatter, body string) ([]byte, error) {
-	fm.Tags = NormalizeTags(fm.Tags)
+	fm.Tags, fm.Flags = SplitFlags(fm.Tags, fm.Flags)
 	b := strings.TrimRight(body, "\n")
 	if b != "" {
 		b += "\n"
@@ -193,6 +200,57 @@ func NormalizeTags(tags []string) []string {
 		return nil
 	}
 	return out
+}
+
+// checkEntries refuses an empty entry in tags or flags.  It is almost
+// always a flag written by hand as "- #name": in YAML a "#" after a space
+// starts a comment, so the entry is null, and decoding drops it, so the
+// flag would be lost without a word.  data is the front matter.
+func checkEntries(data string) error {
+	var doc yaml.Node
+	if err := yaml.Unmarshal([]byte(data), &doc); err != nil || len(doc.Content) == 0 {
+		return nil // decodeStrict has already said what is wrong
+	}
+	m := doc.Content[0]
+	if m.Kind != yaml.MappingNode {
+		return nil
+	}
+	for i := 0; i+1 < len(m.Content); i += 2 {
+		key, val := m.Content[i].Value, m.Content[i+1]
+		if (key != "tags" && key != "flags") || val.Kind != yaml.SequenceNode {
+			continue
+		}
+		for _, e := range val.Content {
+			if e.Tag == "!!null" || (e.Kind == yaml.ScalarNode && strings.TrimSpace(e.Value) == "") {
+				return fmt.Errorf(`%s has an empty entry (line %d of the file): a "#" after a space starts a YAML comment, so write a flag in flags: (flags: [featured]) or quoted ("#featured")`, key, e.Line+1)
+			}
+		}
+	}
+	return nil
+}
+
+// SplitFlags takes the flags out of a tag list: a tag that starts with
+// "#" is a flag, which is how the editor's Tags field and a hand-written
+// "#name" give one.  It answers the tags and the flags, each normalized
+// like tags (NormalizeTags), the flags given first.
+func SplitFlags(tags, flags []string) ([]string, []string) {
+	var plain []string
+	all := append([]string(nil), flags...)
+	for _, t := range tags {
+		if s := strings.TrimSpace(t); strings.HasPrefix(s, "#") {
+			all = append(all, strings.TrimPrefix(s, "#"))
+		} else {
+			plain = append(plain, t)
+		}
+	}
+	return NormalizeTags(plain), NormalizeTags(all)
+}
+
+// NormalizeFlag is a flag as it is kept: the form NormalizeTags gives,
+// without a leading "#".  A template's question about a flag goes
+// through it, so "Featured" and "#featured" ask for "featured".
+func NormalizeFlag(f string) string {
+	return normalizeTag(strings.TrimPrefix(strings.TrimSpace(f), "#"))
 }
 
 func normalizeTag(t string) string {

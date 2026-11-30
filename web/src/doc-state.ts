@@ -7,6 +7,7 @@
 // changes when the server answers live here, apart from the DOM, so that
 // they can be tested.  Nothing here touches the editor component.
 
+import { tagsField } from './slug'
 import type { PageDoc, PublishAnswer } from './api'
 import { authorField } from './author'
 
@@ -34,7 +35,7 @@ export interface FormFields {
   date: string
   template: string
   slug: string
-  /** The tags, comma separated. */
+  /** The tags, comma separated, then the flags as "#name". */
   tags: string
   /** The page's ID, shown and never edited; '' when it has none. */
   id: string
@@ -61,7 +62,7 @@ export function formFields(doc: PageDoc, who: AuthorContext): FormFields {
     date: dayOf(fm.date),
     template: fm.template ?? '',
     slug: doc.slug,
-    tags: (fm.tags ?? []).join(', '),
+    tags: tagsField(fm.tags, fm.flags),
     id: fm.id ?? '',
   }
 }

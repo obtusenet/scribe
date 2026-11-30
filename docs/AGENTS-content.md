@@ -103,7 +103,8 @@ The body of the page.
 | `author` | no | The author of the page. |
 | `template` | no | The page type: which of the theme's templates renders it. Defaults to `page`. Must be a type the theme declares. |
 | `access` | no | The membership levels the page is for, a list of names from `site.yaml`'s `access` (`[basic]`). Leave it out for a public page; never write `access: []`, which is an error. |
-| `tags` | no | Labels. Normalized like slugs: `Web Dev` becomes `web-dev`. |
+| `tags` | no | Labels. Normalized like slugs: `Web Dev` becomes `web-dev`. A quoted `"#name"` entry is a flag, and is moved to `flags`. |
+| `flags` | no | Marks for the theme (`[featured]`), normalized like tags. They make no tag pages or feed categories; a template asks for them (see section 5). Write them here, not as `- #featured` in `tags`: an unquoted `#` starts a YAML comment, and the empty entry is an error. |
 
 **An unknown field is an error.** The parser is strict, so a typo like
 `titel:` is reported rather than silently dropped:
@@ -422,6 +423,14 @@ Besides the Go template functions, these are available:
 | `rfc822` | A date as `Mon, 02 Jan 2006 15:04:05 GMT` | text templates only |
 | `esc` | A string escaped for XML | text templates only |
 | `cdata` | A string wrapped in a CDATA section | text templates only |
+| `url` | A page's address in the tree being written: `{{url .}}` | all |
+| `tagurl` | A tag's page in the tree being written | HTML templates only |
+| `withflag` | The pages of a list that have a flag: `{{range withflag .Pages "featured"}}` | all |
+| `withoutflag` | The pages of a list that do not: `{{range withoutflag .Items "nofeed"}}` | all |
+
+A page's flags are `.Flags` (`.Page.Flags` in a page template), and
+`{{if .Page.HasFlag "featured"}}` asks for one. Case and a leading `#` do
+not matter to either.
 
 A worked example, from the `basic` theme's list of pages:
 
@@ -715,6 +724,9 @@ them is not using the subset above.
 16. **Templates must cope with missing values.** Test a theme against a
     page with no title, no date and no description; `0001-01-01` or an
     empty `<h1>` in the output is a bug in the template.
+17. **A flag in `tags` must be quoted** (`"#featured"`), or written in
+    `flags:` instead. `- #featured` is a YAML comment; the empty entry it
+    leaves is an error.
 
 ---
 

@@ -72,10 +72,12 @@ export function matches(p: PageSummary, f: Filter, user: string): boolean {
   } else if (f.author && author !== f.author) {
     return false
   }
+  // The tag menu holds the flags too, as "#name"; "untagged" is about
+  // tags only.
   const tags = p.tags ?? []
   if (f.tag === NONE) {
     if (tags.length > 0) return false
-  } else if (f.tag && !tags.includes(f.tag)) {
+  } else if (f.tag && !labels(p).includes(f.tag)) {
     return false
   }
   const access = p.access ?? []
@@ -133,6 +135,11 @@ export interface Facets {
   public: number
 }
 
+/** A page's tags and its flags as "#name": the entries of the tag menu. */
+function labels(p: PageSummary): string[] {
+  return [...(p.tags ?? []), ...(p.flags ?? []).map((f) => '#' + f)]
+}
+
 function sorted(counts: Map<string, number>): Facet[] {
   return [...counts]
     .map(([value, count]) => ({ value, count }))
@@ -153,14 +160,16 @@ export function facets(pages: PageSummary[], user: string): Facets {
     if (a) authors.set(a, (authors.get(a) ?? 0) + 1)
     else noAuthor++
     if (a && user.trim() && same(a, user)) mine++
-    const ts = p.tags ?? []
-    if (ts.length === 0) untagged++
-    for (const t of new Set(ts)) tags.set(t, (tags.get(t) ?? 0) + 1)
+    if ((p.tags ?? []).length === 0) untagged++
+    for (const t of new Set(labels(p))) tags.set(t, (tags.get(t) ?? 0) + 1)
     const ls = p.access ?? []
     if (ls.length === 0) open++
     for (const l of new Set(ls)) levels.set(l, (levels.get(l) ?? 0) + 1)
   }
-  return { authors: sorted(authors), noAuthor, mine, tags: sorted(tags), untagged, levels: sorted(levels), public: open }
+  // The flags after the tags.
+  const byName = sorted(tags)
+  const tagList = [...byName.filter((t) => !t.value.startsWith('#')), ...byName.filter((t) => t.value.startsWith('#'))]
+  return { authors: sorted(authors), noAuthor, mine, tags: tagList, untagged, levels: sorted(levels), public: open }
 }
 
 /** The filter with what no page has any more taken off: an author or a

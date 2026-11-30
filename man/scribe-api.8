@@ -91,10 +91,11 @@ with the reason in
 .It GET Pa /api/pages
 The list of pages, most recently updated first.
 Each is
-.Cm {"slug", "title", "published", "date", "updated", "state", "id", "author", "tags", "access"} ;
+.Cm {"slug", "title", "published", "date", "updated", "state", "id", "author", "tags", "flags", "access"} ;
 .Cm id ,
 .Cm author ,
-.Cm tags
+.Cm tags ,
+.Cm flags
 and
 .Cm access
 are left out when the page has none.

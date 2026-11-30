@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	texttmpl "text/template"
@@ -57,6 +58,28 @@ type PageView struct {
 // pageURL is the url function of the templates: a page's address as
 // seen from the tree being written.
 func pageURL(p PageView) string { return p.URL }
+
+// HasFlag is whether the page has the flag, as a template asks it:
+// {{if .Page.HasFlag "featured"}}.  The name is normalized as flags are,
+// so case and a leading "#" do not matter.
+func (p PageView) HasFlag(name string) bool {
+	return slices.Contains(p.Flags, page.NormalizeFlag(name))
+}
+
+// withFlag is the withflag function of the templates: the pages that
+// have the flag, in their order.  withoutFlag is those that do not.
+func withFlag(pages []PageView, name string) []PageView    { return pickFlag(pages, name, true) }
+func withoutFlag(pages []PageView, name string) []PageView { return pickFlag(pages, name, false) }
+
+func pickFlag(pages []PageView, name string, want bool) []PageView {
+	out := make([]PageView, 0, len(pages))
+	for _, p := range pages {
+		if p.HasFlag(name) == want {
+			out = append(out, p)
+		}
+	}
+	return out
+}
 
 // rootTagURL is tagurl until a tree gives its own (templatesFor).
 func rootTagURL(tag string) string { return "/tags/" + tag + ".html" }
@@ -274,7 +297,8 @@ func cdata(v any) string {
 }
 
 func loadHTMLTemplates(dir string) (*template.Template, error) {
-	t := template.New("").Funcs(template.FuncMap{"date": fmtDate, "url": pageURL, "tagurl": rootTagURL})
+	t := template.New("").Funcs(template.FuncMap{"date": fmtDate, "url": pageURL, "tagurl": rootTagURL,
+		"withflag": withFlag, "withoutflag": withoutFlag})
 	pat := filepath.Join(dir, "*.html")
 	matches, err := filepath.Glob(pat)
 	if err != nil {
@@ -303,6 +327,9 @@ func loadXMLTemplates(dir string) (*texttmpl.Template, error) {
 		"esc":    xmlEsc,
 		"cdata":  cdata,
 		"url":    pageURL,
+		// A feed or a sitemap can leave out the pages with a flag.
+		"withflag":    withFlag,
+		"withoutflag": withoutFlag,
 	})
 	for _, name := range []string{"feed.xml.tmpl", "sitemap.xml.tmpl"} {
 		b, err := os.ReadFile(filepath.Join(dir, name))

@@ -506,6 +506,21 @@ or
 .Pa /<dir>/tags/<tag>.html
 in a level's.
 HTML templates only.
+.It Cm withflag , Cm withoutflag
+The pages of a list that have a flag, or that do not, in their order:
+.Ql {{range withflag .Pages \(dqfeatured\(dq}}
+or
+.Ql {{range withoutflag .Items \(dqnofeed\(dq}} .
+A page's own flags are
+.Va .Flags ,
+and
+.Ql {{if .Page.HasFlag \(dqfeatured\(dq}}
+asks for one.
+A flag's name is normalized as flags are, so case and a leading
+.Ql #
+do not matter.
+Flags make no tag pages, so a theme that does nothing with them shows
+nothing of them.
 .It Cm rfc822
 A date in the format the RSS feed uses:
 .Ql Mon, 02 Jan 2006 15:04:05 GMT .

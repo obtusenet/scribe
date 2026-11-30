@@ -108,15 +108,48 @@ They are normalized like slugs:
 becomes
 .Cm web-dev .
 They produce one index page per tag, and are listed in the feed.
+An entry that starts with
+.Ql #
+is a flag, and is moved to
+.Cm flags
+when the page is saved; it must be quoted
+.Pq Ql \(dq#featured\(dq ,
+since in YAML a
+.Ql #
+after a space starts a comment.
+.It Cm flags
+Marks for the theme, such as
+.Cm featured :
+a template can ask whether a page has one, and list the pages that do or
+do not
+.Pq Xr scribe-themes 5 .
+They are normalized like tags, so
+.Cm Featured
+is
+.Cm featured .
+A flag makes no tag page, no link and no feed category.
+The editor's Tags field shows and takes them as
+.Ql #name .
 .El
+.Pp
+An empty entry in
+.Cm tags
+or
+.Cm flags
+is an error.
+It is nearly always a flag written
+.Ql "- #featured" ,
+which YAML reads as a comment.
 .Pp
 An unknown field is an error, so a typo in a hand-edited file is reported
 instead of being silently dropped.
 This is also why a version of scribe older than 0.18.0 cannot read pages
 that carry an
 .Cm id ,
-and one older than 0.24.0 pages that carry
-.Cm access .
+one older than 0.24.0 pages that carry
+.Cm access ,
+and one older than 0.25.0 pages that carry
+.Cm flags .
 .Pp
 The body is Markdown: CommonMark, plus tables, strikethrough and task
 lists.

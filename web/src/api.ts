@@ -25,6 +25,8 @@ export interface Frontmatter {
    * from the loaded front matter); 26.7 adds the control. */
   access?: string[]
   tags?: string[]
+  /** Marks for the theme, written "#name" in the Tags field. */
+  flags?: string[]
 }
 
 export interface PageSummary {
@@ -41,6 +43,8 @@ export interface PageSummary {
   author?: string
   /** The page's tags, when it has any. */
   tags?: string[]
+  /** The page's flags, when it has any. */
+  flags?: string[]
   /** The membership levels the page is for; absent for a public page. */
   access?: string[]
 }

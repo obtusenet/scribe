@@ -7,7 +7,7 @@
 import { api, ApiError, ConflictError } from './api'
 import { showDialog, showForm, showPrompt } from './dialog'
 import { showHistory } from './history'
-import { normalizeTags, slugify, validSlug } from './slug'
+import { slugify, splitTagsField, validSlug } from './slug'
 import { setupDetails, setupSidebarResize, setupZoom, showDetails } from './layout'
 import type { Frontmatter, PageDoc, PageSummary, SearchHit } from './api'
 import { afterPublish, dateFor, formFields } from './doc-state'
@@ -454,7 +454,7 @@ function currentFrontmatter(): Frontmatter {
     author: el<HTMLInputElement>('fm-author').value,
     template: el<HTMLSelectElement>('fm-template').value,
     date: dateFor(doc.frontmatter.date, date),
-    tags: normalizeTags(el<HTMLInputElement>('fm-tags').value),
+    ...splitTagsField(el<HTMLInputElement>('fm-tags').value),
     access: accessField(checkedAccess()),
   }
 }

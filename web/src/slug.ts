@@ -46,6 +46,24 @@ export function normalizeTag(t: string): string {
   return out
 }
 
+/** The Tags field split the way the server splits it: an entry that
+ * starts with "#" is a flag, the rest are tags, each normalized. */
+export function splitTagsField(text: string): { tags: string[]; flags: string[] } {
+  const tags: string[] = []
+  const flags: string[] = []
+  for (const raw of text.split(',')) {
+    const t = raw.trim()
+    if (t.startsWith('#')) flags.push(t.slice(1))
+    else tags.push(t)
+  }
+  return { tags: normalizeTags(tags.join(',')), flags: normalizeTags(flags.join(',')) }
+}
+
+/** What the Tags field shows: the tags, then the flags as "#name". */
+export function tagsField(tags: string[] | undefined, flags: string[] | undefined): string {
+  return [...(tags ?? []), ...(flags ?? []).map((f) => '#' + f)].join(', ')
+}
+
 /** Normalize a comma-separated tag list the way the server does. */
 export function normalizeTags(tags: string): string[] {
   const out: string[] = []

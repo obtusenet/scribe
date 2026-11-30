@@ -65,6 +65,15 @@ describe('matches', () => {
     expect(slugs(f({ tag: 'go' }))).toEqual(['a'])
     expect(slugs(f({ tag: NONE }))).toEqual(['c', 'd'])
   })
+  it('filters by a flag, as "#name" in the tag menu; untagged is about tags only', () => {
+    const ps = [page('x', { tags: ['go'], flags: ['featured'] }), page('y', { flags: ['featured'] }), page('z', { tags: ['go'] })]
+    const by = (fl: Filter) => visible(ps, fl, '', null).map((s) => s.item.slug)
+    expect(by(f({ tag: '#featured' }))).toEqual(['x', 'y'])
+    expect(by(f({ tag: 'go' }))).toEqual(['x', 'z'])
+    expect(by(f({ tag: NONE }))).toEqual(['y'])
+    // The flags come after the tags in the menu.
+    expect(facets([...ps, page('w', { tags: ['zebra'] })], '').tags.map((t) => t.value)).toEqual(['go', 'zebra', '#featured'])
+  })
   it('ANDs the filters together', () => {
     expect(slugs(f({ state: 'draft', tag: 'web' }))).toEqual(['b'])
     expect(slugs(f({ state: 'draft', author: MINE }))).toEqual(['d'])

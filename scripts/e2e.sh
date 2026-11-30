@@ -288,6 +288,24 @@ code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "$UH" "$API/pages/membe
 [ -f "$OUT/members-e2e.html" ] || fail "a refused publish changed the site"
 pass "a level the site does not have is refused, and the site is left alone"
 
+# --- flags -----------------------------------------------------------------
+# A "#name" in tags is a flag: it is saved under flags, normalized, and
+# the page list carries it.  It makes no tag page.
+etag=$(curl -sf -H "$UH" "$API/pages/members-e2e" | sed -n 's/.*"etag":"\([0-9a-f]*\)".*/\1/p')
+etag=$(curl -sf -X PUT -H "$UH" -H "$JH" -H "If-Match: $etag" \
+	-d '{"frontmatter":{"title":"Members E2E","tags":["Harbour","#Featured"],"flags":["pinned"]},"body":"Flagged.\n"}' \
+	"$API/pages/members-e2e" | sed -n 's/.*"etag":"\([0-9a-f]*\)".*/\1/p')
+[ -n "$etag" ] || fail "saving a page with a flag"
+grep -q '^tags:$' "$CONTENT/drafts/members-e2e.md" && grep -A3 '^flags:$' "$CONTENT/drafts/members-e2e.md" | grep -q -- '- featured' ||
+	fail "the flag is not under flags: $(cat "$CONTENT/drafts/members-e2e.md")"
+grep -q '"flags":\["pinned","featured"\]' <<EOF2 || fail "the page list does not carry the flags"
+$(curl -sf -H "$UH" "$API/pages")
+EOF2
+publish_members
+[ -f "$OUT/tags/harbour.html" ] || fail "the tag made no tag page"
+[ ! -f "$OUT/tags/featured.html" ] && [ ! -f "$OUT/tags/pinned.html" ] || fail "a flag made a tag page"
+pass "a #name in tags is saved as a flag, listed, and makes no tag page"
+
 # --- delete ----------------------------------------------------------------
 curl -sf -X DELETE -H "$UH" "$API/pages/$slug" >/dev/null || fail "delete failed"
 code=$(curl -s -o /dev/null -w '%{http_code}' -H "$UH" "$API/pages/$slug")

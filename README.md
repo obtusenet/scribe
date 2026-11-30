@@ -429,6 +429,14 @@ body are rewritten, and `site.yaml`'s `nav` and `subscribe` follow.
 has a `tags.html` template, which every shipped theme has, and each
 feed item lists its tags.
 
+**Flags** mark a page for the theme to act on, such as `featured`.  Type
+them in the Tags field as `#featured`: the page keeps them apart, under
+`flags:` in its front matter, normalized like tags.  A flag makes no tag
+page, link or feed category; a template asks for one with
+`{{if .Page.HasFlag "featured"}}` and lists pages with `withflag` and
+`withoutflag` (`scribe-themes(5)`).  The editor's tag filter lists the
+flags after the tags.
+
 ### The page ID
 
 Every page has an `id` in its front matter: a lowercase version 4 UUID,
@@ -630,6 +638,11 @@ commit is in the service's log, as `api: <action> <slug>: ...`:
 
 ## Upgrading
 
+- **To 0.25.0 (flags):** a tag written `"#name"` was the tag `name`;
+  it is now a flag, saved under `flags:`.  An empty entry in `tags` or
+  `flags` is now an error: a hand-written `- #name` is a YAML comment,
+  and was dropped without a word.  The shipped themes do nothing with
+  flags, so a site looks the same until its theme asks for them.
 - **To 0.24.0 (membership levels):** nothing changes for a site
   without `access` in `site.yaml`, except:
   - `site.yaml` keys scribe does not know are now logged as warnings at

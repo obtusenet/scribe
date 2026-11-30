@@ -493,9 +493,10 @@ type pageSummary struct {
 	State string `json:"state"`
 	// ID is the page's stable ID, when it has one.
 	ID string `json:"id,omitempty"`
-	// Author and Tags are what the editor's list filters by.
+	// Author, Tags and Flags are what the editor's list filters by.
 	Author string   `json:"author,omitempty"`
 	Tags   []string `json:"tags,omitempty"`
+	Flags  []string `json:"flags,omitempty"`
 	// Access is the page's membership levels, absent for a public page:
 	// the list marks a members page and can be filtered by level.
 	Access []string `json:"access,omitempty"`
@@ -697,6 +698,7 @@ func (s *Server) handleList(w http.ResponseWriter, r *http.Request) {
 			ID:     p.Frontmatter.ID,
 			Author: strings.TrimSpace(p.Frontmatter.Author),
 			Tags:   p.Frontmatter.Tags,
+			Flags:  p.Frontmatter.Flags,
 			Access: p.Frontmatter.Access,
 		})
 	}
