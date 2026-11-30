@@ -147,7 +147,7 @@ func Run(contentDir, outDir string) error {
 	}
 
 	tmp := outDir + ".tmp"
-	if err := os.RemoveAll(tmp); err != nil {
+	if err := clearAside(tmp); err != nil {
 		return err
 	}
 	if err := os.MkdirAll(filepath.Dir(outDir), 0o755); err != nil {
@@ -471,9 +471,16 @@ func realPath(p string) (string, error) {
 
 // swap renames tmp over out atomically (same filesystem assumed), keeping the
 // old tree only long enough to clean up.
+//
+// Once the new tree is in place the build has succeeded: a previous tree
+// that cannot be deleted (a file in it that the builder may not remove)
+// is warned of, not a failure, and the next build moves it aside
+// (clearAside) rather than stopping on it.
 func swap(out, tmp string) error {
 	old := out + ".old"
-	_ = os.RemoveAll(old)
+	if err := clearAside(old); err != nil {
+		return err
+	}
 	if _, err := os.Stat(out); err == nil {
 		if err := os.Rename(out, old); err != nil {
 			return fmt.Errorf("build: swap aside: %w", err)
@@ -483,5 +490,41 @@ func swap(out, tmp string) error {
 		_ = os.Rename(old, out) // best-effort restore
 		return fmt.Errorf("build: swap in: %w", err)
 	}
-	return os.RemoveAll(old)
+	if err := os.RemoveAll(old); err != nil {
+		Warn("scribe: build: the site is in place, but the previous one in %s could not all be deleted: %v", old, err)
+	}
+	return nil
+}
+
+// clearAside makes way for the builder's own path next to the output
+// directory (its .tmp or .old).  What is there is deleted; what cannot
+// be deleted is renamed to a name of its own beside it, with a warning
+// that names it, so that one tree the builder may not delete does not
+// stop every later build.  Deleting that tree is left to the
+// administrator.
+func clearAside(path string) error {
+	err := os.RemoveAll(path)
+	if err == nil {
+		return nil
+	}
+	if _, lerr := os.Lstat(path); os.IsNotExist(lerr) {
+		return nil
+	}
+	// A name beside it that is not taken.  os.Rename will not replace a
+	// directory, so a name taken meanwhile fails and the next is tried.
+	var rerr error
+	for i := 0; i < 100; i++ {
+		stale := fmt.Sprintf("%s.stale-%d-%d", path, time.Now().Unix(), i)
+		if _, lerr := os.Lstat(stale); !os.IsNotExist(lerr) {
+			continue
+		}
+		if rerr = os.Rename(path, stale); rerr == nil {
+			Warn("scribe: build: %s could not be deleted, and was moved to %s; delete it by hand: %v", path, stale, err)
+			return nil
+		}
+	}
+	if rerr == nil {
+		rerr = os.ErrExist
+	}
+	return fmt.Errorf("build: %s cannot be deleted (%v), nor moved aside: %w", path, err, rerr)
 }

@@ -69,6 +69,18 @@ in the content repository is used, resolved relative to that repository.
 The whole directory is replaced on every build, so it must be a
 directory of its own: the build refuses the content repository, a
 directory that holds it, and any git repository.
+The build writes beside it, in
+.Pa <dir>.tmp
+and
+.Pa <dir>.old ,
+so the user scribe runs as must be able to write the directory that
+holds it.
+What the build cannot delete there, such as a file another user put in
+the site, is renamed to
+.Pa <dir>.old.stale-*
+(or
+.Pa .tmp.stale-* )
+with a warning in the log, and is left for the administrator to delete.
 .It Fl config Ar file
 Read the server configuration from this file.
 Without it, the file is looked for in the current directory and in the

@@ -621,6 +621,10 @@ commit is in the service's log, as `api: <action> <slug>: ...`:
     after the build (as `post-build`), not on its own before one.
   - `post-publish-notify` uses `hooks/publish-notify.d/` when that
     directory exists, in place of `PUBLISH_NOTIFY`.
+  - A file the build cannot delete beside the output directory no longer
+    stops every later build: what is left of `<output>.old` is renamed
+    to `<output>.old.stale-*` with a warning, for the administrator to
+    delete.
 
   To add levels: a custom theme should build its links with `url` and
   `tagurl` and its home link with the level's directory

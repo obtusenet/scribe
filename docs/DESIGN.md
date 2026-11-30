@@ -187,7 +187,13 @@ fails the build.  `scribe-themes(5)` is the contract.
 
 The build writes a new directory beside the output and swaps it in by
 renaming, so the site is never half written.  For that reason the
-output directory cannot itself be a mount point.
+output directory cannot itself be a mount point.  The previous site
+goes to `<output>.old` and is deleted once the new one is in place.
+A file the builder may not delete (one another user put there) does not
+fail the build: the site is already in place, so it is a warning, and
+the next build renames what is left of `.old` (or of a stuck `.tmp`)
+to `.stale-…` beside it, names it in a warning, and carries on.
+Deleting it is left to the administrator.
 
 The site is served from disk by the proxy, never by scribe.
 The editor serves uploads with a sandbox `Content-Security-Policy`,
