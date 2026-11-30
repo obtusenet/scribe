@@ -42,6 +42,12 @@ Open http://127.0.0.1:18080/ .
 | 22 | Drag the divider between the page list and the editor | The page list follows the divider; the width is remembered when the editor is opened again |
 | 23 | Click the divider, then the arrow keys | The page list gets narrower and wider; double-click puts it back to its default width |
 | 24 | Zoom in with the + button | The text of the page grows and the page takes more of the width it has; the toolbar and the page list stay the size they are; the zoom is remembered when the editor is opened again |
+| 25 | On a site whose `site.yaml` declares levels, open a page | The page details show Access, a box per level with its label, none ticked, and "Public: anyone can read this page." |
+| 26 | Tick a level that another level includes | The line under the boxes names the levels that also read it ("Also readable by: VIP."); Save writes `access:` with the ticked level only |
+| 27 | Reload the editor | The page list shows a lock beside the page, naming who it is for; the filters offer the levels, and Public |
+| 28 | Publish the page | It is in the level's directory of the site, and each including level's, and not at the root |
+| 29 | Untick every box and save | The file has no `access:` line: the page is public again from its next publish |
+| 30 | Give the page a level `site.yaml` lacks (by hand or the API), and open it | The level shows ticked, in red, with why; the details' header shows `!` when they are hidden; Publish is refused, naming the level |
 
 ## Notes
 
@@ -61,6 +67,9 @@ Open http://127.0.0.1:18080/ .
   to the file when the page is saved.
 - Rows 15 to 24 were exercised in Chromium through Browser Use, against
   `scribe serve --dev-user alice`.
+- Rows 25 to 30 were exercised in Chromium through Playwright, against
+  `scribe serve --dev-user alice` on a `scribe init` site with two levels
+  (2026-11-30).
 
 <!-- Copyright (c) 2026 Obtuse Networking LLC
      SPDX-License-Identifier: MIT -->

@@ -23,6 +23,7 @@
       <select id="filter-state" aria-label="Filter by state"></select>
       <select id="filter-author" aria-label="Filter by author"></select>
       <select id="filter-tag" aria-label="Filter by tag"></select>
+      <select id="filter-access" aria-label="Filter by audience" hidden></select>
       <div class="filter-summary" id="filter-summary" hidden>
         <span id="filter-count" aria-live="polite"></span>
         <button type="button" id="filter-clear">Clear</button>
@@ -94,6 +95,13 @@
           <label>Page type <select id="fm-template"></select>
             <small id="fm-template-hint" class="meta-hint"></small></label>
           <label>Tags <input type="text" id="fm-tags" placeholder="news, tech"></label>
+          <!-- Who the page is for: the membership levels of site.yaml.
+               None ticked is a public page. -->
+          <fieldset class="meta-access" id="fm-access-field" hidden>
+            <legend>Access</legend>
+            <div id="fm-access"></div>
+            <small id="fm-access-hint" class="meta-hint"></small>
+          </fieldset>
           <!-- The page's ID: scribe gives it and never changes it, and the
                add-ons (comments, ...) key on it.  Shown, never edited. -->
           <div class="meta-id" id="fm-id-field" hidden>

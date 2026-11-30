@@ -349,6 +349,13 @@ html, body {
 #published-state[data-state='modified'] {
 	color: #d98a00;
 }
+/* A page for members, in the list. */
+.access-mark {
+  display: inline-flex;
+  flex: none;
+  color: var(--muted);
+}
+
 /* Unsaved changes on the page being edited. */
 .dot.unsaved {
   background: var(--danger);
@@ -647,6 +654,31 @@ button.danger:hover { border-color: var(--danger); color: var(--danger); }
 .meta-hint { font-size: .72rem; color: var(--muted); min-height: 0; }
 .meta-hint:empty { display: none; }
 .meta-hint[data-kind="error"] { color: var(--danger); }
+
+/* Access: a box per membership level, and who can read the page. */
+.meta-access {
+  display: flex;
+  flex-direction: column;
+  gap: .2rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+  font-size: .78rem;
+  color: var(--muted);
+}
+.meta-access[hidden] { display: none; }
+.meta-access legend { padding: 0; margin-bottom: .2rem; }
+#fm-access { display: flex; flex-wrap: wrap; gap: .2rem .9rem; }
+#meta .meta-access label.access-level {
+  flex-direction: row;
+  align-items: center;
+  gap: .35rem;
+  font-size: .85rem;
+  color: var(--fg);
+}
+#meta .meta-access input[type="checkbox"] { padding: 0; margin: 0; }
+#meta .meta-access label.access-level.missing { color: var(--danger); }
 
 /* The page's ID: read-only, with a copy button beside it. */
 .meta-id {

@@ -6,6 +6,7 @@
 // same. Every call surfaces server errors as ApiError.
 
 import { logoutPath, withBase } from './base'
+import type { SiteInfo } from './access'
 import type { ThemeInfo } from './pagetype'
 
 export interface Frontmatter {
@@ -40,6 +41,8 @@ export interface PageSummary {
   author?: string
   /** The page's tags, when it has any. */
   tags?: string[]
+  /** The membership levels the page is for; absent for a public page. */
+  access?: string[]
 }
 
 export interface PageDoc {
@@ -207,6 +210,11 @@ export const api = {
   /** Sign out, and end the session the authentication service holds. */
   async logout(): Promise<void> {
     await fetch(logoutPath(), { method: 'POST', headers: { Accept: 'application/json' } })
+  },
+
+  /** The site's membership levels and its subscribe page. */
+  site(): Promise<SiteInfo> {
+    return request<SiteInfo>('/api/site')
   },
 
   /** The site's theme and its page types. */

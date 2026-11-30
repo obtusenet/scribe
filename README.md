@@ -436,16 +436,22 @@ back; so does a click anywhere on the hidden header.  The other button
 moves them to a column on the right of the page, and back to the top;
 they hide there the same way, down to a narrow strip.  A window too
 narrow for the column keeps them on top.  When a detail needs attention
-while they are hidden (a page type the theme no longer has), a red `!`
-shows in the header.  The browser remembers where they are and whether
+while they are hidden (a page type the theme no longer has, or a level
+`site.yaml` does not have), a red `!` shows in the header.
+
+On a site whose `site.yaml` declares membership levels, **Access** has a
+box per level.  None ticked is a public page.  A ticked level reaches the
+levels that include it too, and the line under the boxes names them.
+Publishing refuses a level the site does not have.  The browser remembers where they are and whether
 they are shown.
 
 ### Search and the page list
 
 The search field finds the pages whose title or text hold every word
 asked for, drafts included.  The page list is last edited first, and
-three filters narrow it: the state, the author and the tag.  The
-browser remembers them.
+filters narrow it: the state, the author, the tag, and, once a page
+names a level, who it is for.  A page for members has a lock beside it.
+The browser remembers the filters.
 
 ### Markdown
 

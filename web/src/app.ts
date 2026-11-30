@@ -16,6 +16,7 @@ import { accountPath } from './base'
 import { controlsFor, EVERYTHING, mayFrom, type May } from './roles'
 import { outcome, refusal } from './outcome'
 import { typeOptions, type ThemeInfo } from './pagetype'
+import { accessField, accessHint, accessOptions, type SiteInfo } from './access'
 import { imageMarkdown, insertAt, loadView, saveView } from './source'
 import {
   facets,
@@ -72,6 +73,11 @@ interface State {
   theme: ThemeInfo | null
   /** Why the theme did not load, shown under the menu. */
   themeError: string
+  /** The site's membership levels, for the Access boxes; null until
+   * they load, or when site.yaml does not. */
+  site: SiteInfo | null
+  /** Why site.yaml did not load, shown under the boxes. */
+  siteError: string
   /** True while the page is shown as Markdown, in the text box, rather
    * than in the formatted editor. */
   markdownView: boolean
@@ -95,6 +101,8 @@ const state: State = {
   hits: null,
   theme: null,
   themeError: '',
+  site: null,
+  siteError: '',
   markdownView: false,
 }
 let editor: EditorHandle | null = null
@@ -121,7 +129,18 @@ async function loadTheme() {
     state.theme = null
     state.themeError = errorMessage(err)
   }
-  if (state.doc) renderPageType(el<HTMLSelectElement>('fm-template').value)
+  try {
+    state.site = await api.site()
+    state.siteError = ''
+  } catch (err) {
+    state.site = null
+    state.siteError = errorMessage(err)
+  }
+  if (state.doc) {
+    renderPageType(el<HTMLSelectElement>('fm-template').value)
+    renderAccess(checkedAccess())
+  }
+  renderSidebar(state.pages)
 }
 
 // ---------------------------------------------------------------- rendering
@@ -166,6 +185,8 @@ function renderSearchResults(hits: SearchHit[], f: Filter) {
     })
 
     li.append(dot, link)
+    const hitLock = accessMark(bySlug.get(hit.slug)?.access)
+    if (hitLock) li.append(hitLock)
 
     if (hit.snippet) {
       const snippet = document.createElement('span')
@@ -228,7 +249,7 @@ function setOptions(select: HTMLSelectElement, options: Array<[string, string]>,
 function renderFilterControls(fs: Facets, f: Filter) {
   const stateOptions = STATE_CHOICES.map(([s, label]): [string, string] => {
     if (s === 'all') return [s, label]
-    const n = state.pages.filter((p) => matches(p, { state: s, author: '', tag: '' }, state.user)).length
+    const n = state.pages.filter((p) => matches(p, { state: s, author: '', tag: '', access: '' }, state.user)).length
     return [s, `${label} (${n})`]
   })
   setOptions(el<HTMLSelectElement>('filter-state'), stateOptions, f.state)
@@ -246,6 +267,32 @@ function renderFilterControls(fs: Facets, f: Filter) {
   setOptions(tagSelect, tags, f.tag)
   // A site with no tags has nothing to filter by.
   tagSelect.hidden = fs.tags.length === 0
+
+  // Who the pages are for: shown once a page names a level.
+  const audiences: Array<[string, string]> = [['', 'Any level'], [NONE, `Public (${fs.public})`]]
+  for (const l of fs.levels) audiences.push([l.value, `${levelLabel(l.value)} (${l.count})`])
+  const accessSelect = el<HTMLSelectElement>('filter-access')
+  setOptions(accessSelect, audiences, f.access ?? '')
+  accessSelect.hidden = fs.levels.length === 0
+}
+
+/** A level's label from site.yaml, or its name when the site lacks it. */
+function levelLabel(name: string): string {
+  return state.site?.levels.find((l) => l.name === name)?.label || name
+}
+
+/** A lock on a page for members, naming who it is for; null for a
+ * public page. */
+function accessMark(access: string[] | undefined): HTMLSpanElement | null {
+  if (!access || access.length === 0) return null
+  const lock = document.createElement('span')
+  lock.className = 'access-mark'
+  const who = 'For ' + access.map(levelLabel).join(', ')
+  lock.title = who
+  lock.setAttribute('aria-label', who)
+  lock.innerHTML =
+    '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>'
+  return lock
 }
 
 /** Say how many of the list the filter shows, and offer to clear it. */
@@ -272,6 +319,7 @@ function readFilter(): Filter {
     state: el<HTMLSelectElement>('filter-state').value as StateFilter,
     author: el<HTMLSelectElement>('filter-author').value,
     tag: el<HTMLSelectElement>('filter-tag').value,
+    access: el<HTMLSelectElement>('filter-access').value,
   }
 }
 
@@ -318,6 +366,8 @@ function renderSidebar(pages: PageSummary[]) {
     link.addEventListener('click', () => void selectPage(p.slug))
 
     li.append(dot, link)
+    const lock = accessMark(p.access)
+    if (lock) li.append(lock)
 
     // An unsaved-edit marker: a red circle on the page being edited.
     if (state.doc?.slug === p.slug && state.dirty) {
@@ -372,6 +422,7 @@ function renderDoc(doc: PageDoc) {
   el<HTMLInputElement>('fm-author').value = fields.author
   el<HTMLInputElement>('fm-date').value = fields.date
   renderPageType(fields.template)
+  renderAccess(fm.access ?? [])
   el<HTMLInputElement>('fm-slug').value = fields.slug
   el<HTMLInputElement>('fm-tags').value = fields.tags
   renderID(fields.id)
@@ -403,6 +454,7 @@ function currentFrontmatter(): Frontmatter {
     template: el<HTMLSelectElement>('fm-template').value,
     date: dateFor(doc.frontmatter.date, date),
     tags: normalizeTags(el<HTMLInputElement>('fm-tags').value),
+    access: accessField(checkedAccess()),
   }
 }
 
@@ -435,8 +487,67 @@ function renderTypeHint() {
   hint.textContent = state.themeError || opt?.dataset.description || ''
   hint.dataset.kind = state.themeError || missing ? 'error' : ''
   select.classList.toggle('missing', missing)
-  // The same, on the details' header, for when they are put away.
-  el<HTMLButtonElement>('meta-attention').hidden = !(state.themeError || missing)
+  renderAttention()
+}
+
+/** The levels ticked in the Access boxes, in the boxes' order. */
+function checkedAccess(): string[] {
+  return [...el<HTMLElement>('fm-access').querySelectorAll<HTMLInputElement>('input[type=checkbox]')]
+    .filter((b) => b.checked)
+    .map((b) => b.value)
+}
+
+/** Fill the Access boxes from the site's levels, ticked as the page has
+ * them.  A site with no levels shows none, unless the page names some:
+ * then they show, marked, so the reason the publish is refused is on
+ * the screen. */
+function renderAccess(current: string[]) {
+  const options = accessOptions(state.site, current)
+  const field = el<HTMLFieldSetElement>('fm-access-field')
+  field.hidden = options.length === 0 && !state.siteError
+  el<HTMLElement>('fm-access').replaceChildren(
+    ...options.map((o) => {
+      const label = document.createElement('label')
+      label.className = 'access-level'
+      if (o.missing) label.classList.add('missing')
+      const box = document.createElement('input')
+      box.type = 'checkbox'
+      box.value = o.name
+      box.checked = o.checked
+      box.addEventListener('change', () => {
+        markDirty()
+        renderAccessHint()
+      })
+      label.append(box, ' ' + o.label)
+      return label
+    }),
+  )
+  renderAccessHint()
+}
+
+/** Who can read the page, or why the levels did not load. */
+function renderAccessHint() {
+  const names = checkedAccess()
+  const hint = el<HTMLElement>('fm-access-hint')
+  const missing = accessOptions(state.site, names).some((o) => o.missing && o.checked)
+  hint.textContent = state.siteError
+    ? state.siteError
+    : missing
+      ? 'This page names a level site.yaml does not have: it cannot be published until it is unticked.'
+      : accessHint(state.site, names)
+  hint.dataset.kind = state.siteError || missing ? 'error' : ''
+  renderAttention()
+}
+
+/** The details' header shows a mark when a detail needs attention, for
+ * when they are put away: a page type or a level the site lacks. */
+function renderAttention() {
+  const opt = el<HTMLSelectElement>('fm-template').selectedOptions[0]
+  const typeMissing = opt?.dataset.missing === 'true'
+  const names = checkedAccess()
+  const accessMissing = accessOptions(state.site, names).some((o) => o.missing && o.checked)
+  const siteBroken = state.siteError !== '' && names.length > 0
+  el<HTMLButtonElement>('meta-attention').hidden = !(state.themeError || typeMissing || accessMissing || siteBroken)
 }
 
 /** Show the page's ID, or hide the field when it has none yet: a page
@@ -1111,11 +1222,11 @@ async function main() {
     }
   })
 
-  for (const id of ['filter-state', 'filter-author', 'filter-tag']) {
+  for (const id of ['filter-state', 'filter-author', 'filter-tag', 'filter-access']) {
     el<HTMLSelectElement>(id).addEventListener('change', () => chooseFilter(readFilter()))
   }
   el<HTMLButtonElement>('filter-clear').addEventListener('click', () =>
-    chooseFilter({ state: 'all', author: '', tag: '' }),
+    chooseFilter({ state: 'all', author: '', tag: '', access: '' }),
   )
 
   el<HTMLButtonElement>('btn-copy-id').addEventListener('click', () => void copyID())

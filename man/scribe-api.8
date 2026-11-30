@@ -73,14 +73,30 @@ with the reason in
 .Cm error ,
 as the build would give it
 .Pq Xr scribe-themes 5 .
+.It GET Pa /api/site
+What the editor needs of
+.Pa site.yaml :
+the membership levels, which it offers as Access, and the subscribe
+page's slug:
+.Cm {"levels": [{"name", "label", "dir", "includes"}], "subscribe"} .
+.Cm levels
+is empty for a site with none
+.Pq Xr scribe-content 5 .
+A
+.Pa site.yaml
+that does not load is answered
+.Dq 500 Internal Server Error ,
+with the reason in
+.Cm error .
 .It GET Pa /api/pages
 The list of pages, most recently updated first.
 Each is
-.Cm {"slug", "title", "published", "date", "updated", "state", "id", "author", "tags"} ;
+.Cm {"slug", "title", "published", "date", "updated", "state", "id", "author", "tags", "access"} ;
 .Cm id ,
-.Cm author
-and
+.Cm author ,
 .Cm tags
+and
+.Cm access
 are left out when the page has none.
 .It POST Pa /api/pages
 Create a page.
@@ -152,6 +168,19 @@ A page whose
 another page has, such as a file copied by hand, is refused with
 .Dq 409 Conflict ,
 naming the other page.
+A page whose
+.Cm access
+names a level
+.Pa site.yaml
+does not have, or a members page that is the subscribe page, is
+refused with
+.Dq 400 Bad Request ,
+saying why, before anything is published: the build would fail on it.
+A members page is checked against
+.Pa site.yaml ,
+so one that does not load is
+.Dq 500 Internal Server Error ;
+a public page needs nothing of it.
 The answer is
 .Cm {"slug", "published", "etag", "state", "id"} ,
 with a
@@ -259,9 +288,9 @@ The page was created.
 .It 400 Bad Request
 The request was malformed, a JSON body was not sent as
 .Cm application/json ,
-the slug was not valid, the commit hash was not a hash, or a save's
+the slug was not valid, the commit hash was not a hash, a save's
 .Cm access
-was malformed.
+was malformed, or a publish's names a level the site does not have.
 .It 401 Unauthorized
 The request carried no identity, or its session is not good; the body
 carries the login page.

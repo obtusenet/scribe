@@ -143,3 +143,40 @@ describe('the remembered filter', () => {
     expect(loadFilter()).toEqual(NO_FILTER)
   })
 })
+
+describe('the audience', () => {
+  const mixed: PageSummary[] = [
+    page('open'),
+    page('club', { access: ['basic'] }),
+    page('inner', { access: ['basic', 'vip'] }),
+    page('top', { access: ['vip'] }),
+  ]
+  const who = (fl: Filter) => visible(mixed, fl, '', null).map((s) => s.item.slug)
+  it('filters to the public pages, or a level', () => {
+    expect(who(f({ access: NONE }))).toEqual(['open'])
+    expect(who(f({ access: 'basic' }))).toEqual(['club', 'inner'])
+    expect(who(f({ access: 'vip' }))).toEqual(['inner', 'top'])
+    expect(who(f({ access: '' }))).toEqual(['open', 'club', 'inner', 'top'])
+    expect(isFiltering(f({ access: 'vip' }))).toBe(true)
+  })
+  it('counts the levels the pages name, and the public pages', () => {
+    const fs = facets(mixed, '')
+    expect(fs.levels).toEqual([
+      { value: 'basic', count: 2 },
+      { value: 'vip', count: 2 },
+    ])
+    expect(fs.public).toBe(1)
+  })
+  it('drops a level no page names, and Public when no page has a level', () => {
+    expect(sanitize(f({ access: 'gold' }), facets(mixed, ''), '')).toEqual(NO_FILTER)
+    expect(sanitize(f({ access: NONE }), facets([page('x')], ''), '')).toEqual(NO_FILTER)
+    expect(sanitize(f({ access: 'vip' }), facets(mixed, ''), '')).toEqual(f({ access: 'vip' }))
+  })
+  it('is remembered, and a filter from before it reads as every audience', () => {
+    window.localStorage.clear()
+    saveFilter(f({ access: 'vip' }))
+    expect(loadFilter()).toEqual(f({ access: 'vip' }))
+    window.localStorage.setItem('scribe.filter', JSON.stringify({ state: 'live', author: '', tag: '' }))
+    expect(loadFilter()).toEqual(f({ state: 'live' }))
+  })
+})

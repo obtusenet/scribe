@@ -20,6 +20,9 @@ export interface Filter {
   author: string
   /** '' for every tag, NONE, or a tag. */
   tag: string
+  /** Who the page is for: '' (or absent) for every page, NONE for the
+   * public pages, or a membership level's name. */
+  access?: string
 }
 
 /** The person signed in, whatever name the page gives them. */
@@ -27,7 +30,7 @@ export const MINE = '\u0001mine'
 /** No author, or no tag. */
 export const NONE = '\u0001none'
 
-export const NO_FILTER: Filter = { state: 'all', author: '', tag: '' }
+export const NO_FILTER: Filter = { state: 'all', author: '', tag: '', access: '' }
 
 export const STATE_CHOICES: ReadonlyArray<[StateFilter, string]> = [
   ['all', 'All pages'],
@@ -38,7 +41,7 @@ export const STATE_CHOICES: ReadonlyArray<[StateFilter, string]> = [
 
 /** Whether any filter is on. */
 export function isFiltering(f: Filter): boolean {
-  return f.state !== 'all' || f.author !== '' || f.tag !== ''
+  return f.state !== 'all' || f.author !== '' || f.tag !== '' || (f.access ?? '') !== ''
 }
 
 function pageState(p: PageSummary): 'draft' | 'published' | 'modified' {
@@ -73,6 +76,12 @@ export function matches(p: PageSummary, f: Filter, user: string): boolean {
   if (f.tag === NONE) {
     if (tags.length > 0) return false
   } else if (f.tag && !tags.includes(f.tag)) {
+    return false
+  }
+  const access = p.access ?? []
+  if (f.access === NONE) {
+    if (access.length > 0) return false
+  } else if (f.access && !access.includes(f.access)) {
     return false
   }
   return true
@@ -118,6 +127,10 @@ export interface Facets {
   mine: number
   tags: Facet[]
   untagged: number
+  /** The membership levels the pages name, and how many name each. */
+  levels: Facet[]
+  /** Pages for everyone: no level. */
+  public: number
 }
 
 function sorted(counts: Map<string, number>): Facet[] {
@@ -133,6 +146,8 @@ export function facets(pages: PageSummary[], user: string): Facets {
   let noAuthor = 0
   let mine = 0
   let untagged = 0
+  const levels = new Map<string, number>()
+  let open = 0
   for (const p of pages) {
     const a = (p.author ?? '').trim()
     if (a) authors.set(a, (authors.get(a) ?? 0) + 1)
@@ -141,8 +156,11 @@ export function facets(pages: PageSummary[], user: string): Facets {
     const ts = p.tags ?? []
     if (ts.length === 0) untagged++
     for (const t of new Set(ts)) tags.set(t, (tags.get(t) ?? 0) + 1)
+    const ls = p.access ?? []
+    if (ls.length === 0) open++
+    for (const l of new Set(ls)) levels.set(l, (levels.get(l) ?? 0) + 1)
   }
-  return { authors: sorted(authors), noAuthor, mine, tags: sorted(tags), untagged }
+  return { authors: sorted(authors), noAuthor, mine, tags: sorted(tags), untagged, levels: sorted(levels), public: open }
 }
 
 /** The filter with what no page has any more taken off: an author or a
@@ -163,7 +181,13 @@ export function sanitize(f: Filter, fs: Facets, user: string): Filter {
   } else if (tag && !fs.tags.some((t) => t.value === tag)) {
     tag = ''
   }
-  return { state, author, tag }
+  let access = typeof f.access === 'string' ? f.access : ''
+  if (access === NONE) {
+    if (fs.levels.length === 0) access = ''
+  } else if (access && !fs.levels.some((l) => l.value === access)) {
+    access = ''
+  }
+  return { state, author, tag, access }
 }
 
 const KEY = 'scribe.filter'
@@ -178,6 +202,7 @@ export function loadFilter(): Filter {
       state: (v.state as StateFilter) ?? 'all',
       author: typeof v.author === 'string' ? v.author : '',
       tag: typeof v.tag === 'string' ? v.tag : '',
+      access: typeof v.access === 'string' ? v.access : '',
     }
   } catch {
     return { ...NO_FILTER }

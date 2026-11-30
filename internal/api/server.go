@@ -180,6 +180,7 @@ func (s *Server) Handler() http.Handler {
 	api.HandleFunc("GET /api/version", s.handleServerVersion)
 	api.HandleFunc("GET /api/me", s.handleMe)
 	api.HandleFunc("GET /api/theme", s.handleTheme)
+	api.HandleFunc("GET /api/site", s.handleSite)
 	api.HandleFunc("GET /api/search", s.handleSearch)
 	// Every request's session is checked (see identify), with a good
 	// answer trusted for auth.cache.  The page list, which the editor
@@ -478,6 +479,9 @@ type pageSummary struct {
 	// Author and Tags are what the editor's list filters by.
 	Author string   `json:"author,omitempty"`
 	Tags   []string `json:"tags,omitempty"`
+	// Access is the page's membership levels, absent for a public page:
+	// the list marks a members page and can be filtered by level.
+	Access []string `json:"access,omitempty"`
 }
 
 type pageDoc struct {
@@ -537,6 +541,23 @@ func (s *Server) handleTheme(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, th)
+}
+
+// handleSite answers what the editor needs of site.yaml: the membership
+// levels, which the page details offer as Access, and the subscribe
+// page's slug.  A site.yaml that does not load is a 500 carrying the
+// reason, as for the theme: the site will not build either.
+func (s *Server) handleSite(w http.ResponseWriter, r *http.Request) {
+	site, err := config.Load(s.repo.Dir())
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	levels := site.Access
+	if levels == nil {
+		levels = []config.Level{}
+	}
+	writeJSON(w, 200, map[string]any{"levels": levels, "subscribe": site.Subscribe})
 }
 
 // handleServerVersion reports the version of the server, which the
@@ -659,6 +680,7 @@ func (s *Server) handleList(w http.ResponseWriter, r *http.Request) {
 			ID:     p.Frontmatter.ID,
 			Author: strings.TrimSpace(p.Frontmatter.Author),
 			Tags:   p.Frontmatter.Tags,
+			Access: p.Frontmatter.Access,
 		})
 	}
 	sort.SliceStable(items, func(i, j int) bool {
@@ -1039,6 +1061,28 @@ func (s *Server) rebuild(r *http.Request, slug string) string {
 	return s.fire(r, "post-build", slug, nil)
 }
 
+// accessProblem says why a page with these levels cannot be published,
+// and the status to answer with; "" when it can.  The levels must be
+// the site's, and the subscribe page must be public, since the web
+// server sends a reader without a level there.
+func (s *Server) accessProblem(slug string, access []string) (string, int) {
+	if access == nil {
+		// A public page needs nothing of site.yaml.
+		return "", 0
+	}
+	site, err := config.Load(s.repo.Dir())
+	if err != nil {
+		return err.Error(), 500
+	}
+	if err := site.CheckAccess(access); err != nil {
+		return err.Error(), 400
+	}
+	if slug == site.Subscribe && len(site.Access) > 0 {
+		return "this is the subscribe page (site.yaml subscribe), which readers without a level are sent to: it must be public", 400
+	}
+	return "", 0
+}
+
 func (s *Server) handleSetPublished(want bool) http.HandlerFunc {
 	action := "publish"
 	if !want {
@@ -1050,8 +1094,17 @@ func (s *Server) handleSetPublished(want bool) http.HandlerFunc {
 			return
 		}
 		slug := r.PathValue("slug")
-		if _, ok := s.load(w, r, slug); !ok {
+		cur, ok := s.load(w, r, slug)
+		if !ok {
 			return
+		}
+		// A level the site does not have would stop the build after the
+		// publish was made: refuse it first, with the reason.
+		if want {
+			if msg, code := s.accessProblem(slug, cur.Frontmatter.Access); msg != "" {
+				writeErr(w, code, msg)
+				return
+			}
 		}
 		// Two pages with one ID would share what add-ons keep for it:
 		// a page copied by hand is not published until it has its own.
