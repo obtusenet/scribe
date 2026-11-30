@@ -174,6 +174,16 @@ and `--config` names the file.  `scribe init` writes a
 | `output_dir` | none | Where the site is built; relative to the content repository, so `../site-out` keeps it out of git |
 | `nav` | none | The pages in the navigation, in order, by slug.  An unpublished page is left out; a slug that names no page is an error |
 | `images.sizes` | `100vw` | The `sizes` of an image that has several sizes, like `"(max-width: 760px) 100vw, 760px"` |
+| `access` | none | The membership levels, in the order the editor offers them.  A page for a level is written into the level's directory, which the web server protects.  None: every page is public |
+| `access[].name` | none, required | What a page names: lowercase letters, digits and dashes |
+| `access[].label` | the name | What the editor shows |
+| `access[].dir` | the name | The level's directory in the site; not `tags` or `assets`, and not a name the theme's or the site's `static/` uses |
+| `access[].includes` | none | The levels whose pages this level gets as well, followed through: `vip` including `advanced` including `basic` gets the `basic` pages too |
+| `subscribe` | `subscribe` | The slug of the page the web server sends a reader without the level to.  Follows a rename of the page |
+
+A key `site.yaml` does not have, at the top or inside a level, is
+ignored, and every build says so: `scribe build` on its standard error,
+`scribe serve` in its log, when it starts and on every build.
 
 ### The editor under a path
 
@@ -400,7 +410,7 @@ drafts/<slug>.md` shows the same commits.
 **The slug is the file name.**  It follows the title until you type in
 the slug field yourself.  Changing it renames the page in one commit:
 the file moves, its assets move with it, the references to them in the
-body are rewritten, and `site.yaml`'s `nav` follows.
+body are rewritten, and `site.yaml`'s `nav` and `subscribe` follow.
 
 **Tags** are labels on a page, normalized like slugs (`Web Dev` becomes
 `web-dev`).  Each tag gets a page at `/tags/<tag>.html` when the theme

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -25,6 +26,16 @@ type Site struct {
 	Theme  string   `yaml:"theme,omitempty"`
 	Nav    []string `yaml:"nav,omitempty"`
 	Images Images   `yaml:"images,omitempty"`
+	// Access is the site's membership levels, in the order the editor
+	// offers them (scribe-content(5)).  None: every page is public.
+	Access []Level `yaml:"access,omitempty"`
+	// Subscribe is the slug of the page a reader without a page's level
+	// is sent to by the web server.  DefaultSubscribe when not given.
+	Subscribe string `yaml:"subscribe,omitempty"`
+	// Warnings are what Load found wrong but not fatal: the keys of
+	// site.yaml that scribe does not know, which are ignored.  The
+	// builder logs them on every build.
+	Warnings []string `yaml:"-" json:"-"`
 }
 
 // Images is how the pages' images are written into the site.
@@ -55,8 +66,17 @@ func Load(contentDir string) (Site, error) {
 	if err != nil {
 		return s, fmt.Errorf("config: %w", err)
 	}
-	if err := yaml.Unmarshal(b, &s); err != nil {
+	var doc yaml.Node
+	if err := yaml.Unmarshal(b, &doc); err != nil {
 		return s, fmt.Errorf("config: site.yaml: %w", err)
+	}
+	if err := doc.Decode(&s); err != nil {
+		return s, fmt.Errorf("config: site.yaml: %w", err)
+	}
+	// Unknown keys are reported, not refused: a site that carries one
+	// keeps building, and the log says what was ignored.
+	for _, k := range unknownKeys(&doc, reflect.TypeOf(s)) {
+		s.Warnings = append(s.Warnings, fmt.Sprintf("site.yaml: unknown key %q is ignored", k))
 	}
 	if s.Title == "" {
 		return s, errors.New("config: site.yaml: title is required")
@@ -68,7 +88,50 @@ func Load(contentDir string) (Site, error) {
 	if s.Language == "" {
 		s.Language = "en"
 	}
+	if err := s.checkAccess(); err != nil {
+		return s, fmt.Errorf("config: site.yaml: %w", err)
+	}
 	return s, nil
+}
+
+// RenameSubscribeSlug rewrites site.yaml's subscribe line when it names
+// the page being renamed, so a site's own subscribe page is not replaced
+// by the default one.  The rest of the file is left as it is.  It
+// reports whether the file changed.
+func RenameSubscribeSlug(contentDir, oldSlug, newSlug string) (bool, error) {
+	path := filepath.Join(contentDir, "site.yaml")
+	b, err := os.ReadFile(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return false, nil
+		}
+		return false, err
+	}
+	lines := strings.Split(string(b), "\n")
+	changed := false
+	for i, line := range lines {
+		if !strings.HasPrefix(line, "subscribe:") {
+			continue
+		}
+		value := strings.TrimSpace(strings.TrimPrefix(line, "subscribe:"))
+		comment := ""
+		if j := strings.Index(value, "#"); j >= 0 {
+			comment = " " + value[j:]
+			value = strings.TrimSpace(value[:j])
+		}
+		if strings.Trim(value, `"'`) != oldSlug {
+			continue
+		}
+		lines[i] = "subscribe: " + newSlug + comment
+		changed = true
+	}
+	if !changed {
+		return false, nil
+	}
+	if err := os.WriteFile(path, []byte(strings.Join(lines, "\n")), 0o644); err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 // RenameNavSlug rewrites a nav entry of site.yaml in place, so that a

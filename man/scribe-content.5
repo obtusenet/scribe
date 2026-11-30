@@ -125,6 +125,13 @@ nav:
   - about
 images:
   sizes: "(max-width: 760px) 100vw, 760px"
+access:
+  - name: basic
+    label: Basic members
+  - name: vip
+    label: VIP
+    includes: [basic]
+subscribe: join
 .Ed
 .Bl -tag -width Ds -compact
 .It Cm title
@@ -164,7 +171,71 @@ attribute of an HTML image: the browser reads it to choose among the
 sizes of the image.
 Defaults to
 .Cm 100vw .
+.It Cm access
+The membership levels of the site, in the order the editor offers
+them.
+A page that names a level in its own
+.Cm access
+is written into the level's directory of the site instead of its root,
+and the web server decides who may open the directory.
+Without levels every page is public.
+Each level has:
+.Bl -tag -width Ds -compact
+.It Cm name
+What a page names: lowercase letters, digits and dashes.
+Required, and unique.
+.It Cm label
+What the editor shows.
+Defaults to the name.
+.It Cm dir
+The level's directory in the site: one directory name, of lowercase
+letters, digits and dashes.
+Unique, and not
+.Pa tags
+or
+.Pa assets ,
+which are the builder's own.
+Defaults to the name.
+.It Cm includes
+The levels whose pages this level gets as well, followed through:
+when
+.Cm vip
+includes
+.Cm advanced
+and
+.Cm advanced
+includes
+.Cm basic ,
+a page for
+.Cm basic
+is written into all three directories.
+A name that is not a level, or levels that include each other in a
+circle, is an error.
 .El
+.Pp
+A level's directory shares the root of the site with the theme's and
+the site's
+.Pa static
+files, so give it a name they do not use.
+.It Cm subscribe
+The slug of the page a reader without a page's level is sent to.
+The web server sends the reader there; scribe does not serve the site.
+Defaults to
+.Cm subscribe .
+A page that is renamed takes this setting with it.
+.El
+.Pp
+A key that
+.Pa site.yaml
+does not have, at the top or inside a level, is ignored, and each build
+says so:
+.Xr scribe-build 8
+on its standard error, and
+.Xr scribe-serve 8
+in its log, when it starts and on every build.
+A misspelt
+.Cm includes ,
+for one, would otherwise quietly take pages away from a level.
 .Ss Image sizes
 An image of a page,
 .Pa assets/<slug>/<name>.<ext> ,

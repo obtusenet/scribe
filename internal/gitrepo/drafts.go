@@ -504,7 +504,13 @@ func (r *Repo) writeAs(slug, newSlug string, data []byte, action, user string) e
 		if err != nil {
 			return err
 		}
-		if navChanged {
+		// The subscribe page is named by slug too; renamed, the site
+		// would quietly fall back to the default one.
+		subChanged, err := config.RenameSubscribeSlug(r.dir, slug, newSlug)
+		if err != nil {
+			return err
+		}
+		if navChanged || subChanged {
 			if _, err := r.git("add", "--", "site.yaml"); err != nil {
 				return err
 			}

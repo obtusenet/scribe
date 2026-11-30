@@ -195,6 +195,31 @@ func TestDeleteRemovesBoth(t *testing.T) {
 	}
 }
 
+// Renaming the page site.yaml names as the subscribe page renames it
+// there too, in the same commit, so the site keeps its own page instead
+// of falling back to the default one.
+func TestRenameFollowsTheSubscribePage(t *testing.T) {
+	r := newRepo(t)
+	site := "title: T\noutput_dir: ../out\nsubscribe: join\n"
+	if err := os.WriteFile(filepath.Join(r.Dir(), "site.yaml"), []byte(site), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.CommitAll("alice", "site", false); err != nil {
+		t.Fatal(err)
+	}
+	draft(t, r, "join", "---\ntitle: Join\n---\n\nJoin us.\n")
+	if err := r.WriteAs("join", "members", []byte("---\ntitle: Join\n---\n\nJoin us.\n"), "rename", "alice"); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(filepath.Join(r.Dir(), "site.yaml"))
+	if !strings.Contains(string(b), "subscribe: members\n") {
+		t.Errorf("site.yaml:\n%s", b)
+	}
+	if status := gitOut(t, r.Dir(), "status", "--porcelain"); strings.TrimSpace(status) != "" {
+		t.Errorf("the rename left changes behind:\n%s", status)
+	}
+}
+
 // Deleting a page that the navigation names takes it out of the
 // navigation in the same commit, so the next build does not fail.
 func TestDeleteTakesThePageOutOfTheNav(t *testing.T) {

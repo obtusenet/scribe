@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"html/template"
 	"io"
+	"log"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -54,6 +55,11 @@ type tmplExec interface {
 	ExecuteTemplate(w io.Writer, name string, data any) error
 }
 
+// Warn reports what a build found wrong but not fatal, such as a key of
+// site.yaml scribe does not know.  The standard logger: stderr for
+// scribe build, the server's log under scribe serve.
+var Warn = log.Printf
+
 // Run builds the static site from contentDir into outDir. An empty outDir
 // falls back to output_dir in site.yaml. Output is written to a temp tree
 // and swapped atomically over outDir.
@@ -61,6 +67,9 @@ func Run(contentDir, outDir string) error {
 	site, err := config.Load(contentDir)
 	if err != nil {
 		return err
+	}
+	for _, w := range site.Warnings {
+		Warn("scribe: %s", w)
 	}
 	if outDir == "" {
 		outDir = site.OutputPath(contentDir)

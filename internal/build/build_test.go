@@ -120,6 +120,26 @@ func TestBuildFailsOnUnknownNavSlug(t *testing.T) {
 	}
 }
 
+// A key of site.yaml scribe does not know is logged on every build, and
+// the site is built all the same.
+func TestBuildWarnsOfUnknownKeys(t *testing.T) {
+	dir := t.TempDir()
+	copyTree(t, filepath.Join("testdata", "site"), dir)
+	p := filepath.Join(dir, "site.yaml")
+	if err := os.WriteFile(p, []byte("title: T\nbase_url: https://x.test\ntheme: test\ncolour: blue\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var warned []string
+	defer func(w func(string, ...any)) { Warn = w }(Warn)
+	Warn = func(format string, args ...any) { warned = append(warned, fmt.Sprintf(format, args...)) }
+	if err := Run(dir, filepath.Join(dir, "out")); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if len(warned) != 1 || !strings.Contains(warned[0], `unknown key "colour"`) {
+		t.Errorf("warned %q", warned)
+	}
+}
+
 func goldenFile(t *testing.T, out, name string) {
 	t.Helper()
 	got, err := os.ReadFile(filepath.Join(out, name))

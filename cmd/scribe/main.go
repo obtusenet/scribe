@@ -126,6 +126,13 @@ func main() {
 			}
 		}
 		resolved := resolveOut(cfg.Content, cfg.Out)
+		// Said at the start as well as on every build, so a key that is
+		// ignored shows before the first publish.
+		if site, err := config.Load(cfg.Content); err == nil {
+			for _, w := range site.Warnings {
+				log.Printf("scribe serve: %s", w)
+			}
+		}
 		srv.Hooks = hooks.New(cfg.Content, resolved, log.Default())
 		srv.Hooks.PreTimeout = cfg.Hooks.PreTimeout
 		if resolved != "" {
