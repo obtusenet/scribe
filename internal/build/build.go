@@ -43,12 +43,23 @@ var md = goldmark.New(
 
 const feedMaxItems = 20
 
-// PageView is the template-facing view of a page.
+// PageView is the template-facing view of a page, as seen from the tree
+// being written (levels.go).
 type PageView struct {
 	page.Frontmatter
-	Slug    string
+	Slug string
+	// URL is the page's address from the tree: /<slug>.html for a public
+	// page, /<dir>/<slug>.html for a members page (scribe-themes(5)).
+	URL     string
 	Content template.HTML
 }
+
+// pageURL is the url function of the templates: a page's address as
+// seen from the tree being written.
+func pageURL(p PageView) string { return p.URL }
+
+// rootTagURL is tagurl until a tree gives its own (templatesFor).
+func rootTagURL(tag string) string { return "/tags/" + tag + ".html" }
 
 // tmplExec abstracts html/template and text/template execution.
 type tmplExec interface {
@@ -94,35 +105,37 @@ func Run(contentDir, outDir string) error {
 	if err := checkIDs(pages); err != nil {
 		return err
 	}
+	// A page for a level the site does not have stops the build: built
+	// anyway, it would be public, or nowhere.
+	for _, p := range pages {
+		if err := site.CheckAccess(p.Frontmatter.Access); err != nil {
+			return fmt.Errorf("build: pages/%s.md: %w", p.Slug, err)
+		}
+	}
 	bySlug := map[string]page.Page{}
+	var live []page.Page
 	for _, p := range pages {
 		bySlug[p.Slug] = p
-	}
-
-	// Published pages, newest first.
-	var published []PageView
-	for _, p := range pages {
-		if !p.Frontmatter.Published {
-			continue
+		if p.Frontmatter.Published {
+			live = append(live, p)
 		}
-		published = append(published, toView(p, contentDir, site))
 	}
-	sort.SliceStable(published, func(i, j int) bool {
-		return published[i].Date.After(published[j].Date)
+	// Newest first, which every list the templates get keeps.
+	sort.SliceStable(live, func(i, j int) bool {
+		return live[i].Frontmatter.Date.After(live[j].Frontmatter.Date)
 	})
 
-	// Tag index pages: one page per tag, listing the pages that carry it.
-	byTag := map[string][]PageView{}
-	for _, pv := range published {
-		for _, t := range pv.Tags {
-			byTag[t] = append(byTag[t], pv)
+	// Nav slugs must reference an existing page; unpublished ones are skipped.
+	for _, slug := range site.Nav {
+		if _, ok := bySlug[slug]; !ok {
+			return fmt.Errorf("build: nav slug %q has no page", slug)
 		}
 	}
-	tags := make([]string, 0, len(byTag))
-	for t := range byTag {
-		tags = append(tags, t)
+	// The subscribe page is where the web server sends a reader who lacks
+	// a level, so a reader without one must be able to open it.
+	if p, ok := bySlug[site.Subscribe]; ok && len(site.Access) > 0 && p.Frontmatter.Access != nil {
+		return fmt.Errorf("build: pages/%s.md is the subscribe page (site.yaml subscribe), so it must be public: remove its access", p.Slug)
 	}
-	sort.Strings(tags)
 
 	tplHTML, err := loadHTMLTemplates(th.Templates())
 	if err != nil {
@@ -131,19 +144,6 @@ func Run(contentDir, outDir string) error {
 	tplXML, err := loadXMLTemplates(th.Templates())
 	if err != nil {
 		return err
-	}
-
-	// Nav slugs must reference an existing page; unpublished ones are skipped.
-	var nav []PageView
-	for _, slug := range site.Nav {
-		p, ok := bySlug[slug]
-		if !ok {
-			return fmt.Errorf("build: nav slug %q has no page", slug)
-		}
-		if !p.Frontmatter.Published {
-			continue
-		}
-		nav = append(nav, toView(p, contentDir, site))
 	}
 
 	tmp := outDir + ".tmp"
@@ -157,70 +157,36 @@ func Run(contentDir, outDir string) error {
 		return err
 	}
 
-	data := struct {
-		Site  config.Site
-		Pages []PageView
-		Nav   []PageView
-		Tags  []string
-	}{site, published, nav, tags}
-
-	for _, pv := range published {
-		name := pv.Frontmatter.Template
-		if name == "" {
-			name = "page"
-		}
-		if !th.HasType(name) {
-			return fmt.Errorf("build: page %q: theme %s has no page type %q", pv.Slug, th.Dir, name)
-		}
-		pd := struct {
-			Site config.Site
-			Page PageView
-			Nav  []PageView
-			Tags []string
-		}{site, pv, nav, tags}
-		if err := execTo(tplHTML, name, filepath.Join(tmp, pv.Slug+".html"), pd); err != nil {
+	b := &builder{site: site, th: th, contentDir: contentDir, tmp: tmp, live: live, bySlug: bySlug}
+	views := newViews(site, live)
+	var public tree
+	for _, v := range views {
+		t, err := b.tree(v, tplHTML)
+		if err != nil {
 			return err
 		}
-		if err := copyAssetDir(contentDir, tmp, pv.Slug, pv.Content); err != nil {
-			return err
+		if v.level == nil {
+			public = t
 		}
 	}
 
-	// Tag pages are optional: without a "tags" template they are skipped.
-	if len(tags) > 0 && tplHTML.Lookup("tags") != nil {
-		if err := os.MkdirAll(filepath.Join(tmp, "tags"), 0o755); err != nil {
-			return err
-		}
-		for _, tag := range tags {
-			td := struct {
-				Site  config.Site
-				Tag   string
-				Pages []PageView
-				Tags  []string
-				Nav   []PageView
-			}{site, tag, byTag[tag], tags, nav}
-			if err := execTo(tplHTML, "tags", filepath.Join(tmp, "tags", tag+".html"), td); err != nil {
-				return err
-			}
-		}
-	}
-
-	if err := execTo(tplHTML, "index", filepath.Join(tmp, "index.html"), data); err != nil {
-		return err
-	}
-
+	// The feed and the sitemap are the public site's: feed readers and
+	// crawlers cannot sign in, so a level has neither.
 	feedData := struct {
 		Site  config.Site
 		Items []PageView
-	}{site, published}
+	}{site, public.data.Pages}
 	if len(feedData.Items) > feedMaxItems {
 		feedData.Items = feedData.Items[:feedMaxItems]
 	}
 	if err := execTo(tplXML, "feed.xml.tmpl", filepath.Join(tmp, "feed.xml"), feedData); err != nil {
 		return err
 	}
+	if err := execTo(tplXML, "sitemap.xml.tmpl", filepath.Join(tmp, "sitemap.xml"), public.data); err != nil {
+		return err
+	}
 
-	if err := execTo(tplXML, "sitemap.xml.tmpl", filepath.Join(tmp, "sitemap.xml"), data); err != nil {
+	if err := b.subscribePage(views[0], public, tplHTML); err != nil {
 		return err
 	}
 
@@ -235,16 +201,6 @@ func Run(contentDir, outDir string) error {
 	}
 
 	return swap(outDir, tmp)
-}
-
-// toView renders a page for the templates; its images get the sizes
-// there are of them in contentDir (images.go).
-func toView(p page.Page, contentDir string, site config.Site) PageView {
-	return PageView{
-		Frontmatter: p.Frontmatter,
-		Slug:        p.Slug,
-		Content:     template.HTML(renderPage(p.Body, contentDir, p.Slug, site.Images.Sizes)),
-	}
 }
 
 // checkIDs refuses two live pages with one ID: an add-on keyed on it
@@ -318,7 +274,7 @@ func cdata(v any) string {
 }
 
 func loadHTMLTemplates(dir string) (*template.Template, error) {
-	t := template.New("").Funcs(template.FuncMap{"date": fmtDate})
+	t := template.New("").Funcs(template.FuncMap{"date": fmtDate, "url": pageURL, "tagurl": rootTagURL})
 	pat := filepath.Join(dir, "*.html")
 	matches, err := filepath.Glob(pat)
 	if err != nil {
@@ -346,6 +302,7 @@ func loadXMLTemplates(dir string) (*texttmpl.Template, error) {
 		"rfc822": fmtRFC822,
 		"esc":    xmlEsc,
 		"cdata":  cdata,
+		"url":    pageURL,
 	})
 	for _, name := range []string{"feed.xml.tmpl", "sitemap.xml.tmpl"} {
 		b, err := os.ReadFile(filepath.Join(dir, name))

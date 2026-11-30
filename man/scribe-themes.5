@@ -304,20 +304,56 @@ Every tag of the site, sorted.
 The tag of the page being rendered.
 .It .Items
 The feed items: the twenty most recent published pages.
+.It .Level
+The membership level being written, for a site with levels
+.Pq Xr scribe-content 5 :
+its
+.Va .Name ,
+.Va .Label
+and
+.Va .Dir .
+Empty for the public site, so
+.Ql {{with .Level}}{{.Label}}{{end}}
+shows a level's label on its pages only.
+.It .Levels
+Every level of the site, in the order
+.Pa site.yaml
+declares them; empty for a site with none.
+.It .Subscribe
+The address of the subscribe page, where the web server sends a reader
+who lacks a page's level; empty for a site with no levels.
 .El
+.Pp
+A site with levels is written as several trees: the public site at the
+root, and one directory per level.
+Each tree is rendered on its own, and what a template receives is as
+seen from it.
+In a level's tree,
+.Sq .Pages ,
+.Sq .Nav
+and
+.Sq .Tags
+hold the public pages and the level's own; in the public tree, the
+public pages only, and the feed and the sitemap never name a members
+page.
+Links to a page are written with
+.Cm url ,
+and to a tag with
+.Cm tagurl ,
+so that they point into the tree being written.
 .Pp
 Which of these a template receives depends on the template:
 .Bl -tag -width "feed.xml.tmpl" -compact
 .It Cm index
-.Sq .Site .Pages .Nav .Tags
+.Sq .Site .Pages .Nav .Tags .Level .Levels .Subscribe
 .It Cm page
-.Sq .Site .Page .Nav .Tags
+.Sq .Site .Page .Nav .Tags .Level .Levels .Subscribe
 .It Cm tags
-.Sq .Site .Tag .Pages .Tags .Nav
+.Sq .Site .Tag .Pages .Tags .Nav .Level .Levels .Subscribe
 .It Cm feed.xml.tmpl
 .Sq .Site .Items
 .It Cm sitemap.xml.tmpl
-.Sq .Site .Pages .Nav .Tags
+.Sq .Site .Pages .Nav .Tags .Level .Levels .Subscribe
 .El
 .Pp
 A page, and every entry in
@@ -331,6 +367,14 @@ has these fields:
 The title of the page.
 .It Va .Slug
 The slug of the page, which is also the name of the file it is written to.
+.It Va .URL
+The address of the page as seen from the tree being written:
+.Pa /<slug>.html
+for a public page,
+.Pa /<dir>/<slug>.html
+for a members page.
+.Cm url
+answers the same.
 .It Va .Published
 Whether the page is published.
 .It Va .Date
@@ -351,6 +395,9 @@ The page type, as the page's front matter says it: empty for
 unless the page spells it out.
 .It Va .Tags
 The tags of the page, as a list.
+.It Va .Access
+The membership levels the page is for, as its front matter says them;
+empty for a public page.
 .It Va .Content
 The body of the page, rendered from Markdown to HTML.
 .El
@@ -421,7 +468,7 @@ and an index that lists the pages with their tags:
 .Bd -literal -offset indent
 <ul>
 {{range .Pages}}<li>
-  <a href="/{{.Slug}}.html">{{.Title}}</a>
+  <a href="{{url .}}">{{.Title}}</a>
   <time datetime="{{date .Date}}">{{date .Date}}</time>
   {{if .Tags}}<span>{{range .Tags}}{{.}} {{end}}</span>{{end}}
 </li>
@@ -433,6 +480,24 @@ Besides the functions of Go's template packages, these are available:
 .It Cm date
 A date as
 .Ql YYYY-MM-DD .
+.It Cm url
+The address of a page as seen from the tree being written, as its
+.Va .URL :
+.Ql {{url .}}
+in a
+.Cm range
+over
+.Sq .Pages .
+A theme that writes
+.Ql /{{.Slug}}.html
+instead builds, and its links are right on a site with no levels.
+.It Cm tagurl
+The address of a tag's page in the tree being written:
+.Pa /tags/<tag>.html ,
+or
+.Pa /<dir>/tags/<tag>.html
+in a level's.
+HTML templates only.
 .It Cm rfc822
 A date in the format the RSS feed uses:
 .Ql Mon, 02 Jan 2006 15:04:05 GMT .

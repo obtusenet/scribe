@@ -93,26 +93,50 @@ func imageSizes(dir, urlPrefix, name string) []string {
 // renderPage renders a page's Markdown as renderMD does, with srcset
 // and sizes on each of its images that has sizes in contentDir.
 func renderPage(body, contentDir, slug, sizesAttr string) string {
+	return renderIn(body, contentDir, slug, sizesAttr, nil)
+}
+
+// renderIn renders a page as seen from a tree of the site (levels.go):
+// links to the site's pages go to their address there, and the page's
+// own files are addressed where that tree has them, so a members page's
+// images are in its level's directory and never at the root.  A nil
+// view leaves the links and the files' addresses as they are written.
+// The Markdown is never changed; only the HTML that is written.
+func renderIn(body, contentDir, slug, sizesAttr string, v *view) string {
 	src := []byte(body)
 	doc := md.Parser().Parse(text.NewReader(src))
 	prefix := "/assets/" + slug + "/"
+	to := prefix
+	if v != nil {
+		to = v.assets(slug)
+	}
 	dir := filepath.Join(contentDir, "assets", slug)
 	if sizesAttr == "" {
 		sizesAttr = DefaultImageSizes
 	}
 	_ = ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
-		img, ok := n.(*ast.Image)
-		if !entering || !ok {
+		if !entering {
 			return ast.WalkContinue, nil
 		}
-		dest := string(img.Destination)
-		name := strings.TrimPrefix(dest, prefix)
-		if name == dest || strings.ContainsAny(name, "/?#") {
-			return ast.WalkContinue, nil
-		}
-		if set := imageSizes(dir, prefix, name); len(set) > 0 {
-			img.SetAttributeString("srcset", []byte(strings.Join(set, ", ")))
-			img.SetAttributeString("sizes", []byte(sizesAttr))
+		switch n := n.(type) {
+		case *ast.Link:
+			dest := string(n.Destination)
+			if strings.HasPrefix(dest, prefix) {
+				n.Destination = []byte(to + strings.TrimPrefix(dest, prefix))
+			} else if v != nil {
+				n.Destination = []byte(v.link(dest))
+			}
+		case *ast.Image:
+			dest := string(n.Destination)
+			name := strings.TrimPrefix(dest, prefix)
+			if name == dest || strings.ContainsAny(name, "/?#") {
+				return ast.WalkContinue, nil
+			}
+			n.Destination = []byte(to + name)
+			if set := imageSizes(dir, to, name); len(set) > 0 {
+				n.SetAttributeString("srcset", []byte(strings.Join(set, ", ")))
+				n.SetAttributeString("sizes", []byte(sizesAttr))
+			}
 		}
 		return ast.WalkContinue, nil
 	})

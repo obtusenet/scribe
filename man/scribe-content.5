@@ -297,6 +297,61 @@ The assets of a page are shared by both versions: they live in
 .Pa assets/<slug>
 and the names carry a hash, so a file never changes under a name.
 Only the assets that the published pages refer to are copied to the site.
+.Sh MEMBERS PAGES
+A site whose
+.Pa site.yaml
+declares levels has pages for members: a page whose
+.Cm access
+names a level.
+A public page is written once, at the root of the site.
+A members page is written into the directory of each level it reaches
+(its own levels, and every level that includes one of them), and never
+at the root:
+.Bd -literal -offset indent
+site/
+├── index.html, feed.xml,    the public pages only
+│   sitemap.xml, tags/
+├── <slug>.html              a public page
+├── assets/<slug>/           its files
+├── subscribe.html           where a reader without the level is sent
+└── <dir>/                   one per level
+    ├── index.html, tags/    the public pages and the level's own
+    ├── <slug>.html          a page the level has
+    └── assets/<slug>/       its files
+.Ed
+.Pp
+Each copy is written as seen from its level.
+A link in the text to a page of the site,
+.Pa /<slug>.html ,
+goes to the page where it is: at the root for a public page; in the
+level's directory when the level has it; otherwise in the directory of
+the first of the page's levels, where the web server sends a reader
+who lacks the level to the subscribe page.
+A members page's own files are copied into each level's directory with
+it, and its images and links to them point there, so they are never on
+the public site.
+The Markdown is not changed; only the HTML that is written.
+Every copy has the page's
+.Cm id .
+.Pp
+The public index, tag pages, feed and sitemap list the public pages
+only.
+A level has its own index and tag pages, and no feed or sitemap: feed
+readers and crawlers cannot sign in.
+.Pp
+The subscribe page is the page named by
+.Cm subscribe
+in
+.Pa site.yaml .
+When no published page has that slug, the builder writes one through
+the theme's
+.Cm page
+template, saying the page is for members of another level; publishing
+a page of that slug replaces it.
+It must be public: a members page by that slug stops the build.
+.Pp
+Who may open a level's directory is the web server's to decide, not
+scribe's: scribe does not serve the site.
 .Sh THE PUBLISHED TAG
 When a page is published, a git tag named
 .Pa published/<slug>

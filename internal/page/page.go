@@ -53,10 +53,10 @@ type Frontmatter struct {
 	// gives a page once and never changes.  Add-ons
 	// such as comments key on it: it survives renames, restores and
 	// republishing.  Empty for a page that has not been given one yet.
-	ID          string   `yaml:"id,omitempty" json:"id,omitempty"`
-	Description string   `yaml:"description,omitempty" json:"description,omitempty"`
-	Author      string   `yaml:"author,omitempty" json:"author,omitempty"`
-	Template    string   `yaml:"template,omitempty" json:"template,omitempty"`
+	ID          string `yaml:"id,omitempty" json:"id,omitempty"`
+	Description string `yaml:"description,omitempty" json:"description,omitempty"`
+	Author      string `yaml:"author,omitempty" json:"author,omitempty"`
+	Template    string `yaml:"template,omitempty" json:"template,omitempty"`
 	// Access names the membership levels of site.yaml the page is for.
 	// Absent is a public page.  Which names are levels is the site's
 	// business (config.Site.CheckAccess); the page checks only their
