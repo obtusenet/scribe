@@ -12,7 +12,7 @@
 {{template "archive" .Pages}}
 {{with .Tags}}<nav class="topics" aria-label="Topics">
   <h2>Topics</h2>
-  <ul>{{range .}}<li><a href="/tags/{{.}}.html">{{.}}</a></li>{{end}}</ul>
+  <ul>{{range .}}<li><a href="{{tagurl .}}">{{.}}</a></li>{{end}}</ul>
 </nav>{{end}}
 </main>
 {{template "footer" .}}

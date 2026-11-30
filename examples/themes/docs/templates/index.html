@@ -21,7 +21,7 @@
 <header class="doc-head"><h1>{{.Site.Title}}</h1></header>
 {{with .Nav}}<ol class="chapters-list">
 {{- range .}}
-  <li><a href="/{{.Slug}}.html">{{template "name" .}}</a>{{with .Description}}<p>{{.}}</p>{{end}}</li>
+  <li><a href="{{url .}}">{{template "name" .}}</a>{{with .Description}}<p>{{.}}</p>{{end}}</li>
 {{- end}}
 </ol>{{else}}<p class="none">Nothing is in the nav yet. List the pages of the manual, in order, under nav: in site.yaml.</p>{{end}}
 
@@ -32,14 +32,14 @@
 <h2>Other pages</h2>
 <ul>
 {{- range $p := .Pages}}{{$in := false}}{{range $.Nav}}{{if eq .Slug $p.Slug}}{{$in = true}}{{end}}{{end}}{{if not $in}}
-  <li><a href="/{{$p.Slug}}.html">{{template "name" $p}}</a>{{with $p.Description}} <span>{{.}}</span>{{end}}</li>
+  <li><a href="{{url $p}}">{{template "name" $p}}</a>{{with $p.Description}} <span>{{.}}</span>{{end}}</li>
 {{- end}}{{end}}
 </ul>
 </section>{{end}}
 
 {{with .Tags}}<section class="others">
 <h2>Topics</h2>
-<p class="topics">{{range $i, $t := .}}{{if $i}}, {{end}}<a href="/tags/{{$t}}.html">{{$t}}</a>{{end}}</p>
+<p class="topics">{{range $i, $t := .}}{{if $i}}, {{end}}<a href="{{tagurl $t}}">{{$t}}</a>{{end}}</p>
 </section>{{end}}
 </article>
 </main>

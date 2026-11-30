@@ -15,7 +15,7 @@
 {{template "archive" .Pages}}
 {{if gt (len .Tags) 1}}<nav class="topics" aria-label="Topics">
   <h2>Other topics</h2>
-  <ul>{{range .Tags}}{{if ne . $.Tag}}<li><a href="/tags/{{.}}.html">{{.}}</a></li>{{end}}{{end}}</ul>
+  <ul>{{range .Tags}}{{if ne . $.Tag}}<li><a href="{{tagurl .}}">{{.}}</a></li>{{end}}{{end}}</ul>
 </nav>{{end}}
 </main>
 {{template "footer" .}}

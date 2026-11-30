@@ -341,6 +341,14 @@ Links to a page are written with
 and to a tag with
 .Cm tagurl ,
 so that they point into the tree being written.
+The themes that come with scribe link their front page, and name the
+level, the same way:
+.Bd -literal -offset indent
+{{define "home"}}{{with .Level}}/{{.Dir}}/{{else}}/{{end}}{{end}}
+
+<a href="{{template "home" .}}">{{.Site.Title}}
+  {{- with .Level}} <span class="level">{{.Label}}</span>{{end}}</a>
+.Ed
 .Pp
 Which of these a template receives depends on the template:
 .Bl -tag -width "feed.xml.tmpl" -compact

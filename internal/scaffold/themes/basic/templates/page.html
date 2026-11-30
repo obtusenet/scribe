@@ -18,7 +18,7 @@
 </p>{{end}}
 {{.Page.Content}}
 {{with .Page.Tags}}<p class="tags">
-{{range .}}<a href="/tags/{{.}}.html">{{.}}</a>
+{{range .}}<a href="{{tagurl .}}">{{.}}</a>
 {{end}}</p>{{end}}
 </article>
 </main>

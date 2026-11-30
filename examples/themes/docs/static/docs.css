@@ -70,6 +70,8 @@ a { color: var(--ochre); text-underline-offset: .15em; }
   border-bottom: 1px solid var(--rule);
 }
 .manual { font-weight: 700; font-size: 1.1rem; color: var(--ink); text-decoration: none; }
+/* The level a members page is for, after the manual's name. */
+.manual .level { font-weight: 400; font-size: .9rem; color: var(--quiet); }
 /* The colour scheme button: an icon and the scheme's name.  It is
  * hidden until the script has filled it, so [hidden] must win over the
  * display below. */

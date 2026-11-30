@@ -32,6 +32,8 @@ header.site {
   padding: 2rem 0 1rem; border-bottom: 1px solid var(--rule);
 }
 header.site .brand { font-weight: 700; color: var(--fg); text-decoration: none; }
+/* The level a members page is for, beside the site's name. */
+header.site .level { font-weight: 400; font-size: .85em; color: var(--muted); }
 header.site nav { display: flex; flex-wrap: wrap; gap: .25rem 1rem; }
 header.site nav a { color: var(--muted); text-decoration: none; }
 header.site nav a:hover { color: var(--accent); }

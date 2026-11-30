@@ -11,7 +11,7 @@
 <h1>{{.Site.Title}}</h1>
 {{template "list" .Pages}}
 {{with .Tags}}<p class="tags">
-{{range .}}<a href="/tags/{{.}}.html">{{.}}</a>
+{{range .}}<a href="{{tagurl .}}">{{.}}</a>
 {{end}}</p>{{end}}
 </main>
 {{template "footer" .}}

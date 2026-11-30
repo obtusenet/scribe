@@ -87,6 +87,8 @@ a:hover { text-decoration-thickness: 2px; }
   padding: 3rem 0 2.5rem;
 }
 .masthead nav { grid-column: 1 / -1; }
+/* The level a members page is for, after the site's name. */
+.site-name .level { font: normal .85rem var(--sans); letter-spacing: 0; color: var(--quiet); }
 .site-name {
   font-size: 1.5rem; font-style: italic; letter-spacing: -.01em;
   color: var(--ink); text-decoration: none;

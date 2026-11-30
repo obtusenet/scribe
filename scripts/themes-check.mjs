@@ -104,9 +104,19 @@ for (const theme of fs.readdirSync(sites).sort()) {
   if (!fs.existsSync(path.join(root, 'index.html'))) continue
   const server = await serve(root)
   const origin = `http://127.0.0.1:${server.address().port}`
+  // <theme>-levels is the sample site with membership levels: the
+  // survey is a page for basic members, in basic/ and not at the root.
+  const base = theme.replace(/-levels$/, '')
+  const levels = base !== theme
+  const survey = levels ? 'basic/harbour-survey.html' : 'harbour-survey.html'
   const pages = ['index.html', ...fs.readdirSync(root).filter((f) => f.endsWith('.html') && f !== 'index.html').sort()]
   const tagDir = path.join(root, 'tags')
   if (fs.existsSync(tagDir)) pages.push('tags/' + fs.readdirSync(tagDir).sort()[0])
+  if (levels) {
+    pages.push('basic/index.html', survey)
+    const levelTags = path.join(root, 'basic', 'tags')
+    if (fs.existsSync(levelTags)) pages.push('basic/tags/' + fs.readdirSync(levelTags).sort()[0])
+  }
   console.log(`${theme}: ${pages.length} pages`)
 
   for (const scheme of ['light', 'dark']) {
@@ -127,7 +137,7 @@ for (const theme of fs.readdirSync(sites).sort()) {
         if (shots) {
           const dir = path.join(shots, theme)
           fs.mkdirSync(dir, { recursive: true })
-          await page.screenshot({ path: path.join(dir, `${p.replace('/', '-')}-${width}-${scheme}.png`), fullPage: true })
+          await page.screenshot({ path: path.join(dir, `${p.replaceAll('/', '-')}-${width}-${scheme}.png`), fullPage: true })
         }
       }
       await ctx.close()
@@ -140,7 +150,7 @@ for (const theme of fs.readdirSync(sites).sort()) {
     const page = await ctx.newPage()
     await page.goto(`${origin}/index.html`)
     const toggle = page.locator('[data-theme-toggle]')
-    if (theme === 'basic') {
+    if (base === 'basic') {
       // basic follows the system only.
       if (await toggle.count()) fail('basic: has a toggle')
     } else if (!(await toggle.isVisible())) {
@@ -163,7 +173,7 @@ for (const theme of fs.readdirSync(sites).sort()) {
     // Printed.
     if (shots) {
       await page.emulateMedia({ media: 'print' })
-      await page.goto(`${origin}/harbour-survey.html`)
+      await page.goto(`${origin}/${survey}`)
       await page.screenshot({ path: path.join(shots, theme, 'print-harbour-survey.png'), fullPage: true })
     }
     await ctx.close()
@@ -172,7 +182,7 @@ for (const theme of fs.readdirSync(sites).sort()) {
   // The search box: hidden while the site has no index (checked above
   // with JavaScript off, and here with it on), shown and working once
   // the post-build-search-index hook has written one.
-  if (theme !== 'basic') {
+  if (base !== 'basic') {
     const ctx = await browser.newContext()
     const page = await ctx.newPage()
     await page.goto(`${origin}/index.html`)
@@ -200,7 +210,7 @@ for (const theme of fs.readdirSync(sites).sort()) {
   {
     const ctx = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 360, height: 740 } })
     const page = await ctx.newPage()
-    for (const p of ['index.html', 'harbour-survey.html']) {
+    for (const p of ['index.html', survey]) {
       await page.goto(`${origin}/${p}`)
       const text = await page.evaluate(() => document.body.innerText.length)
       if (text < 100) fail(`${theme} ${p}: almost empty without JavaScript`)

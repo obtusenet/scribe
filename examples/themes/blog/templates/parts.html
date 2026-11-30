@@ -14,12 +14,16 @@
 {{/* A page's name: its title, or its slug when it has none. */}}
 {{define "name"}}{{if .Title}}{{.Title}}{{else}}{{.Slug}}{{end}}{{end}}
 
+{{/* The front page of the tree being written: the site's, or a
+     membership level's (scribe-themes(5)). */}}
+{{define "home"}}{{with .Level}}/{{.Dir}}/{{else}}/{{end}}{{end}}
+
 {{define "masthead"}}<a class="skip" href="#main">Skip to the content</a>
 <header class="masthead">
-  <a class="site-name" href="/">{{.Site.Title}}</a>
+  <a class="site-name" href="{{template "home" .}}">{{.Site.Title}}{{with .Level}} <span class="level">{{.Label}}</span>{{end}}</a>
   <button type="button" class="scheme" data-theme-toggle hidden>Auto</button>
   {{with .Nav}}<nav aria-label="Site">
-    {{range .}}<a href="/{{.Slug}}.html">{{template "name" .}}</a>
+    {{range .}}<a href="{{url .}}">{{template "name" .}}</a>
     {{end}}</nav>{{end}}
 </header>{{end}}
 
@@ -42,7 +46,7 @@
 <li class="year"><h2>{{if $y}}{{$y}}{{else}}Undated{{end}}</h2></li>
 {{- end}}
 <li class="entry">
-  <a href="/{{.Slug}}.html">{{template "name" .}}</a>
+  <a href="{{url .}}">{{template "name" .}}</a>
   {{- if not .Date.IsZero}} <time datetime="{{date .Date}}">{{.Date.Format "2 Jan"}}</time>{{end}}
   {{- with .Description}}<p>{{.}}</p>{{end}}
 </li>
@@ -73,7 +77,7 @@
   {{- with .Page.Tags}}
   <footer class="filed">
     <span>Filed under</span>
-    <ul>{{range .}}<li><a href="/tags/{{.}}.html">{{.}}</a></li>{{end}}</ul>
+    <ul>{{range .}}<li><a href="{{tagurl .}}">{{.}}</a></li>{{end}}</ul>
   </footer>
   {{- end}}
 </article>{{end}}

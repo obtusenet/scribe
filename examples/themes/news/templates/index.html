@@ -13,7 +13,7 @@
 <article class="lead">
   <div class="lead-text">
     {{template "section" $p}}
-    <h2><a href="/{{$p.Slug}}.html">{{template "name" $p}}</a></h2>
+    <h2><a href="{{url $p}}">{{template "name" $p}}</a></h2>
     {{with $p.Description}}<p class="dek">{{.}}</p>{{end}}
     {{template "byline" $p}}
   </div>

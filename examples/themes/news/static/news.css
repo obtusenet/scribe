@@ -90,6 +90,8 @@ h1, h2, h3 { font-weight: 700; line-height: 1.05; letter-spacing: -.01em; text-w
   font-weight: 700; letter-spacing: -.02em; line-height: 1;
   font-size: clamp(2rem, 1rem + 5vw, 3.75rem);
 }
+/* The level a members page is for, after the paper's name. */
+.paper .level { font-size: .35em; font-weight: 600; letter-spacing: 0; vertical-align: middle; }
 /* The colour scheme button: an icon and the scheme's name.  It is
  * hidden until the script has filled it, so [hidden] must win over the
  * display below. */

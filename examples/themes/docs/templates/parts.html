@@ -17,9 +17,13 @@
 {{/* A page's name: its title, or its slug when it has none. */}}
 {{define "name"}}{{if .Title}}{{.Title}}{{else}}{{.Slug}}{{end}}{{end}}
 
+{{/* The front page of the tree being written: the site's, or a
+     membership level's (scribe-themes(5)). */}}
+{{define "home"}}{{with .Level}}/{{.Dir}}/{{else}}/{{end}}{{end}}
+
 {{define "topbar"}}<a class="skip" href="#main">Skip to the content</a>
 <header class="topbar">
-  <a class="manual" href="/">{{.Site.Title}}</a>
+  <a class="manual" href="{{template "home" .}}">{{.Site.Title}}{{with .Level}} <span class="level">{{.Label}}</span>{{end}}</a>
   <button type="button" class="scheme" data-theme-toggle hidden>Auto</button>
 </header>{{end}}
 
@@ -27,23 +31,23 @@
      a document, one for the contents page, and one for a tag page, which
      is neither.  The last two have no .Page. */}}
 {{define "navlist"}}<ol class="navlist">
-  <li><a href="/">Contents</a></li>
+  <li><a href="{{template "home" .}}">Contents</a></li>
   {{- range .Nav}}
-  <li><a href="/{{.Slug}}.html"{{if eq .Slug $.Page.Slug}} aria-current="page"{{end}}>{{template "name" .}}</a></li>
+  <li><a href="{{url .}}"{{if eq .Slug $.Page.Slug}} aria-current="page"{{end}}>{{template "name" .}}</a></li>
   {{- end}}
 </ol>{{end}}
 
 {{define "navlist-contents"}}<ol class="navlist">
-  <li><a href="/" aria-current="page">Contents</a></li>
+  <li><a href="{{template "home" .}}" aria-current="page">Contents</a></li>
   {{- range .Nav}}
-  <li><a href="/{{.Slug}}.html">{{template "name" .}}</a></li>
+  <li><a href="{{url .}}">{{template "name" .}}</a></li>
   {{- end}}
 </ol>{{end}}
 
 {{define "navlist-other"}}<ol class="navlist">
-  <li><a href="/">Contents</a></li>
+  <li><a href="{{template "home" .}}">Contents</a></li>
   {{- range .Nav}}
-  <li><a href="/{{.Slug}}.html">{{template "name" .}}</a></li>
+  <li><a href="{{url .}}">{{template "name" .}}</a></li>
   {{- end}}
 </ol>{{end}}
 
@@ -75,8 +79,8 @@
 {{- end}}
 {{- if not $found}}{{$prev = false}}{{end}}
 {{- if or $prev $next}}<nav class="prevnext" aria-label="Previous and next">
-  {{- with $prev}}<a class="prev" href="/{{.Slug}}.html"><span>Previous</span> {{template "name" .}}</a>{{end}}
-  {{- with $next}}<a class="next" href="/{{.Slug}}.html"><span>Next</span> {{template "name" .}}</a>{{end}}
+  {{- with $prev}}<a class="prev" href="{{url .}}"><span>Previous</span> {{template "name" .}}</a>{{end}}
+  {{- with $next}}<a class="next" href="{{url .}}"><span>Next</span> {{template "name" .}}</a>{{end}}
 </nav>{{end}}{{end}}
 
 {{/* The heading of a document. */}}
@@ -89,7 +93,7 @@
 {{define "docfoot"}}{{if or (not .Page.Updated.IsZero) .Page.Author .Page.Tags}}<footer class="doc-foot">
   {{- if not .Page.Updated.IsZero}}<p>Last changed <time datetime="{{date .Page.Updated}}">{{.Page.Updated.Format "2 January 2006"}}</time>{{with .Page.Author}} by {{.}}{{end}}.</p>
   {{- else}}{{with .Page.Author}}<p>Written by {{.}}.</p>{{end}}{{end}}
-  {{- with .Page.Tags}}<p>Topics: {{range $i, $t := .}}{{if $i}}, {{end}}<a href="/tags/{{$t}}.html">{{$t}}</a>{{end}}.</p>{{end}}
+  {{- with .Page.Tags}}<p>Topics: {{range $i, $t := .}}{{if $i}}, {{end}}<a href="{{tagurl $t}}">{{$t}}</a>{{end}}.</p>{{end}}
 </footer>{{end}}{{end}}
 
 {{define "footer"}}<footer class="site-foot">

@@ -90,9 +90,10 @@ make themes-check   # every shipped theme in a headless browser
 `make e2e` builds the binary first, works in a temporary directory on a
 free port, and cleans up after itself.
 
-`make themes-check` builds a sample site with each shipped theme and
-opens every page at a phone's, a tablet's and a desktop's width, light
-and dark.  It fails on sideways scrolling, a request to another site,
+`make themes-check` builds a sample site with each shipped theme, and
+again with membership levels (`<theme>-levels`, where the harbour
+survey is a page for basic members), and opens every page at a phone's,
+a tablet's and a desktop's width, light and dark.  It fails on sideways scrolling, a request to another site,
 low contrast, a broken colour scheme toggle, or a page that needs
 JavaScript to be read.  It needs node and Playwright, which scribe does
 not depend on: set `PLAYWRIGHT` to Playwright's `index.mjs`.
