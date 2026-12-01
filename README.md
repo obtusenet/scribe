@@ -650,6 +650,12 @@ commit is in the service's log, as `api: <action> <slug>: ...`:
 
 ## Upgrading
 
+- **To 0.25.1 (faster builds):** a file the live site already has
+  unchanged is hard-linked from it instead of copied, so a publish no
+  longer copies every image again.  The first build after the upgrade
+  still copies them all.  A `post-build` hook that changes a file of the
+  site should write a new file and rename it over, not write into it
+  (`scribe-hooks(8)`).
 - **To 0.25.0 (videos):** an image whose address is a YouTube or
   Vimeo video is now a video.  A site's own copy of a shipped theme shows
   it as a link until `static/site-video.js` and the theme's

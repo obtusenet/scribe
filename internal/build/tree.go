@@ -23,6 +23,7 @@ type builder struct {
 	tmp        string
 	live       []page.Page // the published pages, newest first
 	bySlug     map[string]page.Page
+	cp         copier // puts files into tmp
 }
 
 // indexData is what index.html and sitemap.xml.tmpl receive.
@@ -151,7 +152,7 @@ func (b *builder) tree(v *view, base *template.Template) (tree, error) {
 		if err := execTo(tpl, name, filepath.Join(dir, pv.Slug+".html"), pd); err != nil {
 			return tree{}, err
 		}
-		if err := copyAssetDir(b.contentDir, dir, pv.Slug, pv.Content); err != nil {
+		if err := b.cp.assetDir(b.contentDir, dir, pv.Slug, pv.Content); err != nil {
 			return tree{}, err
 		}
 	}

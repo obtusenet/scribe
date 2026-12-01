@@ -88,6 +88,9 @@ The site was built.
 This one is also fired by
 .Xr scribe-build 8 ,
 which prints a failure and still succeeds.
+A file of the site may be a hard link to the same file of the
+previous site: a hook that changes one replaces it (writes a new file
+and renames it over), rather than writing into it.
 .El
 .Sh ENVIRONMENT
 .Bl -tag -width Ds

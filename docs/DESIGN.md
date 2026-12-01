@@ -211,6 +211,17 @@ the next build renames what is left of `.old` (or of a stuck `.tmp`)
 to `.stale-…` beside it, names it in a warning, and carries on.
 Deleting it is left to the administrator.
 
+Every file of the site is written on every build, but a file the live
+site already has unchanged (the same size and modification time as its
+source) is hard-linked from it rather than copied: a site's images are
+most of its bytes, and copying them again made each publish of a site
+with a few hundred megabytes of them take a minute.  A copy is given
+its source's time so that the next build finds it.  The links are only
+between the live site and the new one, never into the content
+repository, so nothing done to the site's files changes the
+repository's; and the builder replaces a file in the new tree, never
+writes into it, since it may be linked to the site being served.
+
 The site is served from disk by the proxy, never by scribe.
 The editor serves uploads with a sandbox `Content-Security-Policy`,
 because an SVG can carry script; the proxy examples give the site's

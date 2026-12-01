@@ -183,7 +183,13 @@ func Run(contentDir, outDir string) error {
 		return err
 	}
 
-	b := &builder{site: site, th: th, contentDir: contentDir, tmp: tmp, live: live, bySlug: bySlug}
+	// Files the live site already has, unchanged, are linked from it
+	// rather than copied (copier).
+	cp := copier{tmp: tmp}
+	if st, err := os.Stat(outDir); err == nil && st.IsDir() {
+		cp.live = outDir
+	}
+	b := &builder{site: site, th: th, contentDir: contentDir, tmp: tmp, live: live, bySlug: bySlug, cp: cp}
 	views := newViews(site, live)
 	var public tree
 	for _, v := range views {
@@ -219,10 +225,10 @@ func Run(contentDir, outDir string) error {
 	// The theme's static files (css, js, images) are copied to the
 	// output root, and then the site's own static/ over them: a file the
 	// site has (robots.txt, a favicon) wins.
-	if err := copyDir(th.Static(), tmp); err != nil {
+	if err := cp.dir(th.Static(), tmp); err != nil {
 		return err
 	}
-	if err := copyDir(filepath.Join(contentDir, "static"), tmp); err != nil {
+	if err := cp.dir(filepath.Join(contentDir, "static"), tmp); err != nil {
 		return err
 	}
 
@@ -351,17 +357,21 @@ func execTo(t tmplExec, name, path string, data any) error {
 	if err := t.ExecuteTemplate(&buf, name, data); err != nil {
 		return fmt.Errorf("build: execute %s: %w", name, err)
 	}
+	// Replaced, never written into: see copier.file.
+	if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+		return err
+	}
 	return os.WriteFile(path, buf.Bytes(), 0o644)
 }
 
-// copyAssetDir copies the files of a page's assets directory that the
+// assetDir copies the files of a page's assets directory that the
 // page actually refers to.
 //
 // The assets of a page are shared with its draft: a file uploaded while
 // the page is being written lives in the same directory.  Copying the
 // whole directory would put a draft's uploads on the published site, so
 // only what the published page refers to is copied.
-func copyAssetDir(contentDir, tmp, slug string, content template.HTML) error {
+func (c copier) assetDir(contentDir, tmp, slug string, content template.HTML) error {
 	src := filepath.Join(contentDir, "assets", slug)
 	st, err := os.Stat(src)
 	if err != nil {
@@ -391,64 +401,11 @@ func copyAssetDir(contentDir, tmp, slug string, content template.HTML) error {
 		if err := os.MkdirAll(filepath.Dir(to), 0o755); err != nil {
 			return err
 		}
-		if err := copyFile(from, to); err != nil {
+		if err := c.file(from, to); err != nil {
 			return err
 		}
 	}
 	return nil
-}
-
-// copyDir copies a directory tree recursively. A missing source is a no-op.
-func copyDir(src, dst string) error {
-	st, err := os.Stat(src)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return nil
-		}
-		return err
-	}
-	if !st.IsDir() {
-		return copyFile(src, dst)
-	}
-	return filepath.Walk(src, func(p string, info os.FileInfo, err error) error {
-		if err != nil {
-			return err
-		}
-		rel, err := filepath.Rel(src, p)
-		if err != nil {
-			return err
-		}
-		target := filepath.Join(dst, rel)
-		if info.IsDir() {
-			return os.MkdirAll(target, 0o755)
-		}
-		// A .gitkeep only keeps an empty directory in git; the site
-		// has no use for it.  Other dot files (.well-known/) are copied.
-		if info.Name() == ".gitkeep" {
-			return nil
-		}
-		return copyFile(p, target)
-	})
-}
-
-func copyFile(src, dst string) error {
-	in, err := os.Open(src)
-	if err != nil {
-		return err
-	}
-	defer in.Close()
-	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
-		return err
-	}
-	out, err := os.Create(dst)
-	if err != nil {
-		return err
-	}
-	if _, err := io.Copy(out, in); err != nil {
-		out.Close()
-		return err
-	}
-	return out.Close()
 }
 
 // checkOutDir refuses an output directory that the build would destroy

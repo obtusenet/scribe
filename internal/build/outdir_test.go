@@ -14,7 +14,7 @@ import (
 func copySite(t *testing.T) string {
 	t.Helper()
 	dst := filepath.Join(t.TempDir(), "content")
-	if err := copyDir(filepath.Join("testdata", "site"), dst); err != nil {
+	if err := (copier{tmp: dst}).dir(filepath.Join("testdata", "site"), dst); err != nil {
 		t.Fatal(err)
 	}
 	return dst
