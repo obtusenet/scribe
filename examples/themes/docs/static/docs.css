@@ -84,6 +84,8 @@ a { color: var(--ochre); text-underline-offset: .15em; }
   padding: .15rem .6rem; cursor: pointer;
 }
 .scheme:hover { color: var(--ink); border-color: var(--quiet); }
+/* The member's account page, at the right of the bar. */
+.topbar .account { margin-left: auto; font-size: .9rem; }
 
 /* The frame: sidebar, page, and the table of contents beside it. */
 .frame { flex: 1; display: block; }
@@ -246,6 +248,37 @@ ol.chapters-list a::before { content: counter(page) "  "; color: var(--ochre); f
 @media (prefers-reduced-motion: no-preference) {
   html { scroll-behavior: smooth; }
 }
+
+/* Membership: what site-members.js writes on the pages site.yaml's
+ * membership names (scribe-membership(7)).  Buttons and fields take the
+ * text's colour, so they keep its contrast in every scheme. */
+.membership { margin: 2rem 0; padding-top: 1rem; border-top: 1px solid var(--rule); }
+.membership h2 { font-size: 1.15rem; margin: 1.5rem 0 .5rem; }
+.membership fieldset { border: 0; margin: 1rem 0; padding: 0; min-width: 0; }
+.membership legend { font-weight: 600; padding: 0; }
+.membership label { margin-left: .4em; }
+.membership label[for="membership-name"] { display: block; margin: 0; }
+.membership input[type="text"] {
+  width: 100%; max-width: 24rem; margin-top: .3rem; padding: .45rem .55rem;
+  font: inherit; color: inherit; background: var(--paper);
+  border: 1px solid var(--quiet); border-radius: 4px;
+}
+.membership input[type="checkbox"], .membership input[type="radio"] { accent-color: var(--ochre); }
+.membership-button {
+  font: inherit; color: inherit; background: transparent;
+  border: 1px solid currentColor; border-radius: 4px; padding: .45rem 1rem; cursor: pointer;
+}
+.membership-button.primary { border-width: 2px; font-weight: 600; }
+.membership-button.danger { font-weight: 600; text-decoration: underline; }
+.membership-button:disabled { cursor: progress; }
+.membership-button:focus-visible, .membership input:focus-visible { outline: 2px solid var(--ochre); outline-offset: 2px; }
+.membership-actions a { margin-right: 1.25rem; }
+.membership-status:empty { display: none; }
+.membership-error { font-weight: 600; border-left: 3px solid var(--ochre); padding-left: .6rem; }
+.membership-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .3rem 1rem; margin: 1rem 0; }
+.membership-facts dt { color: var(--quiet); }
+.membership-facts dd { margin: 0; overflow-wrap: anywhere; }
+.membership-noscript { color: var(--quiet); }
 
 @media print {
   html:root:not([data-theme="print"]) { --paper: #fff; --side: #fff; --ink: #000; --quiet: #444; --ochre: #000; --rule: #bbb; --well: #f3f3f3; color-scheme: light; }

@@ -185,6 +185,7 @@ and `--config` names the file.  `scribe init` writes a
 | `membership` | none | Needed when `access` declares levels (`scribe-membership(7)`) |
 | `membership.enabled` | off | `true` builds the pages for members; `false`, or not given, builds them nowhere |
 | `membership.service` | `/membership` | Where the pages' script finds the member service: a path on the site's host |
+| `membership.signet` | `/account` | Where the members' signet is on the site's host (its `base_path`): sign in, create an account, sign out |
 | `membership.signin` | `signin` | The page to sign in, or create an account |
 | `membership.signout` | `signout` | The page to sign out |
 | `membership.manage` | `account` | The member's own page: level, mail, add-ons' settings |
@@ -487,8 +488,14 @@ httpd, which cannot ask.  The site's pages use its API to sign up,
 accept the license, turn mail on or off, and ask to be deleted; a
 mail's unsubscribe link needs no sign-in.  It runs as scribe's user and
 builds with `make members` (it needs cgo, for SQLite; scribe itself does
-not).  The pages for it, its packages and the web server examples come
-in later releases.
+not).  Its packages and the web server examples come in later releases.
+
+**The membership pages** are the site's own, and the shipped themes'
+`site-members.js` fills each with what it is for: signing in and
+becoming a member, signing out, the member's settings and leaving, why a
+page did not open, and the license.  `examples/membership/pages` has one
+of each to copy and reword, and `examples/signet/signet-theme.sh` gives
+signet's own pages the site's name and colours.
 
 The build writes a public page once, at the root, and a members page
 into the directory of every level that can read it, and never at the

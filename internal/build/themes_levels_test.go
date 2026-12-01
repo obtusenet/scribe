@@ -21,14 +21,22 @@ func levelsSampleSite(t *testing.T, name, src string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	site = append(site, []byte("access:\n  - name: basic\n    label: Basic members\n  - name: vip\n    label: VIP\n    includes: [basic]\nmembership:\n  enabled: true\n")...)
+	site = append(site, []byte("access:\n  - name: basic\n    label: Basic members\n  - name: vip\n    label: VIP\n    includes: [basic]\nmembership:\n  enabled: true\n  license: license\n")...)
 	if err := os.WriteFile(filepath.Join(dir, "site.yaml"), site, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	// The pages membership names (scribe-membership(7)).
-	for slug, title := range map[string]string{"signin": "Sign in", "signout": "Sign out", "account": "Your account", "subscribe": "Join"} {
-		page := "---\ntitle: " + title + "\npublished: true\ndate: 2026-01-01T00:00:00Z\nupdated: 2026-01-01T00:00:00Z\n---\n\n" + title + ".\n"
-		if err := os.WriteFile(filepath.Join(dir, "pages", slug+".md"), []byte(page), 0o644); err != nil {
+	// The pages membership names: the examples' (scribe-membership(7)).
+	examples := filepath.Join("..", "..", "examples", "membership", "pages")
+	files, err := os.ReadDir(examples)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range files {
+		b, err := os.ReadFile(filepath.Join(examples, f.Name()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "pages", f.Name()), b, 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -126,6 +134,23 @@ func TestExampleThemesWithLevels(t *testing.T) {
 					t.Errorf("the public search box does not load the public index")
 				}
 			}
+			// The membership pages carry the script, told where things
+			// are, and the box it fills; every page links the account.
+			for _, f := range []string{"signin.html", "signout.html", "account.html", "subscribe.html", "license.html"} {
+				body := read(t, out, f)
+				for _, want := range []string{
+					`<script src="/site-members.js" defer data-service="/membership" data-signet="/account" data-signin="/signin.html" data-signout="/signout.html" data-manage="/account.html" data-subscribe="/subscribe.html" data-license="/license.html"></script>`,
+					`<div class="membership" id="membership" hidden></div>`,
+					`href="/account.html"`,
+				} {
+					if !strings.Contains(body, want) {
+						t.Errorf("%s lacks %s", f, want)
+					}
+				}
+			}
+			if !strings.Contains(page, `href="/account.html"`) {
+				t.Errorf("basic/harbour-survey.html does not link the account page")
+			}
 			if broken := brokenLinks(t, out); len(broken) > 0 {
 				t.Errorf("links to nothing:\n%s", strings.Join(broken, "\n"))
 			}
@@ -142,6 +167,10 @@ func TestExampleThemesLinks(t *testing.T) {
 			out := filepath.Join(t.TempDir(), "site")
 			if err := Run(dir, out); err != nil {
 				t.Fatal(err)
+			}
+			// No membership: nothing of it on the site.
+			if idx := read(t, out, "index.html"); strings.Contains(idx, "site-members.js") || strings.Contains(idx, `id="membership"`) {
+				t.Errorf("a site without membership carries its script or box")
 			}
 			if broken := brokenLinks(t, out); len(broken) > 0 {
 				t.Errorf("links to nothing:\n%s", strings.Join(broken, "\n"))

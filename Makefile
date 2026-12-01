@@ -34,6 +34,7 @@ test:
 	go test ./...
 	sh scripts/claimstest.sh
 	sh scripts/hooksamplestest.sh
+	sh scripts/signetthemetest.sh
 	sh scripts/licensecheck.sh
 
 vet:

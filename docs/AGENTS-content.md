@@ -272,7 +272,7 @@ nav:
 | `video` | no | The providers whose videos a page may show: `[youtube, vimeo]` when not given; `[]` for none. |
 | `images.sizes` | no | How wide the theme shows an image, as an HTML `sizes` attribute (`"(max-width: 760px) 100vw, 760px"`); the browser reads it to pick one of an image's sizes. Defaults to `100vw`. |
 | `access` | no | The membership levels, each with `name`, and optionally `label`, `dir`, `includes` and `paid`. Needs `membership`. |
-| `membership` | with `access` | `enabled: true` builds the pages for members; `false` builds them nowhere. Also names, by slug, the pages members are sent to: `signin`, `signout`, `manage` (default `account`), `subscribe`, and an optional `license`. See `man/scribe-membership(7)`. |
+| `membership` | with `access` | `enabled: true` builds the pages for members; `false` builds them nowhere. Also names, by slug, the pages members are sent to: `signin`, `signout`, `manage` (default `account`), `subscribe`, and an optional `license`; and where the members' signet is (`signet`, default `/account`). See `man/scribe-membership(7)`. |
 
 **The `membership` pages must exist.** While membership is on, each page
 it names must be in `pages/`, published, and without `access`, or the
@@ -282,7 +282,9 @@ build fails:
 build: site.yaml membership: signin names "signin", which has no page: write it, or name another
 ```
 
-Write them as ordinary pages. Never put a top-level `subscribe:` key in
+Write them as ordinary pages, short: the theme's script adds the forms
+and buttons after their text. `examples/membership/pages` has one of
+each to start from. Never put a top-level `subscribe:` key in
 `site.yaml`: since scribe 0.26.0 it is `membership: subscribe:`, and the
 old key is an error.
 

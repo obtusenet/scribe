@@ -76,10 +76,11 @@ type tree struct {
 }
 
 // MembershipView is what templates get of the membership section: the
-// address of each page it names (as /slug.html), and of the member
-// service, for the theme's script.  License is empty when there is none.
+// address of each page it names (as /slug.html), of the member service
+// and of the members' signet, for the theme's script.  License is empty when there is none.
 type MembershipView struct {
 	Service   string
+	Signet    string
 	Signin    string
 	Signout   string
 	Manage    string
@@ -100,7 +101,7 @@ func (b *builder) membershipView() *MembershipView {
 		}
 		return "/" + slug + ".html"
 	}
-	return &MembershipView{m.Service, u(m.Signin), u(m.Signout), u(m.Manage), u(m.Subscribe), u(m.License)}
+	return &MembershipView{m.Service, m.Signet, u(m.Signin), u(m.Signout), u(m.Manage), u(m.Subscribe), u(m.License)}
 }
 
 // subscribeURL is the address of the subscribe page, empty when

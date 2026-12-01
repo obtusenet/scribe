@@ -150,11 +150,11 @@ do-install:
 	    post-build-search-index post-build-pagefind ${EXDIR}/hooks/
 	${INSTALL_DATA} ${WRKSRC}/examples/hooks/site-search.js ${EXDIR}/hooks/
 	${INSTALL_SCRIPT} ${WRKSRC}/examples/signet/signet-claims-roles.sh \
-	    ${EXDIR}/signet/
+	    ${WRKSRC}/examples/signet/signet-theme.sh ${EXDIR}/signet/
 	${INSTALL_DATA} ${WRKSRC}/examples/signet/scribe-roles.csv ${EXDIR}/signet/
 	cd ${WRKSRC}/examples && \
-	    find themes -type d -exec ${INSTALL_DATA_DIR} ${EXDIR}/{} \; && \
-	    find themes -type f -exec ${INSTALL_DATA} {} ${EXDIR}/{} \;
+	    find themes membership -type d -exec ${INSTALL_DATA_DIR} ${EXDIR}/{} \; && \
+	    find themes membership -type f -exec ${INSTALL_DATA} {} ${EXDIR}/{} \;
 	${INSTALL_MAN} ${WRKSRC}/man/scribe.1 ${PREFIX}/man/man1
 	${INSTALL_MAN} ${WRKSRC}/man/scribe-content.5 ${PREFIX}/man/man5
 	${INSTALL_MAN} ${WRKSRC}/man/scribe-themes.5 ${PREFIX}/man/man5

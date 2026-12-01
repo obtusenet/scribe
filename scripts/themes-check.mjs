@@ -15,7 +15,9 @@
 //   - a request goes anywhere but the site;
 //   - text or links are below 4.5:1 contrast with the background;
 //   - the colour scheme toggle does not switch, or is not remembered;
-//   - with JavaScript off, the page is empty or the toggle shows.
+//   - with JavaScript off, the page is empty or the toggle shows;
+//   - on a site with levels, a membership page is not filled, or does not
+//     send the member service what it should (the service is stubbed).
 //
 // SHOTS, when given, receives a screenshot of each page at each width
 // and scheme, to be looked at.
@@ -60,6 +62,43 @@ function serve(root) {
 }
 
 const WIDTHS = [[360, 740], [768, 1024], [1280, 900]]
+
+// The member service, stubbed, for the membership pages of a site with
+// levels (site-members.js): each page is shown in the state it is most
+// for, unless state() says another.  Changes are recorded in posts and
+// answered as the service would.
+const LEVELS = [{ name: 'basic', label: 'Basic members', paid: false }, { name: 'vip', label: 'VIP', paid: true }]
+const LICENSE = { url: '/license.html', version: '2026-11-01T10:00:00Z' }
+const MEMBER = { name: 'Ann Example', level: 'basic', state: 'active', since: '2026-11-02T09:00:00Z', mail: false, license: true }
+const STATES = {
+  out: { signed_in: false, member: null },
+  joining: { signed_in: true, email: 'ann@example.com', member: null },
+  member: { signed_in: true, email: 'ann@example.com', member: MEMBER },
+  relicense: { signed_in: true, email: 'ann@example.com', member: { ...MEMBER, license: false } },
+}
+const PAGE_STATES = { 'signin.html': 'joining', 'signout.html': 'member', 'account.html': 'member', 'subscribe.html': 'member', 'license.html': 'relicense' }
+const MEMBER_PAGES = Object.keys(PAGE_STATES)
+async function stubMembers(ctx, origin, opts = {}) {
+  const posts = []
+  await ctx.route(`${origin}/membership/api/**`, (route) => {
+    const req = route.request()
+    const what = new URL(req.url()).pathname.replace('/membership/api/', '')
+    if (req.method() === 'POST') {
+      posts.push({ what, body: JSON.parse(req.postData() || '{}') })
+      return route.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' })
+    }
+    if (opts.down) return route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"down"}' })
+    const from = path.basename(new URL(req.headers().referer || origin).pathname)
+    const state = (opts.state && opts.state()) || PAGE_STATES[from] || 'out'
+    return route.fulfill({ status: 200, contentType: 'application/json',
+      body: JSON.stringify({ ...STATES[state], levels: LEVELS, license: LICENSE }) })
+  })
+  await ctx.route(`${origin}/account/logout`, (route) => {
+    posts.push({ what: 'logout', method: route.request().method() })
+    return route.fulfill({ status: 200, contentType: 'application/json', body: '{"success":true}' })
+  })
+  return posts
+}
 const failures = []
 const fail = (msg) => { failures.push(msg); console.log('  FAIL ' + msg) }
 
@@ -122,6 +161,7 @@ for (const theme of fs.readdirSync(sites).sort()) {
   for (const scheme of ['light', 'dark']) {
     for (const [width, height] of WIDTHS) {
       const ctx = await browser.newContext({ viewport: { width, height }, colorScheme: scheme })
+      if (levels) await stubMembers(ctx, origin)
       const page = await ctx.newPage()
       page.on('request', (r) => {
         if (!r.url().startsWith(origin) && !r.url().startsWith('data:')) fail(`${theme}: a request to ${r.url()}`)
@@ -130,6 +170,10 @@ for (const theme of fs.readdirSync(sites).sort()) {
       for (const p of pages) {
         await page.goto(`${origin}/${p}`)
         const where = `${theme} ${p} ${width}px ${scheme}`
+        if (levels && MEMBER_PAGES.includes(p)) {
+          await page.locator('#membership:not([hidden])').waitFor({ timeout: 3000 })
+            .catch(() => fail(`${where}: the membership box is not filled`))
+        }
         const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
         if (wide > 1) fail(`${where}: scrolls sideways by ${wide}px`)
         // An image wider than the window (the survey's is 2400px) is kept
@@ -244,15 +288,107 @@ for (const theme of fs.readdirSync(sites).sort()) {
     await ctx.close()
   }
 
+  // The membership pages, working: what each sends the member service.
+  if (levels) {
+    let state = null
+    const ctx = await browser.newContext()
+    const posts = await stubMembers(ctx, origin, { state: () => state })
+    const page = await ctx.newPage()
+    page.setDefaultTimeout(5000)
+    page.on('pageerror', (e) => fail(`${theme}: membership: script error: ${e.message}`))
+    page.on('dialog', (d) => { fail(`${theme}: membership: a dialog: ${d.message()}`); d.dismiss() })
+    const box = page.locator('#membership')
+    const posted = (what) => posts.filter((x) => x.what === what).at(-1)
+    const want = (cond, msg) => { if (!cond) fail(`${theme}: membership: ${msg}`) }
+    // A step that throws is a failure, and the next step still runs.
+    const step = (name, fn) => fn().catch((e) => fail(`${theme}: membership: ${name}: ${e.message.split('\n')[0]}`))
+
+    // Becoming a member: the form, the license, then on to the page.
+    await step('becoming a member', async () => {
+      await page.goto(`${origin}/signin.html?referrer=${encodeURIComponent('/' + survey)}`)
+      await page.fill('#membership-name', 'Ann Example')
+      await page.click('#membership .membership-button.primary')
+      want(!posted('signup'), 'signed up without accepting the license')
+      want(/accept the license/i.test(await box.innerText()), 'no word that the license must be accepted')
+      await page.check('#membership-license')
+      await page.check('#membership-level-1')
+      await Promise.all([page.waitForURL(`${origin}/${survey}`, { timeout: 3000 }).catch(() => {}),
+        page.click('#membership .membership-button.primary')])
+      const su = posted('signup')
+      want(su && su.body.name === 'Ann Example' && su.body.level === 'vip' && su.body.license === LICENSE.version && su.body.mail === false,
+        `sign-up sent ${JSON.stringify(su && su.body)}`)
+      want(page.url() === `${origin}/${survey}`, `after signing up, at ${page.url()}, not the page asked for`)
+    })
+    // Signed out: sign in at signet, coming back to finish.
+    await step('signing in', async () => {
+      state = 'out'
+      await page.goto(`${origin}/signin.html?referrer=%2Fbasic%2F`)
+      const signIn = await page.locator('#membership a', { hasText: 'Sign in' }).getAttribute('href')
+      want(signIn === '/account/login?referrer=' + encodeURIComponent('/signin.html?referrer=%2Fbasic%2F'), `the sign-in link is ${signIn}`)
+    })
+    // A referrer to another site is never followed.
+    await step('referrers', async () => {
+      state = 'member'
+      for (const bad of ['//evil.test/x', 'https://evil.test/', '/\\evil.test']) {
+        await page.goto(`${origin}/signin.html?referrer=${encodeURIComponent(bad)}`)
+        const on = await page.locator('#membership a').first().getAttribute('href')
+        want(on === '/account.html', `referrer ${bad} gave the link ${on}`)
+      }
+    })
+    // The account page: mail, then leaving.
+    await step('the account page', async () => {
+      await page.goto(`${origin}/account.html`)
+      want((await box.innerText()).includes('Ann Example'), 'the account page does not name the member')
+      await page.check('#membership-mail')
+      await page.locator('#membership .membership-status', { hasText: 'mailed' }).waitFor({ timeout: 3000 }).catch(() => {})
+      want(posted('mail')?.body.on === true, `mail sent ${JSON.stringify(posted('mail')?.body)}`)
+      await page.click('#membership button:has-text("Delete my account")')
+      want(!posted('delete'), 'deleted without being asked twice')
+      await page.click('#membership button:has-text("Yes, delete my account")')
+      await box.locator('text=Your account is closed').waitFor({ timeout: 3000 }).catch(() => {})
+      want(posted('delete')?.body.confirm === true, 'the delete was not sent with confirm')
+    })
+    // The license, changed: accept it.
+    await step('the license', async () => {
+      state = 'relicense'
+      await page.goto(`${origin}/license.html`)
+      await page.click('#membership button:has-text("I accept")')
+      await box.locator('text=You have accepted').waitFor({ timeout: 3000 }).catch(() => {})
+      const li = posted('license')
+      want(li && li.body.version === LICENSE.version && li.body.accept === true, `the license answer sent ${JSON.stringify(li && li.body)}`)
+    })
+    // Signing out, at signet.
+    await step('signing out', async () => {
+      state = 'member'
+      await page.goto(`${origin}/signout.html`)
+      await page.click('#membership button:has-text("Sign out")')
+      await box.locator('text=You are signed out').waitFor({ timeout: 3000 }).catch(() => {})
+      want(posts.some((x) => x.what === 'logout' && x.method === 'POST'), 'signing out did not POST to signet')
+    })
+    await ctx.close()
+
+    // The service down: the page says so.
+    const down = await browser.newContext()
+    await stubMembers(down, origin, { down: true })
+    const dp = await down.newPage()
+    await dp.goto(`${origin}/account.html`)
+    await dp.locator('#membership', { hasText: 'not answering' }).waitFor({ timeout: 3000 })
+      .catch(() => fail(`${theme}: membership: the service down, and the page does not say`))
+    await down.close()
+  }
+
   // JavaScript off: the page reads, and nothing that needs a script shows.
   {
     const ctx = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 360, height: 740 } })
     const page = await ctx.newPage()
-    for (const p of ['index.html', survey]) {
+    for (const p of ['index.html', survey, ...(levels ? ['signin.html'] : [])]) {
       await page.goto(`${origin}/${p}`)
       const text = await page.evaluate(() => document.body.innerText.length)
       if (text < 100) fail(`${theme} ${p}: almost empty without JavaScript`)
-      for (const sel of ['[data-theme-toggle]', '[data-search]', '[data-toc]']) {
+      if (p === 'signin.html' && !(await page.locator('.membership-noscript').isVisible())) {
+        fail(`${theme} ${p}: without JavaScript, nothing says the form needs it`)
+      }
+      for (const sel of ['[data-theme-toggle]', '[data-search]', '[data-toc]', '#membership']) {
         if ((await page.locator(sel).count()) && (await page.locator(sel).first().isVisible())) {
           fail(`${theme} ${p}: ${sel} shows without JavaScript`)
         }

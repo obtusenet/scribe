@@ -337,7 +337,9 @@ and
 .Va .License
 (empty when there is none); and
 .Va .Service ,
-where a script finds the member service.
+where a script finds the member service, and
+.Va .Signet ,
+where the members' signet is.
 Nil when membership is off, so
 .Ql {{with .Membership}}<a href="{{.Signin}}">Sign in</a>{{end}}
 shows the link only on a site with members.
@@ -687,6 +689,56 @@ or
 A theme of one's own copies it from a shipped theme, with the
 .Cm figure.video
 rules of its stylesheet.
+.Sh MEMBERSHIP
+On a site with membership on
+.Pq Xr scribe-membership 7 ,
+the pages
+.Pa site.yaml Ns 's
+.Cm membership
+names are filled by
+.Pa site-members.js ,
+which every shipped theme carries in
+.Pa static .
+A theme loads it, told where everything is, only when
+.Cm .Membership
+is set, and gives it a place after the page's text:
+.Bd -literal -offset indent
+{{with .Membership}}<script src="/site-members.js" defer
+  data-service="{{.Service}}" data-signet="{{.Signet}}"
+  data-signin="{{.Signin}}" data-signout="{{.Signout}}"
+  data-manage="{{.Manage}}" data-subscribe="{{.Subscribe}}"
+  data-license="{{.License}}"></script>{{end}}
+
+{{with .Membership}}<div class="membership" id="membership" hidden></div>
+<noscript><p class="membership-noscript">The rest of this page
+needs JavaScript.</p></noscript>{{end}}
+.Ed
+.Pp
+The script acts only on those pages, asks the member service who is
+signed in, and writes into the box as text, never as HTML.
+What it writes has the classes
+.Cm membership-form ,
+.Cm membership-button
+(with
+.Cm primary
+or
+.Cm danger ) ,
+.Cm membership-actions ,
+.Cm membership-status
+(and
+.Cm membership-error
+for a problem),
+.Cm membership-facts
+and
+.Cm membership-addons ,
+for the theme's stylesheet.
+The shipped themes also link the
+.Cm manage
+page from their header, as
+.Dq Account .
+A theme of one's own copies the script, the two pieces above and the
+.Cm .membership
+rules of a shipped theme's stylesheet.
 .Sh THE THEMES THAT COME WITH SCRIBE
 .Bl -tag -width Ds
 .It Cm basic

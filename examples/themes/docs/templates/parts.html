@@ -13,7 +13,18 @@
 <link rel="stylesheet" href="/docs.css">
 <script src="/docs.js" defer></script>
 <script src="/site-search.js" defer></script>
-<script src="/site-video.js" defer></script>{{end}}
+<script src="/site-video.js" defer></script>
+{{- template "membership-script" .}}{{end}}
+
+{{/* With membership on, the script that fills the membership pages,
+     told where everything is (scribe-membership(7)). */}}
+{{define "membership-script"}}{{with .Membership}}
+<script src="/site-members.js" defer data-service="{{.Service}}" data-signet="{{.Signet}}" data-signin="{{.Signin}}" data-signout="{{.Signout}}" data-manage="{{.Manage}}" data-subscribe="{{.Subscribe}}" data-license="{{.License}}"></script>{{end}}{{end}}
+
+{{/* Where the membership pages' script writes, after the page's text. */}}
+{{define "membership-box"}}{{with .Membership}}<div class="membership" id="membership" hidden></div>
+<noscript><p class="membership-noscript">The rest of this page needs JavaScript.</p></noscript>
+{{end}}{{end}}
 
 {{/* A page's name: its title, or its slug when it has none. */}}
 {{define "name"}}{{if .Title}}{{.Title}}{{else}}{{.Slug}}{{end}}{{end}}
@@ -25,6 +36,8 @@
 {{define "topbar"}}<a class="skip" href="#main">Skip to the content</a>
 <header class="topbar">
   <a class="manual" href="{{template "home" .}}">{{.Site.Title}}{{with .Level}} <span class="level">{{.Label}}</span>{{end}}</a>
+  {{- with .Membership}}
+  <a class="account" href="{{.Manage}}">Account</a>{{end}}
   <button type="button" class="scheme" data-theme-toggle hidden>Auto</button>
 </header>{{end}}
 
@@ -122,6 +135,7 @@
 </nav>{{end}}
 <div class="doc-body">
 {{.Page.Content}}
+{{template "membership-box" .}}
 </div>
 {{template "docfoot" .}}
 {{template "prevnext" .}}

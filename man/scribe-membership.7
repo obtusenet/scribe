@@ -51,6 +51,7 @@ access:
 membership:
   enabled: true
   service: /membership
+  signet: /account
   signin: signin
   signout: signout
   manage: account
@@ -108,6 +109,21 @@ Lowercase letters, digits and dashes between the slashes, and not under
 or a level's directory.
 Defaults to
 .Pa /membership .
+.It Cm signet
+Where the members' signet is on the site's host: its
+.Cm base_path .
+The pages send a reader to its
+.Pa /login ,
+.Pa /register
+and
+.Pa /account ,
+and sign out at its
+.Pa /logout .
+The same rules as
+.Cm service ,
+and not the same path.
+Defaults to
+.Pa /account .
 .It Cm signin
 The page that signs a member in, or lets a new reader create an
 account.
@@ -144,13 +160,58 @@ Before scribe 0.26.0 the subscribe page was a top-level
 key, and the builder wrote a page of its own when the site had none.
 The key is now an error that names its new place, and the site writes
 its subscribe page.
+.Sh THE PAGES
+The pages above are written in the editor like any other, and say what
+they are for in the site's words;
+.Pa examples/membership/pages
+has one of each to start from.
+The theme's
+.Pa site-members.js
+.Pq Xr scribe-themes 5
+adds to each, after its text, what it is for, from what the member
+service says of the reader:
+.Bl -tag -width Ds
+.It Cm signin
+Signed out: a link to sign in at signet, coming back here, and one to
+create an account (signet mails a link to finish it).
+Signed in and not a member: the form to become one, with a name, a
+level, the license to accept, and mail on or off; then on to the page
+the reader was sent from, or the
+.Cm manage
+page.
+A member is told they are one.
+.It Cm signout
+A button that signs out at signet.
+.It Cm manage
+The member's name, address, level and date; the license, accepted or
+to answer; mail on or off; links to change the password and to sign
+out; the sections of add-ons; and deleting the account, asked twice.
+.It Cm subscribe
+Why the page the reader asked for did not open: not signed in, not a
+member, the license not accepted, or a level that does not include it;
+and what to do.
+.It Cm license
+For a member, buttons to accept or decline it as it is now.
+.El
+.Pp
+A page the reader was sent from comes in its
+.Ql ?referrer= ,
+and is followed only when it is an address of the site itself.
+Without JavaScript a page shows its own text, and the theme says the
+rest needs JavaScript.
+.Pp
+Signet's own pages (sign in, create an account, the account) can be
+given the site's name and colours with
+.Pa examples/signet/signet-theme.sh ,
+from the installed signet's templates.
 .Sh THE TEMPLATES
 A template gets
 .Cm .Membership :
 the addresses of the pages above
-.Pq Cm .Signin , .Signout , .Manage , .Subscribe , .License , No as Pa /<slug>.html
+.Pq Cm .Signin , .Signout , .Manage , .Subscribe , .License , No as Pa /<slug>.html ,
+.Cm .Service
 and
-.Cm .Service ,
+.Cm .Signet ,
 or nothing when membership is off.
 .Cm .Subscribe
 is the subscribe page's address as before, empty when membership is
@@ -189,6 +250,6 @@ in a later release.
 .Xr scribe-members 8 ,
 .Xr scribe-serve 8
 .Sh CAVEATS
-The pages' script and example pages, mail to members from the member
-database, the members' administration and payments are not part of this
-release; this page grows with them.
+Mail to members from the member database, the members' administration,
+the add-ons' sections and payments are not part of this release; this
+page grows with them.

@@ -50,10 +50,10 @@ override_dh_auto_install:
 		pre-publish-image-sizes post-publish-notify post-build-search-index \
 		post-build-pagefind $(EX)/hooks/
 	install -m 0644 examples/hooks/site-search.js $(EX)/hooks/
-	install -m 0755 examples/signet/signet-claims-roles.sh $(EX)/signet/
+	install -m 0755 examples/signet/signet-claims-roles.sh examples/signet/signet-theme.sh $(EX)/signet/
 	install -m 0644 examples/signet/scribe-roles.csv $(EX)/signet/
-	cd examples && find themes -type d -exec install -d $(EX)/{} \; && \
-		find themes -type f -exec install -m 0644 {} $(EX)/{} \;
+	cd examples && find themes membership -type d -exec install -d $(EX)/{} \; && \
+		find themes membership -type f -exec install -m 0644 {} $(EX)/{} \;
 
 # Installed, not enabled and not started: the site and the proxy come
 # first, and enabling it is the administrator's choice.

@@ -62,8 +62,9 @@ post-build:
 post-install:
 	${MKDIR} ${STAGEDIR}${PREFIX}/etc/scribe ${STAGEDIR}${PREFIX}/www/scribe
 	${INSTALL_DATA} ${WRKDIR}/scribe.yaml ${STAGEDIR}${PREFIX}/etc/scribe/scribe.yaml.sample
-.for s in 1 5 7 8
-	${INSTALL_MAN} ${WRKSRC}/man/*.${s} ${STAGEDIR}${PREFIX}/share/man/man${s}
+.for m in scribe.1 scribe-content.5 scribe-themes.5 scribe-membership.7 scribe-api.8 \
+	scribe-build.8 scribe-hooks.8 scribe-init.8 scribe-page-ids.8 scribe-serve.8
+	${INSTALL_MAN} ${WRKSRC}/man/${m} ${STAGEDIR}${PREFIX}/share/man/man${m:E}
 .endfor
 
 post-install-DOCS-on:
@@ -83,8 +84,9 @@ post-install-EXAMPLES-on:
 		pre-publish-check pre-publish-image-sizes post-publish-notify \
 		post-build-search-index post-build-pagefind ${STAGEDIR}${EXAMPLESDIR}/hooks
 	${INSTALL_DATA} ${WRKSRC}/examples/hooks/site-search.js ${STAGEDIR}${EXAMPLESDIR}/hooks
-	${INSTALL_SCRIPT} ${WRKSRC}/examples/signet/signet-claims-roles.sh ${STAGEDIR}${EXAMPLESDIR}/signet
+	${INSTALL_SCRIPT} ${WRKSRC}/examples/signet/signet-claims-roles.sh \
+		${WRKSRC}/examples/signet/signet-theme.sh ${STAGEDIR}${EXAMPLESDIR}/signet
 	${INSTALL_DATA} ${WRKSRC}/examples/signet/scribe-roles.csv ${STAGEDIR}${EXAMPLESDIR}/signet
-	cd ${WRKSRC}/examples && ${COPYTREE_SHARE} themes ${STAGEDIR}${EXAMPLESDIR}
+	cd ${WRKSRC}/examples && ${COPYTREE_SHARE} "themes membership" ${STAGEDIR}${EXAMPLESDIR}
 
 .include <bsd.port.mk>

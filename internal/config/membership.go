@@ -26,6 +26,11 @@ type Membership struct {
 	// pages' script finds the member service.  DefaultService when not
 	// given.
 	Service string `yaml:"service,omitempty" json:"service"`
+	// Signet is where the members' signet is on the site's host (its
+	// base_path): the pages send a reader to <signet>/login,
+	// <signet>/register and <signet>/account, and sign out at
+	// <signet>/logout.  DefaultSignet when not given.
+	Signet string `yaml:"signet,omitempty" json:"signet"`
 	// Signin is the page that signs a member in, or lets a new reader
 	// create an account.
 	Signin string `yaml:"signin,omitempty" json:"signin"`
@@ -45,6 +50,7 @@ type Membership struct {
 // The pages membership names when site.yaml does not.
 const (
 	DefaultService = "/membership"
+	DefaultSignet  = "/account"
 	DefaultSignin  = "signin"
 	DefaultSignout = "signout"
 	DefaultManage  = "account"
@@ -135,15 +141,25 @@ func (s *Site) checkMembership() error {
 	if err := s.checkService(m.Service); err != nil {
 		return fmt.Errorf("membership: service: %w", err)
 	}
+	if m.Signet == "" {
+		m.Signet = DefaultSignet
+	}
+	if err := s.checkService(m.Signet); err != nil {
+		return fmt.Errorf("membership: signet: %w", err)
+	}
+	if strings.Trim(m.Signet, "/") == strings.Trim(m.Service, "/") {
+		return fmt.Errorf("membership: signet and service are both %s", m.Service)
+	}
 	if s.MembershipOn() && len(s.Access) == 0 {
 		return errors.New("membership: enabled, but access declares no levels: a member has one (scribe-membership(7))")
 	}
 	return nil
 }
 
-// checkService checks the service's address: a path on the site's own
-// host, so the member's cookie goes with the script's requests, whose
-// first directory is not one the builder writes.
+// checkService checks the address of the service or of signet: a path
+// on the site's own host, so the member's cookie goes with the
+// script's requests, whose first directory is not one the builder
+// writes.
 func (s Site) checkService(p string) error {
 	if !strings.HasPrefix(p, "/") || strings.HasPrefix(p, "//") {
 		return fmt.Errorf("%q must be a path on the site's host, starting with /", p)

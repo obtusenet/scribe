@@ -150,17 +150,27 @@ func writeQuay(t *testing.T, path string) {
 // Every shipped theme carries the video script, the basic theme's,
 // unchanged.
 func TestThemesCarryTheVideoScript(t *testing.T) {
-	want, err := os.ReadFile(filepath.Join("..", "scaffold", "themes", "basic", "static", "site-video.js"))
+	sameAsBasic(t, "site-video.js")
+}
+
+// The same for the membership pages' script.
+func TestThemesCarryTheMembersScript(t *testing.T) {
+	sameAsBasic(t, "site-members.js")
+}
+
+func sameAsBasic(t *testing.T, file string) {
+	t.Helper()
+	want, err := os.ReadFile(filepath.Join("..", "scaffold", "themes", "basic", "static", file))
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, name := range []string{"blog", "news", "docs"} {
-		got, err := os.ReadFile(filepath.Join(themeDirs[name], "static", "site-video.js"))
+		got, err := os.ReadFile(filepath.Join(themeDirs[name], "static", file))
 		if err != nil {
 			t.Fatal(err)
 		}
 		if string(got) != string(want) {
-			t.Errorf("themes/%s/static/site-video.js differs from the basic theme's", name)
+			t.Errorf("themes/%s/static/%s differs from the basic theme's", name, file)
 		}
 	}
 }

@@ -21,7 +21,7 @@ func TestMembershipDefaults(t *testing.T) {
 		t.Fatal("membership is off")
 	}
 	m := s.Membership
-	if m.Service != "/membership" || m.Signin != "signin" || m.Signout != "signout" ||
+	if m.Service != "/membership" || m.Signet != "/account" || m.Signin != "signin" || m.Signout != "signout" ||
 		m.Manage != "account" || m.Subscribe != "subscribe" || m.License != "" {
 		t.Errorf("membership = %+v", m)
 	}
@@ -118,6 +118,10 @@ func TestMembershipErrors(t *testing.T) {
 			oneLevel[len(head):] + "membership:\n  enabled: true\n  service: /basic/api\n", `the level "basic"`},
 		"service in assets": {
 			oneLevel[len(head):] + "membership:\n  enabled: true\n  service: /assets\n", "builder writes"},
+		"signet not a path": {
+			oneLevel[len(head):] + "membership:\n  enabled: true\n  signet: https://login.example.com\n", "signet: \"https://login.example.com\" must be a path"},
+		"signet is the service": {
+			oneLevel[len(head):] + "membership:\n  enabled: true\n  signet: /membership/\n", "both /membership"},
 		"old subscribe": {
 			oneLevel[len(head):] + "subscribe: join\nmembership:\n  enabled: true\n", "membership: subscribe: join"},
 	}
