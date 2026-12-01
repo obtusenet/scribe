@@ -98,7 +98,7 @@ func newHarness(t *testing.T) *harness {
 		json.NewEncoder(w).Encode(map[string]any{"valid": true, "user": user, "method": "password", "claims": map[string]any{}})
 	}))
 	t.Cleanup(signet.Close)
-	store, err := Open(filepath.Join(t.TempDir(), "members.db"))
+	store, err := Open(filepath.Join(t.TempDir(), "db", "members.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -480,7 +480,7 @@ func TestMembershipOff(t *testing.T) {
 }
 
 func TestStoreRefusesALaterSchema(t *testing.T) {
-	p := filepath.Join(t.TempDir(), "m.db")
+	p := filepath.Join(t.TempDir(), "db", "m.db")
 	s, err := Open(p)
 	if err != nil {
 		t.Fatal(err)
@@ -491,7 +491,7 @@ func TestStoreRefusesALaterSchema(t *testing.T) {
 		t.Errorf("Open: %v", err)
 	}
 	// Opened again, a database keeps its members.
-	p2 := filepath.Join(t.TempDir(), "m.db")
+	p2 := filepath.Join(t.TempDir(), "db", "m.db")
 	s, _ = Open(p2)
 	s.Create(context.Background(), Member{Email: "A@x.test", Name: "A", Level: "basic"}, time.Now())
 	s.Close()
@@ -577,4 +577,35 @@ func TestPackageSampleConfig(t *testing.T) {
 		c.Signet.APIKeyFile != "/etc/scribe/members-signet.key" || c.Admin.APIKeyFile != "/etc/scribe/members-admin.key" {
 		t.Errorf("config = %+v", c)
 	}
+}
+
+func TestStoreMakesItsDirectoryAndRefusesAnOpenOne(t *testing.T) {
+	base := t.TempDir()
+	// Not there: made, 770 whatever the umask.
+	p := filepath.Join(base, "db", "members.db")
+	s, err := Open(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Close()
+	if fi, err := os.Stat(filepath.Dir(p)); err != nil || fi.Mode().Perm() != DirMode {
+		t.Errorf("the directory: %v %v, want %04o", fi.Mode(), err, DirMode)
+	}
+	// Open to others: refused, with the remedy.
+	open := filepath.Join(base, "open")
+	os.Mkdir(open, 0o755)
+	os.Chmod(open, 0o755)
+	if _, err := Open(filepath.Join(open, "members.db")); err == nil || !strings.Contains(err.Error(), "chmod 770") {
+		t.Errorf("an open directory: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(open, "members.db")); err == nil {
+		t.Error("the database was made in an open directory")
+	}
+	// The group's own, 770 or 750: good.
+	os.Chmod(open, 0o750)
+	s, err = Open(filepath.Join(open, "members.db"))
+	if err != nil {
+		t.Fatalf("a 750 directory: %v", err)
+	}
+	s.Close()
 }

@@ -59,7 +59,7 @@ order.  On OpenBSD:
 
 2. Edit ${SYSCONFDIR}/scribe/members.yaml.  It listens on
    ${LOCALSTATEDIR}/www/run/scribe/members.sock for httpd, keeps its
-   database in ${LOCALSTATEDIR}/www/scribe/members.db, and needs
+   database in ${LOCALSTATEDIR}/www/scribe/db/members.db, and needs
    mail.from to send mail; leave out admin for no administration panel.
 
 	# install -d -o _scribe -g www -m 2770 ${LOCALSTATEDIR}/www/run/scribe

@@ -749,7 +749,9 @@ commit is in the service's log, as `api: <action> <slug>: ...`:
   (`scribe-members mail-publish`), and with membership off nobody does;
   `PUBLISH_NOTIFY` is still the list of a site without membership.
   The web server asks `scribe-members` rather than signet's `tier`
-  claim: set up the member service (`scribe-members(8)`), move the
+  claim: set up the member service (`scribe-members(8)`; its database
+  goes in a directory of its own, mode 770, which it makes when it is
+  not there and refuses when others may enter it), move the
   members' signet under `/account` (its `base_path`, or name another in
   `membership: signet`), sign the existing members up (or add them in
   the panel), and take the level rules from the new `Caddyfile-levels`,

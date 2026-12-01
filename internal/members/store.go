@@ -10,6 +10,9 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
 	"strings"
 	"time"
 )
@@ -102,8 +105,46 @@ var ErrNoMember = errors.New("members: no such member")
 // ErrExists says the address is a member already.
 var ErrExists = errors.New("members: already a member")
 
+// DirMode is the mode of the database's directory, made when it is not
+// there.  SQLite makes the database and its -wal and -shm files with
+// the process's umask, so the directory is what keeps the members'
+// addresses from other users: scribe's user and group only.
+const DirMode fs.FileMode = 0o770
+
+// checkDir makes the database's directory when it is not there, and
+// refuses one that others may enter or list.
+func checkDir(path string) error {
+	dir := filepath.Dir(path)
+	fi, err := os.Stat(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		if err := os.Mkdir(dir, DirMode); err != nil {
+			return fmt.Errorf("members: %w", err)
+		}
+		// Mkdir's mode passes through the umask.
+		if err := os.Chmod(dir, DirMode); err != nil {
+			return fmt.Errorf("members: %w", err)
+		}
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("members: %w", err)
+	}
+	if !fi.IsDir() {
+		return fmt.Errorf("members: %s is not a directory", dir)
+	}
+	if fi.Mode().Perm()&0o007 != 0 {
+		return fmt.Errorf("members: the database's directory %s is open to other users (mode %04o): keep the database in a directory of its own, mode 770 (chmod 770 %s)", dir, fi.Mode().Perm(), dir)
+	}
+	return nil
+}
+
 // Open opens (creating it when it is not there) the database at path.
+// Its directory is made, mode 770, when it is not there, and one that
+// other users may enter is refused.
 func Open(path string) (*Store, error) {
+	if err := checkDir(path); err != nil {
+		return nil, err
+	}
 	// WAL lets add-ons read while the service writes; the busy timeout
 	// waits out another writer instead of failing.
 	dsn := "file:" + path + "?_journal_mode=WAL&_busy_timeout=5000&_foreign_keys=on&_txlock=immediate"

@@ -62,7 +62,7 @@ post-build:
 		${PREFIX}/www/scribe/content ${PREFIX}/www/scribe/site-out \
 		> ${WRKDIR}/scribe.yaml
 	${SH} ${WRKSRC}/scripts/sample-members-config.sh 127.0.0.1:9095 \
-		${PREFIX}/www/scribe/content ${PREFIX}/www/scribe/members.db \
+		${PREFIX}/www/scribe/content ${PREFIX}/www/scribe/db/members.db \
 		${PREFIX}/etc/scribe > ${WRKDIR}/members.yaml
 
 post-install:

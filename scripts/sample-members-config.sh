@@ -20,7 +20,7 @@ sample="$here/../examples/membership/members.yaml"
 out=$(sed \
 	-e "s|^listen: \"127.0.0.1:9095\"\$|listen: \"$1\"|" \
 	-e "s|^content: /var/www/scribe/content\$|content: $2|" \
-	-e "s|^database: /var/db/scribe/members.db\$|database: $3|" \
+	-e "s|^database: /var/db/scribe/db/members.db\$|database: $3|" \
 	-e "s|/etc/scribe/members-signet.key|$4/members-signet.key|" \
 	-e "s|/etc/scribe/members-admin.key|$4/members-admin.key|" "$sample")
 # Each setting must have been found, or the sample has changed under

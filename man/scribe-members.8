@@ -72,7 +72,7 @@ A relative path is taken from the file's directory.
 .Bd -literal -offset indent
 listen: /var/www/run/scribe/members.sock
 content: /var/www/scribe/content
-database: /var/www/scribe/members.db
+database: /var/www/scribe/db/members.db
 signet:
   validate_url: http://127.0.0.1:9091/account/api/v1/validate
   api_key_file: /etc/scribe/members-signet.key
@@ -101,6 +101,15 @@ of
 .It Cm database
 The SQLite file of the members, made when it is not there.
 Required.
+SQLite makes the file, and the
+.Pa -wal
+and
+.Pa -shm
+files beside it, with the umask, so the directory keeps the members'
+addresses from other users: it is made, mode 770, when it is not there,
+and one that other users may enter or list is refused.
+Keep the database in a directory of its own, such as
+.Pa db/ .
 Add-ons such as comments keep their own tables in it, named
 after the add-on; only
 .Nm

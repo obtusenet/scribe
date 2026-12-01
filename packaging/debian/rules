@@ -44,7 +44,7 @@ override_dh_auto_build:
 		-ldflags "$(LDFLAGS) -linkmode=external -extldflags '$(shell dpkg-buildflags --get LDFLAGS)'" \
 		./cmd/scribe-members
 	sh scripts/sample-members-config.sh 127.0.0.1:9095 /var/lib/scribe/content \
-		/var/lib/scribe/members.db /etc/scribe > debian/build/members.yaml
+		/var/lib/scribe/db/members.db /etc/scribe > debian/build/members.yaml
 
 override_dh_auto_install:
 	install -D -m 0755 debian/build/scribe $(D)/usr/bin/scribe

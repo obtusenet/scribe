@@ -29,7 +29,7 @@ RUN CGO_ENABLED=0 go build -trimpath -o /out/scribe \
 RUN CGO_ENABLED=1 go build -trimpath -o /out/scribe-members \
 	-ldflags "-X github.com/obtusenet/scribe/internal/version.Version=${VERSION} -linkmode external -extldflags -static" \
 	./cmd/scribe-members
-RUN sh scripts/sample-members-config.sh 0.0.0.0:9095 /srv/scribe/content /srv/scribe/members.db /etc/scribe > /out/members.yaml
+RUN sh scripts/sample-members-config.sh 0.0.0.0:9095 /srv/scribe/content /srv/scribe/db/members.db /etc/scribe > /out/members.yaml
 # In a container scribe has to listen beyond the loopback to be reached
 # at all; only the proxy may reach it (README.md, "The proxy").
 # The built site is a directory inside the public volume, not the volume
@@ -55,7 +55,8 @@ LABEL org.opencontainers.image.title="scribe" \
 RUN apk add --no-cache git ca-certificates && \
 	addgroup -S -g 620 _scribe && \
 	adduser -S -D -H -u 620 -G _scribe -h /srv/scribe -s /sbin/nologin -g scribe _scribe && \
-	install -d -o _scribe -g _scribe /srv/scribe /srv/scribe/content /srv/scribe/public
+	install -d -o _scribe -g _scribe /srv/scribe /srv/scribe/content /srv/scribe/public && \
+	install -d -o _scribe -g _scribe -m 0770 /srv/scribe/db
 COPY --from=build /out/scribe /usr/local/bin/scribe
 COPY --from=build /out/scribe-members /usr/local/bin/scribe-members
 COPY --from=build /out/scribe.yaml /etc/scribe/scribe.yaml

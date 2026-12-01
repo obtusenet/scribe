@@ -11,7 +11,7 @@
 listen: "127.0.0.1:9095"
 content: /var/www/scribe/content
 # out: the built site; site.yaml's output_dir when not given.
-database: /var/db/scribe/members.db
+database: /var/db/scribe/db/members.db
 
 # The members' signet (examples/signet/signet-members.yaml), never the
 # editors'.

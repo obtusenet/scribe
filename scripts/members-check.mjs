@@ -75,7 +75,7 @@ const editors = await signet('signetid', { boss: { role: 'publisher', members: '
 const port = await new Promise((resolve) => { const s = http.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => resolve(p)) }) })
 write('members.yaml', `listen: 127.0.0.1:${port}
 content: content
-database: members.db
+database: db/members.db
 signet:
   validate_url: http://127.0.0.1:${members.address().port}/api/v1/validate
   api_key_file: members.key

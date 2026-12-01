@@ -36,7 +36,8 @@ Nothing is pushed anywhere.  On another host:
   as a second container: `--entrypoint scribe-members`, with the command
   `serve --config /etc/scribe/members.yaml` (the image has the sample,
   listening on 0.0.0.0:9095), the content volume, a volume for its
-  database (`/srv/scribe/members.db` by default), and the members'
+  database at `/srv/scribe/db` (`/srv/scribe/db/members.db` by default;
+  the image makes the directory 770, and a directory others may enter is refused), and the members'
   signet's key mounted where the configuration names it.  See
   `scribe-membership(7)`.
 - **The entrypoint** is `scribe`, and the command is

@@ -55,7 +55,7 @@ member service, scribe-members(8), and a signet of the members' own;
 scribe-membership(7) has the steps in order.  On Debian:
 
 1. Edit /etc/scribe/members.yaml (root:_scribe 0640).  It listens on
-   127.0.0.1:9095 and keeps its database in /var/lib/scribe/members.db.
+   127.0.0.1:9095 and keeps its database in /var/lib/scribe/db/members.db.
    Put the key the members' signet printed for it (signet client-add)
    in /etc/scribe/members-signet.key, root:_scribe 0640; leave out admin
    for no administration panel, or give it the editors' signet's key in

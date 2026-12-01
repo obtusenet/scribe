@@ -317,7 +317,7 @@ start_members() {
 listen: $(members_listen "$1")
 content: $D/$1/content
 out: $D/$1/site-out
-database: $D/$1/members.db
+database: $D/$1/db/members.db
 signet:
   validate_url: http://127.0.0.1:$SIGNET_PORT/account/api/v1/validate
   api_key_file: $D/conf/members.key

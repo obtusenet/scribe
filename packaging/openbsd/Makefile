@@ -91,7 +91,7 @@ do-build:
 	sh ${WRKSRC}/scripts/sample-members-config.sh \
 		${LOCALSTATEDIR}/www/run/scribe/members.sock \
 		${LOCALSTATEDIR}/www/scribe/content \
-		${LOCALSTATEDIR}/www/scribe/members.db \
+		${LOCALSTATEDIR}/www/scribe/db/members.db \
 		${SYSCONFDIR}/scribe > ${WRKBUILD}/members.yaml
 	# The sample configuration: the one scribe init writes, with this
 	# system's paths in it.

@@ -102,7 +102,8 @@ systemctl enable --now scribe-members >/dev/null 2>&1
 sleep 2
 check "scribe-members is active" systemctl is-active scribe-members
 check "it runs as _scribe" sh -c '[ "$(stat -c %U /proc/$(systemctl show -p MainPID --value scribe-members))" = _scribe ]'
-check "it keeps its database in /var/lib/scribe" sh -c '[ "$(stat -c %U /var/lib/scribe/members.db)" = _scribe ]'
+check "it keeps its database in /var/lib/scribe/db" sh -c '[ "$(stat -c %U /var/lib/scribe/db/members.db)" = _scribe ]'
+check "the database's directory is 770" sh -c '[ "$(stat -c %a /var/lib/scribe/db)" = 770 ]'
 check "it answers, with membership off" sh -c 'curl -s http://127.0.0.1:9095/membership/api/me | grep -q "membership is off"'
 
 # One more instance, scribe@blog, from the template.
