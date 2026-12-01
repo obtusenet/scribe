@@ -173,39 +173,44 @@ The examples in
 .Pa examples/web-servers/
 do this.
 .Ss Membership levels
-A site whose
-.Pa site.yaml
-declares levels has a directory for each
-.Pq Xr scribe-content 5 ,
-which only the members who have the level may open.
-That is the proxy's to enforce:
+A site with members
+.Pq Xr scribe-membership 7
+has a directory for each level, which only the members whose level
+reaches it may open.
+That is the web server's to enforce, asking the member service,
+.Xr scribe-members 8 :
 .Nm
 does not serve the site.
-The examples
-.Pa Caddyfile-levels
-and
-.Pa nginx-levels.conf
-ask signet, 0.16.0 or later, for every request in a level's directory,
-with its claim check:
-.Pa /session?claim=tier&in=basic,vip .
 .Bl -bullet -compact
 .It
-The claim is the one signet's claims hook gives each member;
-.Li tier
-in the examples.
+Caddy
+.Pq Pa Caddyfile-levels
+and nginx
+.Pq Pa nginx-levels.conf
+ask
+.Pa /membership/check
+for every request in a level's directory, by forward-auth, with the path
+asked for in
+.Ql X-Forwarded-Uri ,
+which the web server sets: the visitor's own query or headers never
+choose the check.
+OpenBSD
+.Xr httpd 8
+.Pq Pa httpd-levels.conf ,
+which cannot ask, hands the levels' directories to
+.Xr scribe-members 8
+over FastCGI, and it decides and serves the files.
 .It
-The values that open a directory are the level's own name and every
-level that includes it, directly or through another.
-.It
-Signet answers 200 and the file is served; 401, not signed in, and the
-visitor is sent to signet's login page, which sends them back; 403,
-signed in without the level, and the visitor is sent to the subscribe
+200 serves the file; 401, not signed in, sends the visitor to the
+site's sign-in page
+.Pq Cm membership: signin ;
+403, signed in and not a member whose level reaches it, to the subscribe
 page
-.Pq Cm membership: subscribe No in Pa site.yaml
-with a 302.
-.It
-The check's query is written in the proxy's configuration: the
-visitor's own query string never reaches it.
+.Pq Cm membership: subscribe ;
+each with
+.Ql ?referrer=
+and the page asked for.
+Anything else opens nothing.
 .It
 A level's uploads,
 .Pa /<dir>/assets/ ,
@@ -213,17 +218,18 @@ are sent with the same headers as
 .Pa /assets/ ,
 and need the level like the rest of its directory.
 .It
-Signet's own pages must be on the site's host, since signet sends a
-visitor back only to an address on its own host.
+The member service's
+.Pa /membership/
+and the members' signet's
+.Pa /account/
+.Pq Cm membership: service , signet
+are on the site's host too: the member's cookie must reach them, and
+signet sends a visitor back only to an address on its own host.
 .El
 .Pp
-Members often arrive from a link in mail; signet's
+Members often arrive from a link in mail; the members' signet's
 .Cm cookie_samesite : lax
 keeps them signed in when they do.
-OpenBSD's
-.Xr httpd 8
-cannot ask another service whether a request may go on, so a site with
-levels is served by Caddy or nginx.
 .Ss Example with Caddy
 The public site is served from disk and needs no authentication; the editor
 gets its own hostname by default, because the application serves the client at
@@ -705,9 +711,11 @@ in the Docker image.
 A Caddy configuration for the site and the editor over HTTP.
 .It Pa /usr/local/share/examples/scribe/web-servers/nginx.conf
 An nginx configuration for the site and the editor over FastCGI.
-.It Pa /usr/local/share/examples/scribe/web-servers/Caddyfile-levels , nginx-levels.conf
-Caddy and nginx configurations for a site with membership levels,
-guarded by signet.
+.It Pa /usr/local/share/examples/scribe/web-servers/Caddyfile-levels , nginx-levels.conf , httpd-levels.conf
+Caddy, nginx and OpenBSD
+.Xr httpd 8
+configurations for a site with members, guarded by
+.Xr scribe-members 8 .
 .It Pa /usr/local/share/examples/scribe/web-servers/httpd.conf
 An OpenBSD
 .Xr httpd 8

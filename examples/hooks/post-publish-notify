@@ -22,7 +22,7 @@
 # does not use PUBLISH_NOTIFY: only members get mail, those who turned
 # it on and whose level can read the page.  With membership on,
 # scribe-members(8) mails them ("scribe-members mail-publish", each
-# message with its own unsubscribe link), run as SCRIBE_MEMBERS
+# message with its own unsubscribe link), run as MEMBERS_COMMAND
 # (scribe-members on the PATH by default) with MEMBERS_CONFIG as its
 # --config when set; what it says goes to syslog.  With membership off,
 # nobody is mailed.
@@ -35,7 +35,7 @@
 
 set -u
 PUBLISH_NOTIFY=${PUBLISH_NOTIFY:-hooks/publish-notify.list}
-SCRIBE_MEMBERS=${SCRIBE_MEMBERS:-scribe-members}
+MEMBERS_COMMAND=${MEMBERS_COMMAND:-scribe-members}
 MEMBERS_CONFIG=${MEMBERS_CONFIG:-}
 ON_REPUBLISH=${ON_REPUBLISH:-no}
 FROM=${FROM:-}
@@ -52,7 +52,7 @@ off)
 on)
 	echo "post-publish-notify: scribe-members mails the members about $SCRIBE_SLUG"
 	(
-		"$SCRIBE_MEMBERS" mail-publish ${MEMBERS_CONFIG:+--config "$MEMBERS_CONFIG"} 2>&1 |
+		"$MEMBERS_COMMAND" mail-publish ${MEMBERS_CONFIG:+--config "$MEMBERS_CONFIG"} 2>&1 |
 			logger -t scribe-members
 		# Detached: scribe waits for the hook's output to close.
 	) </dev/null >/dev/null 2>&1 &

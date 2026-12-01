@@ -104,13 +104,13 @@ out=$(notify env SCRIBE_WAS=draft SCRIBE_MEMBERSHIP=off 2>&1) || no "notify, mem
 case $out in *"membership is off"*) ;; *) no "notify, membership off, said: $out" ;; esac
 rm -f "$T/members.ran"
 out=$(notify env SCRIBE_WAS=draft SCRIBE_MEMBERSHIP=on SCRIBE_REACH="basic vip" \
-	SCRIBE_MEMBERS="$T/bin/fake-members" MEMBERS_CONFIG=/etc/scribe/m.yaml 2>&1) || no "notify, membership on, failed"
+	MEMBERS_COMMAND="$T/bin/fake-members" MEMBERS_CONFIG=/etc/scribe/m.yaml 2>&1) || no "notify, membership on, failed"
 i=0; while [ $i -lt 20 ] && [ ! -f "$T/members.ran" ]; do sleep 0.1; i=$((i+1)); done
 [ "$(cat "$T/members.ran" 2>/dev/null)" = "mail-publish --config /etc/scribe/m.yaml p basic vip" ] ||
 	no "notify, membership on, ran: $(cat "$T/members.ran" 2>/dev/null)"
 [ -z "$(mailed)" ] || no "notify, membership on, mailed the list too: $(mailed)"
 rm -f "$T/members.ran"
-notify env SCRIBE_WAS=published SCRIBE_MEMBERSHIP=on SCRIBE_MEMBERS="$T/bin/fake-members" >/dev/null
+notify env SCRIBE_WAS=published SCRIBE_MEMBERSHIP=on MEMBERS_COMMAND="$T/bin/fake-members" >/dev/null
 sleep 0.3
 [ ! -f "$T/members.ran" ] || no "notify, membership on, mailed a republish"
 

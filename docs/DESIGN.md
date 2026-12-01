@@ -241,10 +241,13 @@ asking signet whether the session has the level.
   Disk is cheap; a rule per page, or a server that reads the page to
   decide, is not.  Each copy is rendered from its level, so its links
   stay within what the reader can open.
-- **The proxy decides, not scribe.**  Scribe does not serve the site,
-  and nothing about who may read a page should depend on scribe
-  running.  The site stays files; signet answers the question, and the
-  web server enforces it.  With signet down, nothing opens.
+- **The web server enforces, the member service decides.**  Scribe
+  does not serve the site, and nothing about who may read a page
+  depends on the editor running.  The site stays files; scribe-members
+  answers the question from its database (signet saying who the session
+  is), and the web server enforces it, by forward-auth, or for httpd by
+  handing the levels' directories to it.  With either down, nothing
+  opens.
 - **A redirect to the subscribe page.**  A reader without the level is
   sent to a page the site publishes, which can say how to join.  The
   web server sends it, since only it knows the answer.

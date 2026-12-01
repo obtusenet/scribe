@@ -79,7 +79,8 @@ post-install-EXAMPLES-on:
 	${INSTALL_DATA} ${WRKSRC}/examples/web-servers/Caddyfile \
 		${WRKSRC}/examples/web-servers/Caddyfile-levels \
 		${WRKSRC}/examples/web-servers/nginx.conf \
-		${WRKSRC}/examples/web-servers/nginx-levels.conf ${STAGEDIR}${EXAMPLESDIR}/web-servers
+		${WRKSRC}/examples/web-servers/nginx-levels.conf \
+		${WRKSRC}/examples/web-servers/httpd-levels.conf ${STAGEDIR}${EXAMPLESDIR}/web-servers
 	cd ${WRKSRC}/examples/hooks && ${INSTALL_SCRIPT} run-parts \
 		pre-publish-check pre-publish-image-sizes post-publish-notify \
 		post-build-search-index post-build-pagefind ${STAGEDIR}${EXAMPLESDIR}/hooks

@@ -44,7 +44,8 @@ override_dh_auto_install:
 	install -D -m 0644 debian/build/scribe.yaml $(D)/etc/scribe/scribe.yaml
 	install -d $(EX)/hooks $(EX)/signet $(EX)/web-servers
 	install -m 0644 examples/web-servers/Caddyfile examples/web-servers/Caddyfile-levels \
-		examples/web-servers/nginx.conf examples/web-servers/nginx-levels.conf $(EX)/web-servers/
+		examples/web-servers/nginx.conf examples/web-servers/nginx-levels.conf \
+		examples/web-servers/httpd-levels.conf $(EX)/web-servers/
 	install -m 0644 debian/build/scribe.yaml $(EX)/scribe.yaml
 	cd examples/hooks && install -m 0755 run-parts pre-publish-check \
 		pre-publish-image-sizes post-publish-notify post-build-search-index \

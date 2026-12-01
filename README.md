@@ -486,11 +486,11 @@ mail on or off, and a request to be deleted.  Signet authenticates; a
 member is the signet account of the same address.  It answers the web
 server's question (may this session open this level's directory?) for
 Caddy and nginx, and serves the levels' files itself for OpenBSD's
-httpd, which cannot ask.  The site's pages use its API to sign up,
+httpd, which cannot ask (`examples/web-servers/*-levels*`).  The site's pages use its API to sign up,
 accept the license, turn mail on or off, and ask to be deleted; a
 mail's unsubscribe link needs no sign-in.  It runs as scribe's user and
 builds with `make members` (it needs cgo, for SQLite; scribe itself does
-not).  Its packages and the web server examples come in later releases.
+not).  Its packages come in a later release.
 
 **The membership pages** are the site's own, and the shipped themes'
 `site-members.js` fills each with what it is for: signing in and
@@ -524,14 +524,13 @@ Each copy is rendered as seen from its level: its links, images and the
 theme's lists point into that directory.  Feeds and sitemaps list public
 pages only.
 
-**Who may open a directory is the web server's to decide**, not
-scribe's, since scribe does not serve the site.  The examples
-`Caddyfile-levels` and `nginx-levels.conf` ask signet (0.16.0 or later)
-whether the visitor's session has a claim that admits the level: a
-visitor who is not signed in goes to the login page and comes back, and
-one without the level goes to the subscribe page.  `scribe-serve(8)`
-says what the proxy must do; OpenBSD's httpd cannot, so a site with
-levels needs Caddy or nginx.
+**Who may open a directory is the web server's to enforce**, asking
+the member service, since scribe does not serve the site.  The examples
+`Caddyfile-levels` and `nginx-levels.conf` ask `scribe-members` by
+forward-auth, and `httpd-levels.conf` hands the levels' directories to
+it over FastCGI: a visitor who is not signed in goes to the sign-in
+page and comes back, and one without the level goes to the subscribe
+page.  `scribe-serve(8)` says what the web server must do.
 
 Hooks are told a page's levels and addresses; the search index sample
 writes one index per level, and mail on publish mails the members who
@@ -723,6 +722,13 @@ commit is in the service's log, as `api: <action> <slug>: ...`:
   site with membership only members get mail, from the member database
   (`scribe-members mail-publish`), and with membership off nobody does;
   `PUBLISH_NOTIFY` is still the list of a site without membership.
+  The web server asks `scribe-members` rather than signet's `tier`
+  claim: set up the member service (`scribe-members(8)`), move the
+  members' signet under `/account` (its `base_path`, or name another in
+  `membership: signet`), sign the existing members up (or add them in
+  the panel), and take the level rules from the new `Caddyfile-levels`,
+  `nginx-levels.conf` or `httpd-levels.conf`; the claims hook that gave
+  `tier` is no longer used.
 - **To 0.25.2:** nothing to do; 0.25.1's test of the change below
   could fail on OpenBSD, and so could its package build.
 - **To 0.25.1 (faster builds):** a file the live site already has

@@ -252,14 +252,17 @@ It also answers the pages under
 .Pa <service> ,
 so the web server sends that path to it too.
 .Pp
-The examples in
 .Pa examples/web-servers
-still ask signet whether the session's
+has one for each:
+.Pa Caddyfile-levels ,
+.Pa nginx-levels.conf
+and
+.Pa httpd-levels.conf
+.Pq Xr scribe-serve 8 .
+Before 0.26.0 the examples asked signet for a
 .Cm tier
-claim is one of the levels that reach the directory, as before 0.26.0;
-they move to
-.Xr scribe-members 8
-in a later release.
+claim; the member service replaces that, and the claims hook that gave
+it.
 .Sh SEE ALSO
 .Xr scribe 1 ,
 .Xr scribe-content 5 ,

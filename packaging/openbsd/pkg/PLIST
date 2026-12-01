@@ -107,6 +107,7 @@ share/examples/scribe/themes/news/theme.yaml
 share/examples/scribe/web-servers/
 share/examples/scribe/web-servers/Caddyfile
 share/examples/scribe/web-servers/Caddyfile-levels
+share/examples/scribe/web-servers/httpd-levels.conf
 share/examples/scribe/web-servers/httpd.conf
 share/examples/scribe/web-servers/nginx-levels.conf
 share/examples/scribe/web-servers/nginx.conf
