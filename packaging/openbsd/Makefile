@@ -80,9 +80,19 @@ GOENV =	${SETENV} ${MAKE_ENV} PATH=${PATH} GOROOT=${GOROOT_LOCAL} \
 # compiles but does not work.  The framework's own test phase is not
 # wired up to the modgo targets, so they are run here instead.
 do-build:
-	cd ${WRKSRC} && ${GOENV} go test ./...
+	cd ${WRKSRC} && ${GOENV} CGO_ENABLED=1 go test ./...
 	cd ${WRKSRC} && ${GOENV} go build -o ${WRKBUILD}/scribe \
 		-ldflags "${MODGO_LDFLAGS}" ./cmd/scribe
+	# The member service keeps its members in SQLite (go-sqlite3),
+	# which is C: it needs cgo, and the base system's cc.
+	cd ${WRKSRC} && ${GOENV} CGO_ENABLED=1 go build \
+		-o ${WRKBUILD}/scribe-members \
+		-ldflags "${MODGO_LDFLAGS}" ./cmd/scribe-members
+	sh ${WRKSRC}/scripts/sample-members-config.sh \
+		${LOCALSTATEDIR}/www/run/scribe/members.sock \
+		${LOCALSTATEDIR}/www/scribe/content \
+		${LOCALSTATEDIR}/www/scribe/members.db \
+		${SYSCONFDIR}/scribe > ${WRKBUILD}/members.yaml
 	# The sample configuration: the one scribe init writes, with this
 	# system's paths in it.
 	sh ${WRKSRC}/scripts/sample-config.sh 127.0.0.1:8080 \
@@ -90,7 +100,7 @@ do-build:
 		${LOCALSTATEDIR}/www/scribe/site-out > ${WRKBUILD}/scribe.yaml
 
 do-test:
-	cd ${WRKSRC} && ${GOENV} go test ./...
+	cd ${WRKSRC} && ${GOENV} CGO_ENABLED=1 go test ./...
 
 # The user.  pkg_create refuses the PLIST's @newuser and @newgroup unless
 # _scribe is in the ports tree's user.list, and it is not upstream, so
@@ -128,6 +138,7 @@ EXDIR =		${PREFIX}/share/examples/scribe
 
 do-install:
 	${INSTALL_PROGRAM} ${WRKBUILD}/scribe ${PREFIX}/sbin/scribe
+	${INSTALL_PROGRAM} ${WRKBUILD}/scribe-members ${PREFIX}/sbin/scribe-members
 	${INSTALL_DATA_DIR} ${DOCDIR}
 	${INSTALL_DATA} ${WRKSRC}/README.md ${DOCDIR}/README.md
 	${INSTALL_DATA} ${WRKSRC}/docs/AGENTS-content.md ${DOCDIR}/AGENTS-content.md
@@ -145,6 +156,7 @@ do-install:
 	${INSTALL_DATA} ${WRKSRC}/examples/web-servers/httpd.conf ${EXDIR}/web-servers/httpd.conf
 	# The sample configuration; @sample copies it to ${SYSCONFDIR}.
 	${INSTALL_DATA} ${WRKBUILD}/scribe.yaml ${EXDIR}/scribe.yaml
+	${INSTALL_DATA} ${WRKBUILD}/members.yaml ${EXDIR}/members.yaml
 	# The hooks keep their execute bit, so a copy of one is a hook.
 	cd ${WRKSRC}/examples/hooks && ${INSTALL_SCRIPT} run-parts \
 	    pre-publish-check pre-publish-image-sizes post-publish-notify \
@@ -166,6 +178,7 @@ do-install:
 	${INSTALL_MAN} ${WRKSRC}/man/scribe-build.8 ${PREFIX}/man/man8
 	${INSTALL_MAN} ${WRKSRC}/man/scribe-hooks.8 ${PREFIX}/man/man8
 	${INSTALL_MAN} ${WRKSRC}/man/scribe-init.8 ${PREFIX}/man/man8
+	${INSTALL_MAN} ${WRKSRC}/man/scribe-members.8 ${PREFIX}/man/man8
 	${INSTALL_MAN} ${WRKSRC}/man/scribe-page-ids.8 ${PREFIX}/man/man8
 	${INSTALL_MAN} ${WRKSRC}/man/scribe-serve.8 ${PREFIX}/man/man8
 

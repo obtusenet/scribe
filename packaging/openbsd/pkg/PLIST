@@ -1,6 +1,7 @@
 @newgroup _scribe:620
 @newuser _scribe:620:_scribe::scribe Account:${LOCALSTATEDIR}/www/scribe:/sbin/nologin
 @rcscript ${RCDIR}/scribe
+@rcscript ${RCDIR}/scribe_members
 @man man/man1/scribe.1
 @man man/man5/scribe-content.5
 @man man/man5/scribe-themes.5
@@ -9,9 +10,11 @@
 @man man/man8/scribe-build.8
 @man man/man8/scribe-hooks.8
 @man man/man8/scribe-init.8
+@man man/man8/scribe-members.8
 @man man/man8/scribe-page-ids.8
 @man man/man8/scribe-serve.8
 @bin sbin/scribe
+@bin sbin/scribe-members
 share/doc/scribe/
 share/doc/scribe/AGENTS-content.md
 share/doc/scribe/LICENSE
@@ -41,6 +44,16 @@ share/examples/scribe/scribe.yaml
 @group
 @mode
 share/examples/scribe/membership/
+share/examples/scribe/members.yaml
+@owner root
+@group _scribe
+@mode 0750
+@sample ${SYSCONFDIR}/scribe/
+@mode 0640
+@sample ${SYSCONFDIR}/scribe/members.yaml
+@owner
+@group
+@mode
 share/examples/scribe/membership/README
 share/examples/scribe/membership/members.yaml
 share/examples/scribe/membership/pages/

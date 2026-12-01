@@ -1,0 +1,21 @@
+#!/bin/ksh
+#
+# Copyright (c) 2026 Obtuse Networking LLC
+# SPDX-License-Identifier: MIT
+#
+# scribe-members, the member service of a site with members
+# (scribe-members(8)): it reads ${SYSCONFDIR}/scribe/members.yaml and
+# runs as scribe's user.  Its output goes to syslog (daemon.info,
+# /var/log/daemon), tagged scribe_members.
+
+daemon="${TRUEPREFIX}/sbin/scribe-members"
+daemon_flags="serve --config ${SYSCONFDIR}/scribe/members.yaml"
+daemon_user="_scribe"
+daemon_logger="daemon.info"
+
+. /etc/rc.d/rc.subr
+
+rc_bg=YES
+rc_reload=NO
+
+rc_cmd $1

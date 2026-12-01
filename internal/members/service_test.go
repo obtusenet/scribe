@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -554,6 +555,26 @@ func TestExampleConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	if c.Admin == nil || c.Mail.From == "" || c.Signet.Cookie == c.Admin.Cookie {
+		t.Errorf("config = %+v", c)
+	}
+}
+
+// The packages' sample, made from the example by
+// scripts/sample-members-config.sh, loads too, with the paths given.
+func TestPackageSampleConfig(t *testing.T) {
+	out, err := exec.Command("sh", filepath.Join("..", "..", "scripts", "sample-members-config.sh"),
+		"/var/www/run/scribe/members.sock", "/var/www/scribe/content", "/var/www/scribe/members.db", "/etc/scribe").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := filepath.Join(t.TempDir(), "members.yaml")
+	os.WriteFile(p, out, 0o644)
+	c, err := LoadConfig(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Listen != "/var/www/run/scribe/members.sock" || c.Database != "/var/www/scribe/members.db" ||
+		c.Signet.APIKeyFile != "/etc/scribe/members-signet.key" || c.Admin.APIKeyFile != "/etc/scribe/members-admin.key" {
 		t.Errorf("config = %+v", c)
 	}
 }

@@ -35,7 +35,16 @@
 
 set -u
 PUBLISH_NOTIFY=${PUBLISH_NOTIFY:-hooks/publish-notify.list}
-MEMBERS_COMMAND=${MEMBERS_COMMAND:-scribe-members}
+# scribe-members, from the PATH, or where the packages put it: a
+# service's PATH may leave out /usr/local/sbin.
+if [ -z "${MEMBERS_COMMAND:-}" ]; then
+	MEMBERS_COMMAND=scribe-members
+	if ! command -v scribe-members >/dev/null 2>&1; then
+		for p in /usr/local/sbin/scribe-members /usr/local/bin/scribe-members /usr/sbin/scribe-members /usr/bin/scribe-members; do
+			[ -x "$p" ] && { MEMBERS_COMMAND=$p; break; }
+		done
+	fi
+fi
 MEMBERS_CONFIG=${MEMBERS_CONFIG:-}
 ON_REPUBLISH=${ON_REPUBLISH:-no}
 FROM=${FROM:-}

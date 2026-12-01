@@ -25,6 +25,15 @@ scribe is installed; nothing is set up or started.
 
    Its output goes to /var/log/daemon.log.
 
+A site with members: scribe-members(8), the member service, beside
+scribe, and a signet of the members' own (scribe-membership(7) has the
+steps).  Copy %%PREFIX%%/etc/scribe/members.yaml.sample to members.yaml
+(pkg does this on a first install), give it the members' signet's key,
+then:
+
+     sysrc scribe_members_enable=YES
+     service scribe_members start
+
 More instances: list them in scribe_profiles; each reads
 %%PREFIX%%/etc/scribe/<name>.yaml and is enabled with
 scribe_<name>_enable=YES:

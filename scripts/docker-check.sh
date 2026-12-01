@@ -16,7 +16,9 @@
 #   - scribe's port is not published;
 #   - with the password the editor answers, and a publish is served by
 #     Caddy from the site volume;
-#   - Caddy serves an SVG under /assets/ with the sandbox CSP and nosniff.
+#   - Caddy serves an SVG under /assets/ with the sandbox CSP and nosniff;
+#   - the image's scribe-members runs: its version, and its sample
+#     configuration loads.
 set -eu
 cd "$(dirname "$0")/.."
 RELEASE=$(sed -n 's/^var Version = "\(.*\)"$/\1/p' internal/version/version.go)
@@ -66,6 +68,13 @@ for i in $(seq 40); do
 	sleep 1
 done
 is "the container is healthy" "$h" healthy
+is "the image's scribe-members runs" "$(docker run --rm --entrypoint scribe-members "scribe:$V" version)" "scribe-members $V"
+case $(docker run --rm --entrypoint scribe-members "scribe:$V" check 2>&1) in
+# Past its configuration: it stops at the site (no content volume here)
+# or the signet key, never at members.yaml itself.
+*"/srv/scribe/content/site.yaml"*|*"members-signet.key"*) ok "and reads its sample configuration" ;;
+*) no "and reads its sample configuration: $(docker run --rm --entrypoint scribe-members "scribe:$V" check 2>&1)" ;;
+esac
 echo "  ..  image scribe:$V is $(docker image inspect -f '{{.Size}}' "scribe:$V" | awk '{printf "%.1f MB", $1/1e6}')"
 
 [ "$fails" = 0 ] && echo "docker-check: ok" || { echo "docker-check: $fails failures"; dc logs --tail 20; exit 1; }

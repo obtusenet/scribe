@@ -23,3 +23,7 @@ Description: WYSIWYG editor and static site generator
  The package installs the program, its manual pages, the example themes,
  hooks and proxy configurations, a sample configuration and systemd
  units.  It does not make a site or start the service.
+ .
+ scribe-members, the member service of a site with members (levels,
+ sign-up, mail on publish, an administration panel), is installed with
+ it, as a service of its own.

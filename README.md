@@ -98,12 +98,14 @@ For real use:
 There are packages for OpenBSD (7.9 and 8.0), FreeBSD 15, Debian 13
 (amd64) and an image for Docker.  Each is built from the same tarball,
 runs the tests as part of its build, and installs the same things:
-- the program;
+- the programs: `scribe`, and `scribe-members`, the member service of a
+  site with members;
 - the manual pages;
 - the documents and the examples (themes, hooks, proxy configurations);
 - `LICENSE`, `THIRD-PARTY-NOTICES` and `sbom.spdx.json`;
-- a sample configuration where the system keeps packages' configurations;
-- a service for the system's init;
+- sample configurations (scribe's, and the member service's) where
+  the system keeps packages' configurations;
+- a service for the system's init, and one for the member service;
 - the service user `_scribe` (uid and gid 620).
 
 None makes a site, enables the service or touches a proxy.  That is
@@ -115,6 +117,14 @@ the administrator's.
 | FreeBSD | `make pkg-freebsd FBSDBOX=…` | `/usr/local/etc/scribe/scribe.yaml` | `/usr/local/www/scribe` | `sysrc scribe_enable=YES`; `scribe_profiles` |
 | Debian | `make pkg-debian` | `/etc/scribe/scribe.yaml` | `/var/lib/scribe` | `systemctl enable --now scribe`; `scribe@<name>` reads `/etc/scribe/<name>.yaml` |
 | Docker | `make docker` | `/etc/scribe/scribe.yaml` in the image | volumes at `/srv/scribe` | one compose service per instance |
+
+The member service's configuration is `members.yaml` beside scribe's
+directory of configurations (`/etc/scribe/members.yaml` on OpenBSD and
+Debian, `/usr/local/etc/scribe/members.yaml` on FreeBSD), and its
+service is `scribe_members` (OpenBSD, FreeBSD) or `scribe-members`
+(Debian); in Docker it is the same image with the entrypoint
+`scribe-members`.  It is built with cgo, so the packages' builds need a
+C compiler, which each system's build tools have.
 
 What to do after installing is in each package's notes:
 - OpenBSD: `/usr/local/share/doc/pkg-readmes/scribe`;

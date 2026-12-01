@@ -20,10 +20,12 @@ if [ "$1" = configure ]; then
 	if [ ! -d /var/lib/scribe ]; then
 		install -d -o _scribe -g _scribe -m 0755 /var/lib/scribe
 	fi
-	if ! dpkg-statoverride --list /etc/scribe/scribe.yaml >/dev/null; then
-		chown root:_scribe /etc/scribe/scribe.yaml
-		chmod 0640 /etc/scribe/scribe.yaml
-	fi
+	for f in /etc/scribe/scribe.yaml /etc/scribe/members.yaml; do
+		if [ -f "$f" ] && ! dpkg-statoverride --list "$f" >/dev/null; then
+			chown root:_scribe "$f"
+			chmod 0640 "$f"
+		fi
+	done
 fi
 
 #DEBHELPER#

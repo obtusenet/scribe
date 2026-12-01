@@ -13,22 +13,32 @@ Nothing is pushed anywhere.  On another host:
 
 ## The image
 
-- **The build stage** is `golang:1.24-alpine3.23`.  It runs:
-  - `go test`;
+- **The build stage** is the pinned `golang` Alpine image, with `gcc`
+  and `musl-dev` for the member service's SQLite.  It runs:
+  - `go test`, with cgo;
   - the example hooks' tests under BusyBox `sh`, the shell the hooks
     get in the image.
 
-  Then it builds a static binary (`CGO_ENABLED=0`).
+  Then it builds two static binaries: `scribe` without cgo, and
+  `scribe-members` with it, linked statically against musl.
 - **It runs** on `alpine:3.24`, with `git` and `ca-certificates`,
   as `_scribe` (uid and gid 620), never root.  It is about 39 MB.
 - **What is in it:**
-  - `/usr/local/bin/scribe` and the manual pages;
+  - `/usr/local/bin/scribe`, `/usr/local/bin/scribe-members` and the
+    manual pages;
   - `/usr/share/doc/scribe`: LICENSE, THIRD-PARTY-NOTICES,
     sbom.spdx.json and the documents;
   - `/usr/share/scribe/examples`: themes, hooks, the proxy
     configurations, the compose example, and the sample configuration.
 - **The configuration** is `/etc/scribe/scribe.yaml`.  The image has
   the sample; mount your own over it, read-only.
+- **The member service** of a site with members is the same image run
+  as a second container: `--entrypoint scribe-members`, with the command
+  `serve --config /etc/scribe/members.yaml` (the image has the sample,
+  listening on 0.0.0.0:9095), the content volume, a volume for its
+  database (`/srv/scribe/members.db` by default), and the members'
+  signet's key mounted where the configuration names it.  See
+  `scribe-membership(7)`.
 - **The entrypoint** is `scribe`, and the command is
   `serve --config /etc/scribe/scribe.yaml`.  Any other scribe command
   runs the same way:

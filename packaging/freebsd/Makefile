@@ -26,9 +26,12 @@ RUN_DEPENDS=	git:devel/git
 BUILD_DEPENDS=	git:devel/git
 
 USES=		go:1.24+,modules
-USE_RC_SUBR=	scribe
+USE_RC_SUBR=	scribe scribe_members
 
-GO_TARGET=	./cmd/scribe:${PREFIX}/sbin/scribe
+# scribe-members keeps its members in SQLite (go-sqlite3, C): it is
+# built with cgo, which the go framework has on.
+GO_TARGET=	./cmd/scribe:${PREFIX}/sbin/scribe \
+		./cmd/scribe-members:${PREFIX}/sbin/scribe-members
 GO_BUILDFLAGS=	-mod=vendor \
 		-ldflags "-X github.com/obtusenet/scribe/internal/version.Version=${DISTVERSION}"
 GO_TESTFLAGS=	-mod=vendor
@@ -58,12 +61,17 @@ post-build:
 	${SH} ${WRKSRC}/scripts/sample-config.sh 127.0.0.1:8080 \
 		${PREFIX}/www/scribe/content ${PREFIX}/www/scribe/site-out \
 		> ${WRKDIR}/scribe.yaml
+	${SH} ${WRKSRC}/scripts/sample-members-config.sh 127.0.0.1:9095 \
+		${PREFIX}/www/scribe/content ${PREFIX}/www/scribe/members.db \
+		${PREFIX}/etc/scribe > ${WRKDIR}/members.yaml
 
 post-install:
 	${MKDIR} ${STAGEDIR}${PREFIX}/etc/scribe ${STAGEDIR}${PREFIX}/www/scribe
 	${INSTALL_DATA} ${WRKDIR}/scribe.yaml ${STAGEDIR}${PREFIX}/etc/scribe/scribe.yaml.sample
+	${INSTALL_DATA} ${WRKDIR}/members.yaml ${STAGEDIR}${PREFIX}/etc/scribe/members.yaml.sample
 .for m in scribe.1 scribe-content.5 scribe-themes.5 scribe-membership.7 scribe-api.8 \
-	scribe-build.8 scribe-hooks.8 scribe-init.8 scribe-page-ids.8 scribe-serve.8
+	scribe-build.8 scribe-hooks.8 scribe-init.8 scribe-members.8 scribe-page-ids.8 \
+	scribe-serve.8
 	${INSTALL_MAN} ${WRKSRC}/man/${m} ${STAGEDIR}${PREFIX}/share/man/man${m:E}
 .endfor
 
