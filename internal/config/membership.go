@@ -14,8 +14,11 @@ import (
 // Membership is site.yaml's membership section (scribe-membership(7)):
 // the switch for the site's members, where the pages' script finds the
 // member service, and the pages a member is sent to.  Its pages are
-// ordinary pages of the site, named by slug; when membership is on, the
-// build checks that each is published and public.
+// named by slug.  With membership on, the builder writes signin,
+// signout, manage and subscribe whether or not the site has a page of
+// that slug: a published one gives the words, else they are scribe's
+// own (BuiltinPage).  The license page has no words of scribe's: it
+// must be a page of the site.
 type Membership struct {
 	// Enabled is the switch.  Off (or not given): the member service is
 	// off, the pages for members are not built at all, and no mail goes
@@ -42,6 +45,11 @@ type Membership struct {
 	// Subscribe is the page a reader without a page's level is sent to
 	// by the web server.
 	Subscribe string `yaml:"subscribe,omitempty" json:"subscribe"`
+	// Register says whether readers may create their own account in
+	// the members' signet (its self_registration), so the pages offer
+	// it: true when not given.  Becoming a member, for an account that
+	// exists, is open either way.  A pointer, for the default.
+	Register *bool `yaml:"register,omitempty" json:"register"`
 	// License is the agreement a member accepts, each time it changes.
 	// Empty: there is none.
 	License string `yaml:"license,omitempty" json:"license,omitempty"`
@@ -80,12 +88,26 @@ func (s Site) MembershipOn() bool {
 	return s.Membership != nil && s.Membership.Enabled != nil && *s.Membership.Enabled
 }
 
+// RegisterOn reports whether readers may create their own account in
+// the members' signet (membership: register, true when not given).
+func (m *Membership) RegisterOn() bool {
+	return m == nil || m.Register == nil || *m.Register
+}
+
 // MemberPage is a page the membership section names, and what it is
 // for.
 type MemberPage struct {
 	Role string `json:"role"` // the key of site.yaml: signin, signout, manage, subscribe, license
 	Slug string `json:"slug"`
+	// Builtin is true when the site has no published page of the slug,
+	// so the words are scribe's own.  Set by the caller, which knows
+	// the pages; MemberPages leaves it false.
+	Builtin bool `json:"builtin"`
 }
+
+// CanBeBuiltin reports whether scribe has words of its own for the
+// page: every role but the license, whose words are the agreement.
+func (p MemberPage) CanBeBuiltin() bool { return p.Role != "license" }
 
 // MemberPages answers the pages membership names, license last and only
 // when given; nil when membership is off.
@@ -95,10 +117,11 @@ func (s Site) MemberPages() []MemberPage {
 	}
 	m := s.Membership
 	out := []MemberPage{
-		{"signin", m.Signin}, {"signout", m.Signout}, {"manage", m.Manage}, {"subscribe", m.Subscribe},
+		{Role: "signin", Slug: m.Signin}, {Role: "signout", Slug: m.Signout},
+		{Role: "manage", Slug: m.Manage}, {Role: "subscribe", Slug: m.Subscribe},
 	}
 	if m.License != "" {
-		out = append(out, MemberPage{"license", m.License})
+		out = append(out, MemberPage{Role: "license", Slug: m.License})
 	}
 	return out
 }

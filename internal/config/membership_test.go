@@ -4,8 +4,12 @@
 package config
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/obtusenet/scribe/internal/page"
 )
 
 const oneLevel = "title: T\nbase_url: https://x.test\naccess:\n  - name: basic\n"
@@ -158,6 +162,77 @@ func TestMembershipAddons(t *testing.T) {
 	} {
 		if _, err := Load(writeSite(t, head+c.yaml)); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: %v, want %q", name, err, c.want)
+		}
+	}
+}
+
+// membership: register: true when not given; false changes the sign-in
+// page's words.
+func TestMembershipRegister(t *testing.T) {
+	for body, want := range map[string]bool{
+		"":                    true,
+		"  register: true\n":  true,
+		"  register: false\n": false,
+	} {
+		s, err := Load(writeSite(t, oneLevel+"membership:\n  enabled: true\n"+body))
+		if err != nil {
+			t.Fatalf("%q: %v", body, err)
+		}
+		if s.Membership.RegisterOn() != want {
+			t.Errorf("%q: RegisterOn = %v", body, !want)
+		}
+		in, _ := s.BuiltinPage("signin")
+		if strings.Contains(in.Body, "Create an account") != want {
+			t.Errorf("%q: the sign-in words: %q", body, in.Body)
+		}
+	}
+	var none *Membership
+	if !none.RegisterOn() {
+		t.Error("no section: RegisterOn is false")
+	}
+}
+
+// Every role but the license has words of scribe's own.
+func TestMembershipBuiltinPages(t *testing.T) {
+	s, err := Load(writeSite(t, oneLevel+"membership:\n  enabled: true\n  license: terms\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range s.MemberPages() {
+		w, ok := s.BuiltinPage(p.Role)
+		if ok != p.CanBeBuiltin() || ok != (p.Role != "license") {
+			t.Errorf("%s: BuiltinPage %v, CanBeBuiltin %v", p.Role, ok, p.CanBeBuiltin())
+		}
+		if ok && (w.Title == "" || w.Description == "" || w.Body == "") {
+			t.Errorf("%s: %+v", p.Role, w)
+		}
+		if p.Builtin {
+			t.Errorf("%s: MemberPages set Builtin", p.Role)
+		}
+	}
+}
+
+// The built-in words are those of examples/membership/pages, the pages a
+// site copies to change them (the sign-in page's with register on).
+func TestMembershipBuiltinPagesAreTheExamples(t *testing.T) {
+	s, err := Load(writeSite(t, oneLevel+"membership:\n  enabled: true\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	words := func(s string) string { return strings.Join(strings.Fields(s), " ") }
+	for role, file := range map[string]string{"signin": "signin", "signout": "signout", "manage": "account", "subscribe": "subscribe"} {
+		raw, err := os.ReadFile(filepath.Join("..", "..", "examples", "membership", "pages", file+".md"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		p, err := page.Parse(file, raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		w, _ := s.BuiltinPage(role)
+		if p.Frontmatter.Title != w.Title || p.Frontmatter.Description != w.Description || words(p.Body) != words(w.Body) {
+			t.Errorf("%s: the example %q / %q / %q, built in %q / %q / %q", role,
+				p.Frontmatter.Title, p.Frontmatter.Description, words(p.Body), w.Title, w.Description, words(w.Body))
 		}
 	}
 }
