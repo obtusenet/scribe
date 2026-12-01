@@ -35,6 +35,93 @@ Builds the site: the public pages at its root, the pages for members in
 the levels' directories, and the pages members are sent to, which are
 ordinary pages of the site written in the editor.
 .El
+.Sh SETTING UP
+In order; each step names where it is told in full.
+.Bl -enum
+.It
+A signet for the members, apart from the editors': its own accounts,
+cookie
+.Pq Cm cookie_name
+and secret, under
+.Pa /account
+on the site's host
+.Pq Cm base_path ,
+with
+.Cm cookie_samesite : lax ,
+self-registration with email verification, password recovery, and
+mail.
+.Pa examples/signet/signet-members.yaml
+is one to start from.
+Register
+.Xr scribe-members 8
+with it,
+.Ql signet client-add scribe-members ,
+and keep the key it prints in a file only scribe's user can read.
+.It
+The pages members are sent to, written and published in the editor
+.Pq Sx THE PAGES ;
+.Pa examples/membership/pages
+has one of each.
+Publish them first: with membership on, the build stops while one is
+missing.
+.It
+The levels and the
+.Cm membership
+section in
+.Pa site.yaml
+.Pq Sx SITE.YAML ,
+with
+.Cm enabled : true .
+.It
+.Xr scribe-members 8 ,
+running as scribe's user with its own database:
+.Pa examples/membership/members.yaml
+is its configuration to start from;
+.Ql scribe-members check
+says what is wrong with it.
+.It
+The web server, from
+.Pa Caddyfile-levels ,
+.Pa nginx-levels.conf
+or
+.Pa httpd-levels.conf
+.Pq Sx THE WEB SERVER :
+one rule per level's directory, and
+.Pa /membership/
+and
+.Pa /account/
+on the site's host.
+.It
+Mail on publish: the sample
+.Pa post-publish-notify
+hook as
+.Pa hooks/post-publish ,
+with
+.Ev MEMBERS_CONFIG
+when the configuration is not
+.Pa /etc/scribe/members.yaml ,
+and
+.Cm mail.from
+in it
+.Pq Sx MAIL .
+.It
+The administration panel: the
+.Cm admin
+section of the configuration, a second client key from the editors'
+signet, and the claim
+.Li members: admin
+for the editors who manage members, a third field
+.Dq admin
+in the sample roles file
+.Pq Sx ADMINISTRATION .
+.It
+Optionally, signet's own pages in the site's name and colours, with
+.Pa examples/signet/signet-theme.sh .
+.El
+.Pp
+A theme of one's own copies the shipped themes' membership pieces
+.Pq Xr scribe-themes 5 , MEMBERSHIP ;
+the shipped themes have them.
 .Sh SITE.YAML
 Two sections of
 .Pa site.yaml
@@ -163,7 +250,13 @@ where the add-on answers, a path on the site's host with the rules of
 .Cm service .
 .El
 .Pp
-Each is the slug of a page of the site.
+.Cm signin ,
+.Cm signout ,
+.Cm manage ,
+.Cm subscribe
+and
+.Cm license
+are slugs of pages of the site.
 While membership is on, each page must be published and public: the
 build stops on one that is missing, unpublished, or for members, and
 the editor refuses to unpublish or delete one, or to publish one with a
@@ -258,8 +351,8 @@ so what an add-on keeps for a page (its comments) is keyed on it and
 shows in every copy.
 .It The database
 The member database is one SQLite file, shared: an add-on keeps its own
-tables in it, named
-.Ar name Ns _… ,
+tables in it, named after it
+.Pq Li comments_threads ,
 and reads the
 .Li members
 table, but only
@@ -310,13 +403,16 @@ with the member's cookie, and the add-on answers JSON:
 .Pp
 Each change is
 .Ql POST <settings>
-of
-.Cm {"key", "value"}
-as JSON, answered
-.Cm {"ok": true} ,
-or an error with
-.Cm {"error"} ,
+of JSON,
+.Dl {\(dqkey\(dq: \(dqreplies\(dq, \(dqvalue\(dq: false}
+answered with
+.Ql {"ok": true} ,
+or an error status and
+.Ql {"error": "..."} ,
 which the page shows.
+The web server sends
+.Ar settings
+to the add-on, on the site's host, so the member's cookie reaches it.
 The page writes it all as text, never as HTML.
 An add-on that answers 401, 403 or 404 has nothing for this member, and
 its section is left out; one that cannot be reached is said to be so.

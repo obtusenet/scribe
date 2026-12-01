@@ -52,7 +52,7 @@ override_dh_auto_install:
 		post-build-pagefind $(EX)/hooks/
 	install -m 0644 examples/hooks/site-search.js $(EX)/hooks/
 	install -m 0755 examples/signet/signet-claims-roles.sh examples/signet/signet-theme.sh $(EX)/signet/
-	install -m 0644 examples/signet/scribe-roles.csv $(EX)/signet/
+	install -m 0644 examples/signet/scribe-roles.csv examples/signet/signet-members.yaml $(EX)/signet/
 	cd examples && find themes membership -type d -exec install -d $(EX)/{} \; && \
 		find themes membership -type f -exec install -m 0644 {} $(EX)/{} \;
 

@@ -76,7 +76,7 @@ database: /var/www/scribe/members.db
 signet:
   validate_url: http://127.0.0.1:9091/account/api/v1/validate
   api_key_file: /etc/scribe/members-signet.key
-  cookie: snfmember
+  cookie: member
 .Ed
 .Bl -tag -width Ds
 .It Cm listen
@@ -102,8 +102,7 @@ of
 The SQLite file of the members, made when it is not there.
 Required.
 Add-ons such as comments keep their own tables in it, named
-.Ar addon Ns _… ;
-only
+after the add-on; only
 .Nm
 writes the
 .Li members
@@ -271,8 +270,13 @@ Without a session it is 200 with
 .Cm signed_in
 false.
 .It POST Pa /api/signup
-.Cm {"name", "level", "license", "mail"} :
-make the signed-in account a member.
+Make the signed-in account a member, with
+.Cm name ,
+.Cm level ,
+.Cm license
+and
+.Cm mail
+(true or false).
 .Cm license
 is the version of the license the reader accepts, from
 .Pa /api/me ;
@@ -281,8 +285,11 @@ on a site with a license, any other is
 An account that is a member already, or asked to be deleted, is
 .Dq 409 .
 .It POST Pa /api/license
-.Cm {"version", "accept"} :
-the member's answer to the license.
+The member's answer to the license:
+.Cm version
+and
+.Cm accept
+(true or false).
 A version that is not the current one is
 .Dq 409 :
 the page was loaded before the license changed.
@@ -338,8 +345,8 @@ Without a session the page sends to
 .Cm admin.login ;
 without the claim it is
 .Dq 403 .
-The editors' signet cookie must reach this path, so the panel is on the
-editors' host, or the members' and the editors' signets share one.
+The editors' signet cookie must reach this path: the panel is on the
+host that cookie is for, as the editor is.
 Every change is logged with who made it.
 .Pp
 Its API, JSON under
@@ -350,11 +357,22 @@ The site's name, the administrator, the levels, and every member:
 address, name, level, state, since, last seen, mail, and the license
 .Pq Li accepted , declined , old No for an earlier version, or empty .
 .It POST Pa add , level , restore , locked , remove
-.Cm {"email", "name", "level"} ,
-.Cm {"email", "level"} ,
-.Cm {"email"} ,
-.Cm {"email"} ,
-.Cm {"email", "confirm": true} .
+Each with the member's
+.Cm email ;
+.Pa add
+with
+.Cm name
+and
+.Cm level
+as well,
+.Pa level
+with
+.Cm level ,
+and
+.Pa remove
+with
+.Cm confirm
+true.
 A change from another origin, or not sent as JSON, is
 .Dq 403 ;
 a member not in the state the change is for is
@@ -397,6 +415,10 @@ the exit status is 1.
 .Bl -tag -width Ds -compact
 .It Pa /etc/scribe/members.yaml
 the configuration
+.It Pa examples/membership/members.yaml
+a configuration to start from
+.It Pa examples/signet/signet-members.yaml
+a configuration of the members' signet to start from
 .El
 .Sh EXIT STATUS
 .Ex -std
@@ -404,6 +426,8 @@ the configuration
 .Xr scribe-content 5 ,
 .Xr scribe-membership 7 ,
 .Xr httpd 8 ,
-.Xr scribe-serve 8
+.Xr scribe-hooks 8 ,
+.Xr scribe-serve 8 ,
+.Xr sendmail 8
 .Sh CAVEATS
 Payments are not part of this release.

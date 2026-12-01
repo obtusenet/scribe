@@ -32,6 +32,10 @@ undo.
   takes the user from a header the proxy sets, or asks a
   [Signet](https://github.com/obtusenet/signet) sign-in service, which
   can also give each person a role: publisher, editor or contributor.
+- **Members:** pages for members in levels, readers who sign up and
+  manage their own membership, mail to them on publish with an
+  unsubscribe link, and a panel for the administrator, from a member
+  service apart from the editor (`scribe-members`).
 - **Deployment:** HTTP on a port, or FastCGI on a Unix socket, behind
   Caddy, nginx or OpenBSD's httpd.  The editor can live under a path
   prefix.  Several sites are several instances of one binary.
@@ -41,10 +45,12 @@ undo.
 **What it is not:** a multi-tenant hosted CMS, or a site with comments
 or anything else dynamic.  The site is files on disk; even
 [members pages](#members-pages) are files, in a directory per level that
-the web server guards.
+the web server guards, and what is dynamic about members (who they are,
+what they chose) is the member service's, a program of its own.
 
 Scribe runs the `git` program.  It is built from the Go standard
-library, goldmark and yaml.v3, with the editor's client embedded.
+library, goldmark and yaml.v3, with the editor's client embedded;
+`scribe-members` adds go-sqlite3 (cgo).
 
 ## Install from source
 
@@ -479,7 +485,9 @@ members pages are built; off, they are built nowhere, and the editor
 says so beside **Access**.  It also names the pages members are sent
 to (sign in, sign out, their account, subscribe, and an optional
 license), which are pages of the site like any other.
-`scribe-membership(7)` describes the whole of it.
+`scribe-membership(7)` describes the whole of it, and its SETTING UP
+lists the steps; `examples/membership/members.yaml` and
+`examples/signet/signet-members.yaml` start the two configurations.
 
 **The member service**, `scribe-members(8)`, keeps the members in a
 SQLite database of its own: name, level, the license they accepted,

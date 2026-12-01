@@ -66,7 +66,7 @@ clear whose changes are being committed.
 .It GET Pa /api/theme
 The site's theme and its page types, which the editor offers in its
 Page type menu:
-.Cm {"dir", "name", "description", "types": [{"name", "label", "description"}]} .
+.Cm {\(dqdir\(dq, \(dqname\(dq, \(dqdescription\(dq, \(dqtypes\(dq: [{\(dqname\(dq, \(dqlabel\(dq, \(dqdescription\(dq}]} .
 A theme that does not load is answered
 .Dq 500 Internal Server Error ,
 with the reason in
@@ -80,7 +80,13 @@ the membership levels, which it offers as Access, the subscribe page's
 slug (empty when membership is off), and whether membership is on,
 with the pages it names
 .Pq Xr scribe-membership 7 :
-.Cm {"levels": [{"name", "label", "dir", "includes", "paid"}], "subscribe", "membership": {"enabled", "pages": [{"role", "slug"}]}, "video"} ;
+.Bd -literal -offset indent
+{"levels": [{"name", "label", "dir", "includes", "paid"}],
+ "subscribe",
+ "membership": {"enabled", "pages": [{"role", "slug"}]},
+ "video"}
+.Ed
+.Pp
 .Cm video
 is the video providers the site allows, which the editor's
 .Sy Video
@@ -97,7 +103,7 @@ with the reason in
 .It GET Pa /api/pages
 The list of pages, most recently updated first.
 Each is
-.Cm {"slug", "title", "published", "date", "updated", "state", "id", "author", "tags", "flags", "access"} ;
+.Cm {\(dqslug\(dq, \(dqtitle\(dq, \(dqpublished\(dq, \(dqdate\(dq, \(dqupdated\(dq, \(dqstate\(dq, \(dqid\(dq, \(dqauthor\(dq, \(dqtags\(dq, \(dqflags\(dq, \(dqaccess\(dq} ;
 .Cm id ,
 .Cm author ,
 .Cm tags ,
@@ -108,14 +114,14 @@ are left out when the page has none.
 .It POST Pa /api/pages
 Create a page.
 The body is
-.Cm {"title": "...", "slug": "..."} ;
+.Cm {\(dqtitle\(dq: \(dq...\(dq, \(dqslug\(dq: \(dq...\(dq} ;
 the slug is optional and is derived from the title when it is not given.
 The new page is given its
 .Cm id
 .Pq Xr scribe-content 5 .
 .It GET Pa /api/pages/<slug>
 One page:
-.Cm {"slug", "frontmatter", "body", "etag", "state"} .
+.Cm {\(dqslug\(dq, \(dqfrontmatter\(dq, \(dqbody\(dq, \(dqetag\(dq, \(dqstate\(dq} .
 The
 .Cm state
 is
@@ -128,7 +134,7 @@ see
 .It PUT Pa /api/pages/<slug>
 Save a page.
 The body is
-.Cm {"frontmatter": {...}, "body": "...", "slug": "...", "commit": true} .
+.Cm {\(dqfrontmatter\(dq: {...}, \(dqbody\(dq: \(dq...\(dq, \(dqslug\(dq: \(dq...\(dq, \(dqcommit\(dq: true} .
 The save writes the working copy of the page, which is where the editor
 works; the live version is only changed by publishing it.
 .Pp
@@ -197,7 +203,7 @@ so one that does not load is
 .Dq 500 Internal Server Error ;
 a public page needs nothing of it.
 The answer is
-.Cm {"slug", "published", "etag", "state", "id"} ,
+.Cm {\(dqslug\(dq, \(dqpublished\(dq, \(dqetag\(dq, \(dqstate\(dq, \(dqid\(dq} ,
 with a
 .Cm warning
 when the rebuild failed; the
@@ -230,10 +236,10 @@ hook failed.
 .It GET Pa /api/pages/<slug>/history
 The commits that touched a page, newest first.
 Each is
-.Cm {"hash", "short", "date", "author", "message"} .
+.Cm {\(dqhash\(dq, \(dqshort\(dq, \(dqdate\(dq, \(dqauthor\(dq, \(dqmessage\(dq} .
 .It GET Pa /api/pages/<slug>/history/<hash>
 One version of a page:
-.Cm {"hash", "slug", "frontmatter", "body"} .
+.Cm {\(dqhash\(dq, \(dqslug\(dq, \(dqfrontmatter\(dq, \(dqbody\(dq} .
 .It POST Pa /api/pages/<slug>/restore
 Put an earlier version of a page back into its working copy.
 The body is

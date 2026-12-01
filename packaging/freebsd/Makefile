@@ -87,7 +87,8 @@ post-install-EXAMPLES-on:
 	${INSTALL_DATA} ${WRKSRC}/examples/hooks/site-search.js ${STAGEDIR}${EXAMPLESDIR}/hooks
 	${INSTALL_SCRIPT} ${WRKSRC}/examples/signet/signet-claims-roles.sh \
 		${WRKSRC}/examples/signet/signet-theme.sh ${STAGEDIR}${EXAMPLESDIR}/signet
-	${INSTALL_DATA} ${WRKSRC}/examples/signet/scribe-roles.csv ${STAGEDIR}${EXAMPLESDIR}/signet
+	${INSTALL_DATA} ${WRKSRC}/examples/signet/scribe-roles.csv \
+		${WRKSRC}/examples/signet/signet-members.yaml ${STAGEDIR}${EXAMPLESDIR}/signet
 	cd ${WRKSRC}/examples && ${COPYTREE_SHARE} "themes membership" ${STAGEDIR}${EXAMPLESDIR}
 
 .include <bsd.port.mk>

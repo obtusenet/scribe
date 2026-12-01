@@ -1,7 +1,10 @@
 Copyright (c) 2026 Obtuse Networking LLC
 SPDX-License-Identifier: MIT
 
-Example pages for membership (scribe-membership(7)).
+Example pages and configuration for membership (scribe-membership(7)).
+
+members.yaml  scribe-members(8)'s configuration, to copy to
+              /etc/scribe/members.yaml and adapt.
 
 pages/        the pages site.yaml's membership section names, with the
               default slugs: signin, signout, account (manage),

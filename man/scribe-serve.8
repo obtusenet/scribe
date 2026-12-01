@@ -237,7 +237,8 @@ gets its own hostname by default, because the application serves the client at
 and the API at
 .Cm /api/... ,
 so proxying it under a path prefix would break the API calls the client
-makes.  If it must share a host, set
+makes.
+If it must share a host, set
 .Pa base_path
 and put the proxy location under that prefix; the prefix then travels
 with the assets and the API.
@@ -320,7 +321,8 @@ The socket is created with the mode 0660, so the owner and the group
 may reach it and nobody else may, and the directory it is in should
 belong to the group the proxy runs as.
 FastCGI over a TCP address is not offered: a TCP address is the HTTP
-server.  A proxy on another machine should reach the HTTP server over
+server.
+A proxy on another machine should reach the HTTP server over
 the loopback or a private network, not FastCGI.
 .Pp
 Over FastCGI the user's name is the

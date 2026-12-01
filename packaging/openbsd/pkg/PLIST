@@ -42,6 +42,7 @@ share/examples/scribe/scribe.yaml
 @mode
 share/examples/scribe/membership/
 share/examples/scribe/membership/README
+share/examples/scribe/membership/members.yaml
 share/examples/scribe/membership/pages/
 share/examples/scribe/membership/pages/account.md
 share/examples/scribe/membership/pages/license.md
@@ -51,6 +52,7 @@ share/examples/scribe/membership/pages/subscribe.md
 share/examples/scribe/signet/
 share/examples/scribe/signet/scribe-roles.csv
 share/examples/scribe/signet/signet-claims-roles.sh
+share/examples/scribe/signet/signet-members.yaml
 share/examples/scribe/signet/signet-theme.sh
 share/examples/scribe/themes/
 share/examples/scribe/themes/blog/

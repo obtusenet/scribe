@@ -1,0 +1,36 @@
+# Copyright (c) 2026 Obtuse Networking LLC
+# SPDX-License-Identifier: MIT
+#
+# scribe-members(8)'s configuration: /etc/scribe/members.yaml.  It runs
+# as scribe's user, which reads the content repository and the built
+# site.  A relative path is taken from this file's directory; an
+# unknown key is an error.  Check it with: scribe-members check
+
+# HTTP for Caddy and nginx; for OpenBSD httpd a FastCGI socket inside
+# its chroot: /var/www/run/scribe/members.sock
+listen: "127.0.0.1:9095"
+content: /var/www/scribe/content
+# out: the built site; site.yaml's output_dir when not given.
+database: /var/db/scribe/members.db
+
+# The members' signet (examples/signet/signet-members.yaml), never the
+# editors'.
+signet:
+  validate_url: http://127.0.0.1:9091/account/api/v1/validate
+  api_key_file: /etc/scribe/members-signet.key     # signet client-add's key, mode 0600
+  cookie: member
+
+# Mail on publish (scribe-members mail-publish, run by the sample
+# post-publish-notify hook).
+mail:
+  from: "Example Site <news@example.com>"
+  # sendmail: /usr/sbin/sendmail
+
+# The members' administration panel at /membership/admin/: the editors'
+# signet, whose users with the claim members: admin may use it (the
+# third field "admin" in scribe-roles.csv).  Leave it out for no panel.
+admin:
+  validate_url: http://127.0.0.1:9090/auth/api/v1/validate
+  api_key_file: /etc/scribe/members-admin.key      # signet client-add on the editors' signet
+  cookie: signetid
+  login: /auth/login

@@ -546,3 +546,14 @@ func TestMeAddons(t *testing.T) {
 		t.Errorf("asked to be deleted: %v", a)
 	}
 }
+
+// The example configuration loads as it is.
+func TestExampleConfig(t *testing.T) {
+	c, err := LoadConfig(filepath.Join("..", "..", "examples", "membership", "members.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Admin == nil || c.Mail.From == "" || c.Signet.Cookie == c.Admin.Cookie {
+		t.Errorf("config = %+v", c)
+	}
+}

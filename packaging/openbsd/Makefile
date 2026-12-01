@@ -152,7 +152,8 @@ do-install:
 	${INSTALL_DATA} ${WRKSRC}/examples/hooks/site-search.js ${EXDIR}/hooks/
 	${INSTALL_SCRIPT} ${WRKSRC}/examples/signet/signet-claims-roles.sh \
 	    ${WRKSRC}/examples/signet/signet-theme.sh ${EXDIR}/signet/
-	${INSTALL_DATA} ${WRKSRC}/examples/signet/scribe-roles.csv ${EXDIR}/signet/
+	${INSTALL_DATA} ${WRKSRC}/examples/signet/scribe-roles.csv \
+	    ${WRKSRC}/examples/signet/signet-members.yaml ${EXDIR}/signet/
 	cd ${WRKSRC}/examples && \
 	    find themes membership -type d -exec ${INSTALL_DATA_DIR} ${EXDIR}/{} \; && \
 	    find themes membership -type f -exec ${INSTALL_DATA} {} ${EXDIR}/{} \;
