@@ -14,7 +14,7 @@ OBSDBOX ?=
 FBSDBOX ?=
 need = @test -n "$(1)" || { echo "$(2) is not set: give $(2)=user@host or set it in local.mk" >&2; exit 1; }
 
-.PHONY: build test vet e2e themes-check openbsd sbom vuln test-go-current build-current vuln-current web-build web-test web-install all clean distfile check-dist release deploy-box \
+.PHONY: build members test vet e2e themes-check openbsd sbom vuln test-go-current build-current vuln-current web-build web-test web-install all clean distfile check-dist release deploy-box \
 	web-servers-check web-servers-check-openbsd web-servers-check-freebsd web-servers-check-debian \
 	pkg-openbsd pkg-freebsd pkg-debian debian-check docker docker-check
 
@@ -23,6 +23,12 @@ need = @test -n "$(1)" || { echo "$(2) is not set: give $(2)=user@host or set it
 # ever run this target.
 build:
 	go build -o $(BIN) ./cmd/scribe
+
+# The member service (scribe-members(8)).  It keeps its members in
+# SQLite through mattn/go-sqlite3, as signet does, so it needs cgo and a
+# C compiler; scribe itself does not.
+members:
+	CGO_ENABLED=1 go build -o bin/scribe-members ./cmd/scribe-members
 
 test:
 	go test ./...
@@ -176,7 +182,7 @@ web-test:
 	cd $(WEB) && npm run typecheck && npm run test
 
 # Everything, in the order a developer should run it.
-all: web-test web-build build test
+all: web-test web-build build members test
 
 clean:
 	rm -rf bin dist

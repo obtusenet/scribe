@@ -1,0 +1,501 @@
+// Copyright (c) 2026 Obtuse Networking LLC
+// SPDX-License-Identifier: MIT
+
+package members
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/obtusenet/scribe/internal/auth"
+)
+
+const testSite = `title: T
+base_url: https://site.test
+access:
+  - name: basic
+    label: Basic
+  - name: vip
+    label: VIP
+    includes: [basic]
+    paid: yes
+membership:
+  enabled: true
+  license: terms
+`
+
+func license(updated string) string {
+	return "---\ntitle: Terms\npublished: true\nupdated: " + updated + "\n---\n\nBe kind.\n"
+}
+
+// harness is a site, its built tree, a member database and a stub of
+// the members' signet: the cookie "m" is the session of the account
+// whose address the stub's map gives.
+type harness struct {
+	t        *testing.T
+	content  string
+	svc      *Service
+	srv      *httptest.Server
+	sessions map[string]string // cookie value → account
+	signetUp bool
+}
+
+func newHarness(t *testing.T) *harness {
+	t.Helper()
+	h := &harness{t: t, sessions: map[string]string{}, signetUp: true}
+	h.content = t.TempDir()
+	out := t.TempDir()
+	files := map[string]string{
+		filepath.Join(h.content, "site.yaml"):         testSite,
+		filepath.Join(h.content, "pages", "terms.md"): license("2026-11-01T10:00:00Z"),
+		filepath.Join(out, "basic", "index.html"):     "BASIC INDEX",
+		filepath.Join(out, "basic", "club.html"):      "BASIC CLUB",
+		filepath.Join(out, "basic", "a.svg"):          "<svg/>",
+		filepath.Join(out, "vip", "gold.html"):        "VIP GOLD",
+		filepath.Join(out, "basic", ".hidden"):        "SECRET",
+		filepath.Join(out, "basic", "odd name.html"):  "ODD",
+	}
+	for p, body := range files {
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	signet := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !h.signetUp {
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+		if r.Header.Get("X-API-Key") != "sk_test" {
+			w.WriteHeader(http.StatusUnauthorized)
+			io.WriteString(w, `{"valid":false,"error":"invalid API key"}`)
+			return
+		}
+		var in struct{ Cookie string }
+		_ = json.NewDecoder(r.Body).Decode(&in)
+		user, ok := h.sessions[strings.TrimPrefix(in.Cookie, "snfmember=")]
+		if !ok {
+			w.WriteHeader(http.StatusUnauthorized)
+			io.WriteString(w, `{"valid":false,"error":"session not found"}`)
+			return
+		}
+		json.NewEncoder(w).Encode(map[string]any{"valid": true, "user": user, "method": "password", "claims": map[string]any{}})
+	}))
+	t.Cleanup(signet.Close)
+	store, err := Open(filepath.Join(t.TempDir(), "members.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { store.Close() })
+	h.svc = &Service{
+		Content: h.content, Out: out, Store: store,
+		// No cache: the stub's answers change within a test.
+		Signet: auth.New(signet.URL, "snfmember", "sk_test", time.Second, 0, true),
+	}
+	h.srv = httptest.NewServer(h.svc)
+	t.Cleanup(h.srv.Close)
+	return h
+}
+
+// req makes a request as the session cookie (empty: none), not
+// following redirects.
+func (h *harness) req(method, path, cookie string, body any, hdr map[string]string) *http.Response {
+	h.t.Helper()
+	var rd io.Reader
+	switch b := body.(type) {
+	case nil:
+	case string:
+		rd = strings.NewReader(b)
+	default:
+		raw, _ := json.Marshal(b)
+		rd = strings.NewReader(string(raw))
+	}
+	r, err := http.NewRequest(method, h.srv.URL+path, rd)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	if body != nil {
+		r.Header.Set("Content-Type", "application/json")
+	}
+	if cookie != "" {
+		r.AddCookie(&http.Cookie{Name: "snfmember", Value: cookie})
+	}
+	for k, v := range hdr {
+		r.Header.Set(k, v)
+	}
+	c := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	res, err := c.Do(r)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	h.t.Cleanup(func() { res.Body.Close() })
+	return res
+}
+
+func readAll(res *http.Response) string {
+	b, _ := io.ReadAll(res.Body)
+	return string(b)
+}
+
+func (h *harness) check(cookie, uri string) int {
+	h.t.Helper()
+	return h.req("GET", "/membership/check", cookie, nil, map[string]string{"X-Forwarded-Uri": uri}).StatusCode
+}
+
+func (h *harness) me(cookie string) map[string]any {
+	h.t.Helper()
+	res := h.req("GET", "/membership/api/me", cookie, nil, nil)
+	if res.StatusCode != 200 {
+		h.t.Fatalf("me: %d %s", res.StatusCode, readAll(res))
+	}
+	var out map[string]any
+	json.NewDecoder(res.Body).Decode(&out)
+	return out
+}
+
+const termsV1 = "2026-11-01T10:00:00Z"
+
+// member signs up the account of a session at a level, accepting the
+// current license.
+func (h *harness) member(cookie, account, level string) {
+	h.t.Helper()
+	h.sessions[cookie] = account
+	res := h.req("POST", "/membership/api/signup", cookie, map[string]any{"name": "N " + account, "level": level, "license": termsV1}, nil)
+	if res.StatusCode != 200 {
+		h.t.Fatalf("signup %s: %d %s", account, res.StatusCode, readAll(res))
+	}
+}
+
+func TestCheck(t *testing.T) {
+	h := newHarness(t)
+	h.member("b", "Basic@Example.com", "basic")
+	h.member("v", "vip@example.com", "vip")
+	h.sessions["x"] = "stranger@example.com"
+
+	for _, c := range []struct {
+		name, cookie, uri string
+		want              int
+	}{
+		{"no session", "", "/basic/club.html", 401},
+		{"a session signet does not know", "forged", "/basic/club.html", 401},
+		{"signed in, not a member", "x", "/basic/club.html", 403},
+		{"basic opens basic", "b", "/basic/club.html", 200},
+		{"basic, the directory itself", "b", "/basic/", 200},
+		{"basic does not open vip", "b", "/vip/gold.html", 403},
+		{"vip opens vip", "v", "/vip/gold.html", 200},
+		{"vip opens basic, which it includes", "v", "/basic/club.html?x=1", 200},
+		{"a path in no level", "b", "/hello.html", 400},
+		{"no path", "b", "", 400},
+	} {
+		if got := h.check(c.cookie, c.uri); got != c.want {
+			t.Errorf("%s: %d, want %d", c.name, got, c.want)
+		}
+	}
+
+	// The account's address, as signet gives it, is the member's,
+	// whatever its case.
+	m, err := h.svc.Store.Get(context.Background(), "basic@example.com")
+	if err != nil || m.Level != "basic" || m.LastSeenAt.IsZero() {
+		t.Errorf("member = %+v, %v", m, err)
+	}
+
+	// Signet down, or refusing scribe-members' key: nothing opens.
+	h.signetUp = false
+	if got := h.check("b", "/basic/club.html"); got != 503 {
+		t.Errorf("signet down: %d, want 503", got)
+	}
+}
+
+// A changed license closes the levels to a member until they accept it
+// again; a declined one closes them too.
+func TestCheckLicense(t *testing.T) {
+	h := newHarness(t)
+	h.member("b", "b@example.com", "basic")
+	if got := h.check("b", "/basic/club.html"); got != 200 {
+		t.Fatalf("before the change: %d", got)
+	}
+	const termsV2 = "2026-12-01T09:00:00Z"
+	os.WriteFile(filepath.Join(h.content, "pages", "terms.md"), []byte(license(termsV2)), 0o644)
+	if got := h.check("b", "/basic/club.html"); got != 403 {
+		t.Errorf("a changed license, not accepted: %d, want 403", got)
+	}
+	me := h.me("b")
+	if mm := me["member"].(map[string]any); mm["license"] != false {
+		t.Errorf("me: %v", me)
+	}
+	if lic := me["license"].(map[string]any); lic["version"] != termsV2 || lic["url"] != "/terms.html" {
+		t.Errorf("me license: %v", lic)
+	}
+	// An answer to the version the page showed before is refused.
+	if res := h.req("POST", "/membership/api/license", "b", map[string]any{"version": termsV1, "accept": true}, nil); res.StatusCode != 409 {
+		t.Errorf("a stale version: %d", res.StatusCode)
+	}
+	if res := h.req("POST", "/membership/api/license", "b", map[string]any{"version": termsV2, "accept": true}, nil); res.StatusCode != 200 {
+		t.Fatalf("accept: %d %s", res.StatusCode, readAll(res))
+	}
+	if got := h.check("b", "/basic/club.html"); got != 200 {
+		t.Errorf("accepted: %d, want 200", got)
+	}
+	h.req("POST", "/membership/api/license", "b", map[string]any{"version": termsV2, "accept": false}, nil)
+	if got := h.check("b", "/basic/club.html"); got != 403 {
+		t.Errorf("declined: %d, want 403", got)
+	}
+	if mm := h.me("b")["member"].(map[string]any); mm["license_declined"] != true {
+		t.Errorf("me after declining: %v", mm)
+	}
+}
+
+func TestSignup(t *testing.T) {
+	h := newHarness(t)
+	signup := func(cookie string, body map[string]any) (int, string) {
+		res := h.req("POST", "/membership/api/signup", cookie, body, nil)
+		return res.StatusCode, readAll(res)
+	}
+	if code, _ := signup("", map[string]any{"name": "A", "level": "basic", "license": termsV1}); code != 401 {
+		t.Errorf("no session: %d", code)
+	}
+	h.sessions["a"] = "a@example.com"
+	for _, c := range []struct {
+		name string
+		body map[string]any
+		code int
+		says string
+	}{
+		{"no name", map[string]any{"name": "  ", "level": "basic", "license": termsV1}, 400, "give your name"},
+		{"a name of two lines", map[string]any{"name": "A\nB", "level": "basic", "license": termsV1}, 400, "one line"},
+		{"no such level", map[string]any{"name": "A", "level": "gold", "license": termsV1}, 400, "not a level"},
+		{"the license not accepted", map[string]any{"name": "A", "level": "basic"}, 409, "accept the license"},
+		{"an unknown field", map[string]any{"name": "A", "level": "basic", "license": termsV1, "admin": true}, 400, "unknown field"},
+	} {
+		if code, body := signup("a", c.body); code != c.code || !strings.Contains(body, c.says) {
+			t.Errorf("%s: %d %s, want %d saying %q", c.name, code, body, c.code, c.says)
+		}
+	}
+	// A paid level is not checked yet (no payments).
+	if code, body := signup("a", map[string]any{"name": " Ann ", "level": "vip", "license": termsV1, "mail": true}); code != 200 {
+		t.Fatalf("signup: %d %s", code, body)
+	}
+	if code, _ := signup("a", map[string]any{"name": "Ann", "level": "basic", "license": termsV1}); code != 409 {
+		t.Errorf("twice: %d", code)
+	}
+	me := h.me("a")
+	mm, _ := me["member"].(map[string]any)
+	if me["signed_in"] != true || me["email"] != "a@example.com" || mm["name"] != "Ann" || mm["level"] != "vip" ||
+		mm["state"] != "active" || mm["mail"] != true || mm["license"] != true {
+		t.Errorf("me = %v", me)
+	}
+	if lv := me["levels"].([]any); len(lv) != 2 || lv[1].(map[string]any)["paid"] != true {
+		t.Errorf("levels = %v", lv)
+	}
+	m, _ := h.svc.Store.Get(context.Background(), "a@example.com")
+	if len(m.UnsubscribeKey) != 64 {
+		t.Errorf("mail on, and the key is %q", m.UnsubscribeKey)
+	}
+}
+
+func TestMeWithoutASession(t *testing.T) {
+	h := newHarness(t)
+	me := h.me("")
+	if me["signed_in"] != false || me["member"] != nil || len(me["levels"].([]any)) != 2 || me["license"] == nil {
+		t.Errorf("me = %v", me)
+	}
+	h.sessions["x"] = "x@example.com"
+	if me := h.me("x"); me["signed_in"] != true || me["member"] != nil {
+		t.Errorf("signed in, not a member: %v", me)
+	}
+}
+
+func TestMailAndUnsubscribe(t *testing.T) {
+	h := newHarness(t)
+	h.member("b", "b@example.com", "basic")
+	if res := h.req("POST", "/membership/api/mail", "b", map[string]any{"on": true}, nil); res.StatusCode != 200 {
+		t.Fatalf("mail on: %d", res.StatusCode)
+	}
+	m, _ := h.svc.Store.Get(context.Background(), "b@example.com")
+	key := m.UnsubscribeKey
+	if !m.MailPosts || len(key) != 64 {
+		t.Fatalf("member = %+v", m)
+	}
+	// Off and on again keeps the key, so the links in mail sent before
+	// still work.
+	h.req("POST", "/membership/api/mail", "b", map[string]any{"on": false}, nil)
+	h.req("POST", "/membership/api/mail", "b", map[string]any{"on": true}, nil)
+	if m, _ := h.svc.Store.Get(context.Background(), "b@example.com"); m.UnsubscribeKey != key || !m.MailPosts {
+		t.Errorf("the key changed: %+v", m)
+	}
+
+	// Opening the link unsubscribes nobody: it shows a button.
+	res := h.req("GET", "/membership/unsubscribe?key="+key, "", nil, nil)
+	page := readAll(res)
+	if res.StatusCode != 200 || !strings.Contains(page, `<form method="post">`) || !strings.Contains(page, key) ||
+		!strings.Contains(res.Header.Get("Content-Security-Policy"), "default-src 'none'") {
+		t.Errorf("the page: %d %s", res.StatusCode, page)
+	}
+	if m, _ := h.svc.Store.Get(context.Background(), "b@example.com"); !m.MailPosts {
+		t.Error("opening the link unsubscribed")
+	}
+	// The button, with no session.
+	res = h.req("POST", "/membership/unsubscribe", "", "key="+key, map[string]string{"Content-Type": "application/x-www-form-urlencoded"})
+	if res.StatusCode != 200 || !strings.Contains(readAll(res), "No more mail") {
+		t.Errorf("the button: %d", res.StatusCode)
+	}
+	if m, _ := h.svc.Store.Get(context.Background(), "b@example.com"); m.MailPosts {
+		t.Error("still subscribed")
+	}
+	// A mail program's one click (RFC 8058): the key in the link.
+	h.req("POST", "/membership/api/mail", "b", map[string]any{"on": true}, nil)
+	res = h.req("POST", "/membership/unsubscribe?key="+url.QueryEscape(key), "", "List-Unsubscribe=One-Click",
+		map[string]string{"Content-Type": "application/x-www-form-urlencoded"})
+	if res.StatusCode != 200 {
+		t.Errorf("one click: %d", res.StatusCode)
+	}
+	if m, _ := h.svc.Store.Get(context.Background(), "b@example.com"); m.MailPosts {
+		t.Error("one click left the mail on")
+	}
+	for _, k := range []string{"", "nope", key + "0"} {
+		if res := h.req("GET", "/membership/unsubscribe?key="+k, "", nil, nil); res.StatusCode != 404 {
+			t.Errorf("key %q: %d", k, res.StatusCode)
+		}
+	}
+}
+
+func TestDeleteRequest(t *testing.T) {
+	h := newHarness(t)
+	h.member("b", "b@example.com", "basic")
+	h.req("POST", "/membership/api/mail", "b", map[string]any{"on": true}, nil)
+	if res := h.req("POST", "/membership/api/delete", "b", map[string]any{}, nil); res.StatusCode != 400 {
+		t.Errorf("without confirm: %d", res.StatusCode)
+	}
+	if res := h.req("POST", "/membership/api/delete", "b", map[string]any{"confirm": true}, nil); res.StatusCode != 200 {
+		t.Fatalf("delete: %d %s", res.StatusCode, readAll(res))
+	}
+	m, _ := h.svc.Store.Get(context.Background(), "b@example.com")
+	if m.State != StateDeleting || m.MailPosts || m.DeleteAt.IsZero() {
+		t.Errorf("member = %+v", m)
+	}
+	if got := h.check("b", "/basic/club.html"); got != 403 {
+		t.Errorf("asked to be deleted, and opens basic: %d", got)
+	}
+	// Nothing more can be changed, and signing up again is refused.
+	if res := h.req("POST", "/membership/api/mail", "b", map[string]any{"on": true}, nil); res.StatusCode != 404 {
+		t.Errorf("mail on after deleting: %d", res.StatusCode)
+	}
+	if res := h.req("POST", "/membership/api/signup", "b", map[string]any{"name": "B", "level": "basic", "license": termsV1}, nil); res.StatusCode != 409 {
+		t.Errorf("signup after deleting: %d", res.StatusCode)
+	}
+}
+
+// A change must come from the site, as JSON.
+func TestChangesFromAnotherSiteAreRefused(t *testing.T) {
+	h := newHarness(t)
+	h.member("b", "b@example.com", "basic")
+	for name, hdr := range map[string]map[string]string{
+		"another origin":   {"Origin": "https://evil.test"},
+		"another site":     {"Sec-Fetch-Site": "cross-site"},
+		"a form, not JSON": {"Content-Type": "application/x-www-form-urlencoded"},
+		"text, not JSON":   {"Content-Type": "text/plain"},
+	} {
+		if res := h.req("POST", "/membership/api/mail", "b", map[string]any{"on": true}, hdr); res.StatusCode != 403 {
+			t.Errorf("%s: %d, want 403", name, res.StatusCode)
+		}
+	}
+	if m, _ := h.svc.Store.Get(context.Background(), "b@example.com"); m.MailPosts {
+		t.Error("a refused change was made")
+	}
+}
+
+// For a web server that cannot ask: the levels' files, to members whose
+// level reaches them, with the headers the gate gave.
+func TestLevelFiles(t *testing.T) {
+	h := newHarness(t)
+	h.member("b", "b@example.com", "basic")
+
+	res := h.req("GET", "/basic/club.html", "", nil, nil)
+	if res.StatusCode != 302 || res.Header.Get("Location") != "/signin.html?referrer=%2Fbasic%2Fclub.html" {
+		t.Errorf("no session: %d %q", res.StatusCode, res.Header.Get("Location"))
+	}
+	res = h.req("GET", "/vip/gold.html", "b", nil, nil)
+	if res.StatusCode != 302 || res.Header.Get("Location") != "/subscribe.html?referrer=%2Fvip%2Fgold.html" {
+		t.Errorf("without the level: %d %q", res.StatusCode, res.Header.Get("Location"))
+	}
+	res = h.req("GET", "/basic/club.html", "b", nil, nil)
+	if body := readAll(res); res.StatusCode != 200 || body != "BASIC CLUB" ||
+		res.Header.Get("Content-Type") != "text/html; charset=utf-8" || res.Header.Get("Vary") != "Cookie" ||
+		res.Header.Get("Cache-Control") != "private, max-age=300" || res.Header.Get("X-Content-Type-Options") != "nosniff" {
+		t.Errorf("a member's page: %d %q %v", res.StatusCode, body, res.Header)
+	}
+	if body := readAll(h.req("GET", "/basic/", "b", nil, nil)); body != "BASIC INDEX" {
+		t.Errorf("the directory: %q", body)
+	}
+	if res := h.req("GET", "/basic/a.svg", "b", nil, nil); !strings.HasPrefix(res.Header.Get("Content-Security-Policy"), "sandbox") {
+		t.Errorf("an SVG without the sandbox: %v", res.Header)
+	}
+	for _, p := range []string{"/basic/.hidden", "/basic/../vip/gold.html", "/basic//club.html", "/basic/no.html", "/basic/%2e%2e/vip/gold.html",
+		// There, but not a name the builder writes.
+		"/basic/odd%20name.html"} {
+		if res := h.req("GET", p, "b", nil, nil); res.StatusCode != 404 {
+			t.Errorf("%s: %d, want 404", p, res.StatusCode)
+		}
+	}
+	if res := h.req("POST", "/basic/club.html", "b", nil, nil); res.StatusCode != 405 {
+		t.Errorf("POST: %d", res.StatusCode)
+	}
+	if res := h.req("GET", "/hello.html", "b", nil, nil); res.StatusCode != 404 {
+		t.Errorf("a public page is not the service's: %d", res.StatusCode)
+	}
+}
+
+// Membership off: nothing is answered, so nothing opens.
+func TestMembershipOff(t *testing.T) {
+	h := newHarness(t)
+	h.member("b", "b@example.com", "basic")
+	// A new time, so the service reads site.yaml again.
+	off := strings.Replace(testSite, "enabled: true", "enabled: false", 1)
+	p := filepath.Join(h.content, "site.yaml")
+	os.WriteFile(p, []byte(off), 0o644)
+	later := time.Now().Add(time.Minute)
+	os.Chtimes(p, later, later)
+	if got := h.check("b", "/basic/club.html"); got != 503 {
+		t.Errorf("check: %d, want 503", got)
+	}
+	if res := h.req("GET", "/basic/club.html", "b", nil, nil); res.StatusCode != 503 {
+		t.Errorf("a file: %d, want 503", res.StatusCode)
+	}
+}
+
+func TestStoreRefusesALaterSchema(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "m.db")
+	s, err := Open(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.db.Exec(`UPDATE members_schema SET version = 99`)
+	s.Close()
+	if _, err := Open(p); err == nil || !strings.Contains(err.Error(), "later scribe-members") {
+		t.Errorf("Open: %v", err)
+	}
+	// Opened again, a database keeps its members.
+	p2 := filepath.Join(t.TempDir(), "m.db")
+	s, _ = Open(p2)
+	s.Create(context.Background(), Member{Email: "A@x.test", Name: "A", Level: "basic"}, time.Now())
+	s.Close()
+	s, err = Open(p2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if m, err := s.Get(context.Background(), "a@x.test"); err != nil || m.Name != "A" || m.State != StateActive {
+		t.Errorf("Get: %+v %v", m, err)
+	}
+}

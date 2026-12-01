@@ -475,8 +475,20 @@ members pages are built; off, they are built nowhere, and the editor
 says so beside **Access**.  It also names the pages members are sent
 to (sign in, sign out, their account, subscribe, and an optional
 license), which are pages of the site like any other.
-`scribe-membership(7)` describes the whole of it.  The member service,
-which will keep the members and their settings, is being built.
+`scribe-membership(7)` describes the whole of it.
+
+**The member service**, `scribe-members(8)`, keeps the members in a
+SQLite database of its own: name, level, the license they accepted,
+mail on or off, and a request to be deleted.  Signet authenticates; a
+member is the signet account of the same address.  It answers the web
+server's question (may this session open this level's directory?) for
+Caddy and nginx, and serves the levels' files itself for OpenBSD's
+httpd, which cannot ask.  The site's pages use its API to sign up,
+accept the license, turn mail on or off, and ask to be deleted; a
+mail's unsubscribe link needs no sign-in.  It runs as scribe's user and
+builds with `make members` (it needs cgo, for SQLite; scribe itself does
+not).  The pages for it, its packages and the web server examples come
+in later releases.
 
 The build writes a public page once, at the root, and a members page
 into the directory of every level that can read it, and never at the
@@ -755,6 +767,7 @@ man scribe-serve       # the server, its configuration and the proxy
 man scribe-content     # the content repository and site.yaml
 man scribe-themes      # themes: how a site looks, and how to make one
 man scribe-membership  # members: the levels, membership and the web server
+man scribe-members     # the member service
 man scribe-api         # the HTTP API
 man scribe-hooks       # the hook contract
 ```

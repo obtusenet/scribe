@@ -23,13 +23,13 @@ Authenticates: an account, its password, signing in and out, and
 recovering a password.
 Members have a signet of their own, apart from the editors': scribe lets
 every account of the editors' signet use the editor.
-.It the member service
-Knows who is a member, at which level, and what they have agreed to and
-asked for (mail, the license); a member is tied to their signet account
-by its email address.
-It is not part of this release; until it is, the web server asks signet
-which level a session has
-.Pq a claim, Sx THE WEB SERVER .
+.It Xr scribe-members 8
+The member service: knows who is a member, at which level, and what
+they have agreed to and asked for (mail, the license), in a SQLite
+database of its own; a member is tied to their signet account by its
+email address.
+The web server asks it whether a session may open a level's directory,
+and the pages ask it who is signed in.
 .It Xr scribe 1
 Builds the site: the public pages at its root, the pages for members in
 the levels' directories, and the pages members are sent to, which are
@@ -159,24 +159,36 @@ off
 .Sh THE WEB SERVER
 Scribe does not serve the site.
 The web server serves the public pages to everyone, and each level's
-directory only to a session whose level reaches it: a reader with no
-session is sent to sign in, and one whose level does not reach it to the
-subscribe page.
+directory only when
+.Xr scribe-members 8
+says the session may: a reader with no session is sent to sign in, and
+one whose level does not reach it to the subscribe page.
+Caddy and nginx ask it by forward-auth,
+.Pa <service>/check ;
+OpenBSD
+.Xr httpd 8 ,
+which cannot ask, sends the levels' directories to it over FastCGI, and
+it serves the files itself.
+It also answers the pages under
+.Pa <service> ,
+so the web server sends that path to it too.
+.Pp
 The examples in
 .Pa examples/web-servers
-do this with Caddy and nginx, asking signet whether the session's
+still ask signet whether the session's
 .Cm tier
-claim is one of the levels that reach the directory; OpenBSD
-.Xr httpd 8
-cannot ask, and needs one of them in front
-.Pq Xr scribe-serve 8 .
+claim is one of the levels that reach the directory, as before 0.26.0;
+they move to
+.Xr scribe-members 8
+in a later release.
 .Sh SEE ALSO
 .Xr scribe 1 ,
 .Xr scribe-content 5 ,
 .Xr scribe-themes 5 ,
 .Xr scribe-hooks 8 ,
+.Xr scribe-members 8 ,
 .Xr scribe-serve 8
 .Sh CAVEATS
-The member service, the pages' script and example pages, mail to
-members, the members' administration and payments are not part of this
+The pages' script and example pages, mail to members from the member
+database, the members' administration and payments are not part of this
 release; this page grows with them.

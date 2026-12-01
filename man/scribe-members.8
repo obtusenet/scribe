@@ -1,0 +1,284 @@
+.\" Copyright (c) 2026 Obtuse Networking LLC
+.\" SPDX-License-Identifier: MIT
+.\" $OpenBSD: man,scribe-members 8
+.Dd $Mdocdate$
+.Dt SCRIBE-MEMBERS 8
+.Os
+.Sh NAME
+.Nm scribe-members
+.Nd the member service of a scribe site
+.Sh SYNOPSIS
+.Nm
+.Cm serve
+.Op Fl -config Ar file
+.Nm
+.Cm check
+.Op Fl -config Ar file
+.Nm
+.Cm version
+.Sh DESCRIPTION
+.Nm
+knows who is a member of the site, at which level, and what they have
+agreed to and asked for, in a SQLite database of its own.
+Signet authenticates; a member is the signet account of the same email
+address.
+The web server asks
+.Nm
+whether a session may open a level's directory, and the site's pages
+ask it who is signed in and change what a member may change
+.Pq Xr scribe-membership 7 .
+.Pp
+It runs as scribe's user, which can read the content repository and the
+built site, with its own address and database.
+It answers only while
+.Cm membership: enabled
+is true in
+.Pa site.yaml ;
+otherwise every request is
+.Dq 503 Service Unavailable ,
+and nothing of the levels opens.
+.Pa site.yaml
+is read again when it changes.
+.Bl -tag -width Ds
+.It Cm serve
+Answer the web server and the pages, on the address
+.Cm listen
+names, until a signal stops it.
+.It Cm check
+Read the configuration,
+.Pa site.yaml ,
+the signet key and the database, say what is wrong, and stop.
+.It Cm version
+Print the version.
+.El
+.Sh CONFIGURATION
+.Pa /etc/scribe/members.yaml ,
+or the file
+.Fl -config
+names.
+A key it does not know is an error.
+A relative path is taken from the file's directory.
+.Bd -literal -offset indent
+listen: /var/www/run/scribe/members.sock
+content: /var/www/scribe/content
+database: /var/www/scribe/members.db
+signet:
+  validate_url: http://127.0.0.1:9091/account/api/v1/validate
+  api_key_file: /etc/scribe/members-signet.key
+  cookie: snfmember
+.Ed
+.Bl -tag -width Ds
+.It Cm listen
+.Ar host : Ns Ar port
+for HTTP, or a path starting with
+.Pa /
+for a FastCGI Unix socket, as
+.Xr scribe-serve 8 Ns 's .
+Required.
+.It Cm content
+The content repository:
+.Pa site.yaml
+and the license page are read from it.
+Required.
+.It Cm out
+The built site, served for a web server that cannot ask
+.Pq Sx THE LEVELS' FILES .
+Defaults to
+.Cm output_dir
+of
+.Pa site.yaml .
+.It Cm database
+The SQLite file of the members, made when it is not there.
+Required.
+Add-ons such as comments keep their own tables in it, named
+.Ar addon Ns _… ;
+only
+.Nm
+writes the
+.Li members
+table.
+.It Cm signet.validate_url
+The members' signet's
+.Pa /api/v1/validate ,
+under its
+.Cm base_path .
+Never the editors' signet: every account of that one may use the editor.
+Required.
+.It Cm signet.api_key_file
+The key
+.Ql signet client-add scribe-members
+printed.
+A file others can read is refused.
+Required.
+.It Cm signet.cookie
+The members' signet's
+.Cm cookie_name .
+Required.
+.It Cm signet.timeout
+How long to wait for signet.
+Defaults to 5s.
+.It Cm signet.cache
+How long signet's word that a session is good is trusted.
+Defaults to 1m;
+.Cm 0s
+asks on every request.
+Who the member is and their level are read from the database every
+time, so a change there counts from the next request; only a sign-out
+waits for the cache.
+.It Cm signet.verify_tls
+.Cm no
+accepts any certificate of an https signet.
+Defaults to
+.Cm yes .
+.El
+.Sh ACCESS
+A session may open the directory of a level when signet vouches for it,
+its account is a member, active, who has accepted the current version
+of the license (on a site with one), and the member's level is that
+level or includes it.
+A paid level is not checked yet: scribe takes no payments.
+.Sh THE WEB SERVER
+Everything is under
+.Cm membership: service
+of
+.Pa site.yaml ,
+.Pa /membership
+by default, on the site's own host:
+.Bl -tag -width Ds
+.It GET Pa <service>/check
+For a web server's forward-auth (Caddy's
+.Cm forward_auth ,
+nginx's
+.Cm auth_request ) .
+The web server sends the path the visitor asked for in
+.Ql X-Forwarded-Uri ,
+which Caddy sets by itself and nginx with
+.Ql proxy_set_header X-Forwarded-Uri $request_uri .
+The answer:
+.Dq 200
+opens it,
+.Dq 401
+is no session (send the visitor to sign in),
+.Dq 403
+is a session that may not (send them to the subscribe page),
+.Dq 400
+is a path in no level's directory, a mistake in the web server's
+configuration, and
+.Dq 503
+is signet or the database not answering.
+Anything but 200 opens nothing.
+.El
+.Ss THE LEVELS' FILES
+OpenBSD
+.Xr httpd 8
+cannot ask another program before serving a file, so it sends the
+requests for each level's directory to
+.Nm
+over FastCGI, and
+.Nm
+decides as
+.Pa check
+does and serves the file from
+.Cm out :
+a name of letters, digits,
+.Ql \&. ,
+.Ql _
+and
+.Ql -
+only, no part starting with a dot, never outside the site;
+.Pa /
+at the end is
+.Pa index.html .
+Without a session the visitor is sent to the sign-in page, and without
+the level to the subscribe page, each with
+.Ql ?referrer=
+and the page they asked for.
+A file is sent with its type,
+.Ql Cache-Control: private, max-age=300 ,
+.Ql Vary: Cookie
+and
+.Ql X-Content-Type-Options: nosniff ,
+and an SVG with the sandbox the public uploads get.
+.Sh THE PAGES' API
+JSON, under
+.Pa <service>/api .
+A change is a POST of
+.Ql application/json
+from the site itself: one from another origin is refused with
+.Dq 403 .
+Without a session a change is
+.Dq 401 .
+.Bl -tag -width Ds
+.It GET Pa /api/me
+Who is signed in and as what member, and what a page needs to offer:
+.Bd -literal -offset indent
+{"signed_in": true, "email": "a@example.com",
+ "member": {"name", "level", "state", "since", "mail",
+            "license", "license_declined"} | null,
+ "levels": [{"name", "label", "paid"}],
+ "license": {"url", "version"} | null}
+.Ed
+.Pp
+.Cm member.license
+is whether the member has accepted the license as it is now.
+Without a session it is 200 with
+.Cm signed_in
+false.
+.It POST Pa /api/signup
+.Cm {"name", "level", "license", "mail"} :
+make the signed-in account a member.
+.Cm license
+is the version of the license the reader accepts, from
+.Pa /api/me ;
+on a site with a license, any other is
+.Dq 409 .
+An account that is a member already, or asked to be deleted, is
+.Dq 409 .
+.It POST Pa /api/license
+.Cm {"version", "accept"} :
+the member's answer to the license.
+A version that is not the current one is
+.Dq 409 :
+the page was loaded before the license changed.
+Declining closes every level to the member until they accept.
+.It POST Pa /api/mail
+.Cm {"on"} :
+mail when the site publishes, on or off.
+Turned on the first time, the member is given an unsubscribe key, kept
+after.
+.It POST Pa /api/delete
+.Cm {"confirm": true} :
+ask for the account to be deleted.
+From then the member opens nothing and gets no mail, and the log says
+to lock the account in signet, which the administrator does:
+.Nm
+cannot.
+.El
+.Ss Unsubscribing
+.Bl -tag -width Ds
+.It GET Pa <service>/unsubscribe?key=...
+The page a mail's link opens: a button.
+Opening a link unsubscribes nobody, since mail scanners open links.
+.It POST Pa <service>/unsubscribe
+The button, with the key as a form field, or a mail program's one
+click
+.Pq RFC 8058 ,
+.Ql List-Unsubscribe=One-Click
+posted to the link with the key in its query.
+No session is needed: the key is the proof.
+.El
+.Sh FILES
+.Bl -tag -width Ds -compact
+.It Pa /etc/scribe/members.yaml
+the configuration
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh SEE ALSO
+.Xr scribe-content 5 ,
+.Xr scribe-membership 7 ,
+.Xr httpd 8 ,
+.Xr scribe-serve 8
+.Sh CAVEATS
+Payments, mail on publish from the database, and the members'
+administration are not part of this release.

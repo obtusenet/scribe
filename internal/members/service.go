@@ -1,0 +1,731 @@
+// Copyright (c) 2026 Obtuse Networking LLC
+// SPDX-License-Identifier: MIT
+
+package members
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"html"
+	"io"
+	"log"
+	"mime"
+	"net/http"
+	"net/url"
+	"os"
+	"path"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/obtusenet/scribe/internal/auth"
+	"github.com/obtusenet/scribe/internal/config"
+	"github.com/obtusenet/scribe/internal/page"
+)
+
+// Service answers the web server and the site's pages
+// (scribe-members(8)).  Under the membership section's service path:
+//
+//	GET  <service>/check           may this session open X-Forwarded-Uri?
+//	GET  <service>/api/me          who is signed in, and as what member
+//	POST <service>/api/signup      become a member
+//	POST <service>/api/license     answer the license
+//	POST <service>/api/mail        mail on publish, on or off
+//	POST <service>/api/delete      ask for the account to be deleted
+//	GET  <service>/unsubscribe     the unsubscribe page of a mail's link
+//	POST <service>/unsubscribe     unsubscribe (the page's button, or
+//	                               a mail program's one click)
+//
+// and, for a web server that cannot ask (OpenBSD httpd), the files of
+// the levels' directories, each checked as <service>/check would.
+type Service struct {
+	Content string // the content repository
+	Out     string // the built site; empty: site.yaml's output_dir
+	Store   *Store
+	Signet  *auth.Validator
+	Log     *log.Logger
+	// Now is the clock; time.Now when nil.
+	Now func() time.Time
+
+	mu      sync.Mutex
+	site    config.Site
+	siteErr error
+	siteAt  time.Time // site.yaml's modification time when read
+}
+
+func (s *Service) now() time.Time {
+	if s.Now != nil {
+		return s.Now()
+	}
+	return time.Now()
+}
+
+func (s *Service) logf(format string, args ...any) {
+	if s.Log != nil {
+		s.Log.Printf(format, args...)
+	}
+}
+
+// loadSite answers site.yaml, read again when it has changed.
+func (s *Service) loadSite() (config.Site, error) {
+	st, err := os.Stat(filepath.Join(s.Content, "site.yaml"))
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err == nil && !st.ModTime().Equal(s.siteAt) {
+		s.site, s.siteErr = config.Load(s.Content)
+		s.siteAt = st.ModTime()
+	} else if err != nil {
+		s.siteErr = err
+		s.siteAt = time.Time{}
+	}
+	return s.site, s.siteErr
+}
+
+func (s *Service) outDir(site config.Site) string {
+	if s.Out != "" {
+		return s.Out
+	}
+	return site.OutputPath(s.Content)
+}
+
+// ServeHTTP routes a request.
+func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	h := w.Header()
+	h.Set("X-Frame-Options", "DENY")
+	h.Set("X-Content-Type-Options", "nosniff")
+	site, err := s.loadSite()
+	if err != nil {
+		s.logf("scribe-members: site.yaml: %v", err)
+		http.Error(w, "the site's configuration does not load", http.StatusServiceUnavailable)
+		return
+	}
+	if !site.MembershipOn() {
+		// Nothing of the levels is built, and nobody is a member.
+		http.Error(w, "membership is off", http.StatusServiceUnavailable)
+		return
+	}
+	svc := strings.TrimRight(site.Membership.Service, "/")
+	p := r.URL.Path
+	if rest, ok := strings.CutPrefix(p, svc+"/"); ok {
+		s.serviceRoute(w, r, site, rest)
+		return
+	}
+	if lv, ok := levelOfPath(site, p); ok {
+		s.serveLevelFile(w, r, site, lv, p)
+		return
+	}
+	http.NotFound(w, r)
+}
+
+func (s *Service) serviceRoute(w http.ResponseWriter, r *http.Request, site config.Site, rest string) {
+	switch {
+	case rest == "check" && (r.Method == http.MethodGet || r.Method == http.MethodHead):
+		s.handleCheck(w, r, site)
+	case rest == "unsubscribe" && (r.Method == http.MethodGet || r.Method == http.MethodHead):
+		s.handleUnsubscribePage(w, r)
+	case rest == "unsubscribe" && r.Method == http.MethodPost:
+		s.handleUnsubscribe(w, r)
+	case rest == "api/me" && r.Method == http.MethodGet:
+		s.handleMe(w, r, site)
+	case strings.HasPrefix(rest, "api/") && r.Method == http.MethodPost:
+		if msg := sameSiteJSON(r); msg != "" {
+			writeErr(w, http.StatusForbidden, msg)
+			return
+		}
+		switch rest {
+		case "api/signup":
+			s.handleSignup(w, r, site)
+		case "api/license":
+			s.handleLicense(w, r, site)
+		case "api/mail":
+			s.handleMail(w, r)
+		case "api/delete":
+			s.handleDelete(w, r)
+		default:
+			writeErr(w, http.StatusNotFound, "no such endpoint")
+		}
+	case strings.HasPrefix(rest, "api/"):
+		writeErr(w, http.StatusMethodNotAllowed, "method not allowed")
+	default:
+		http.NotFound(w, r)
+	}
+}
+
+// --- deciding access --------------------------------------------------------
+
+// levelOfPath answers the level whose directory a path is in.
+func levelOfPath(site config.Site, p string) (config.Level, bool) {
+	first, _, _ := strings.Cut(strings.TrimPrefix(p, "/"), "/")
+	for _, l := range site.Access {
+		if l.Dir == first && first != "" {
+			return l, true
+		}
+	}
+	return config.Level{}, false
+}
+
+// verdict is what a session may do with a level's directory.
+type verdict int
+
+const (
+	allowed    verdict = iota // the member's level reaches it
+	notSigned                 // no session: sign in
+	notAllowed                // signed in, but not a member whose level reaches it
+	broken                    // signet or the database cannot answer: nothing opens
+)
+
+// decide answers whether the request's session may open the directory
+// of level lv: a member, active, who has accepted the current license
+// when the site has one, and whose level is lv or includes it.
+func (s *Service) decide(r *http.Request, site config.Site, lv config.Level) verdict {
+	sess, err := s.Signet.Validate(r)
+	switch {
+	case errors.Is(err, auth.ErrNoCookie), errors.Is(err, auth.ErrInvalid):
+		return notSigned
+	case err != nil:
+		s.logf("scribe-members: signet: %v", err)
+		return broken
+	}
+	m, err := s.Store.Get(r.Context(), sess.User)
+	switch {
+	case errors.Is(err, ErrNoMember):
+		return notAllowed
+	case err != nil:
+		s.logf("scribe-members: database: %v", err)
+		return broken
+	}
+	_ = s.Store.Seen(r.Context(), m.Email, s.now())
+	if m.State != StateActive {
+		return notAllowed
+	}
+	if site.Membership.License != "" {
+		version, err := s.licenseVersion(site)
+		if err != nil {
+			s.logf("scribe-members: the license page: %v", err)
+			return broken
+		}
+		if m.LicenseAnswer != LicenseAccepted || m.LicenseVersion != version {
+			return notAllowed
+		}
+	}
+	// The member's level reaches lv's directory when it is lv or
+	// includes it: the levels a page for lv is copied to.
+	for _, l := range site.Reach([]string{lv.Name}) {
+		if l.Name == m.Level {
+			return allowed
+		}
+	}
+	return notAllowed
+}
+
+// handleCheck answers a web server's forward-auth: 200, 401 or 403, for
+// the path in X-Forwarded-Uri, which the web server sets (the visitor's
+// own query never chooses it).  A path outside every level's directory
+// is a mistake in the web server's configuration: 400, and nothing
+// opens.
+func (s *Service) handleCheck(w http.ResponseWriter, r *http.Request, site config.Site) {
+	w.Header().Set("Cache-Control", "no-store")
+	u, err := url.ParseRequestURI(r.Header.Get("X-Forwarded-Uri"))
+	if err != nil {
+		http.Error(w, "check: no X-Forwarded-Uri from the web server", http.StatusBadRequest)
+		return
+	}
+	lv, ok := levelOfPath(site, u.Path)
+	if !ok {
+		http.Error(w, "check: "+u.Path+" is in no level's directory", http.StatusBadRequest)
+		return
+	}
+	switch s.decide(r, site, lv) {
+	case allowed:
+		w.WriteHeader(http.StatusOK)
+	case notSigned:
+		w.WriteHeader(http.StatusUnauthorized)
+	case notAllowed:
+		w.WriteHeader(http.StatusForbidden)
+	default:
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}
+}
+
+// --- the levels' files, for a web server that cannot ask -----------------
+
+var types = map[string]string{
+	".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
+	".js": "text/javascript; charset=utf-8", ".json": "application/json",
+	".xml": "application/xml", ".png": "image/png", ".jpg": "image/jpeg",
+	".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp",
+	".avif": "image/avif", ".svg": "image/svg+xml", ".pdf": "application/pdf",
+	".woff2": "font/woff2", ".mp4": "video/mp4", ".webm": "video/webm",
+	".mp3": "audio/mpeg", ".txt": "text/plain; charset=utf-8",
+}
+
+// cleanPath is a request path the file mode serves: letters, digits,
+// ".", "_", "-" and "/", with no component that is empty, "..", or
+// starts with a dot.  "/" at the end is index.html.
+func cleanPath(p string) (string, bool) {
+	for _, c := range p {
+		if !(c == '/' || c == '.' || c == '_' || c == '-' || c < 128 && (unicode.IsLetter(c) || unicode.IsDigit(c))) {
+			return "", false
+		}
+	}
+	if strings.HasSuffix(p, "/") {
+		p += "index.html"
+	}
+	for _, part := range strings.Split(strings.TrimPrefix(p, "/"), "/") {
+		if part == "" || strings.HasPrefix(part, ".") {
+			return "", false
+		}
+	}
+	return p, true
+}
+
+// serveLevelFile serves a file of a level's directory to a member whose
+// level reaches it.  Without a session the reader is sent to the sign-in
+// page; without the level, to the subscribe page; each with the page
+// they asked for as referrer.
+func (s *Service) serveLevelFile(w http.ResponseWriter, r *http.Request, site config.Site, lv config.Level, p string) {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	h := w.Header()
+	h.Set("Cache-Control", "private, no-store")
+	file, ok := cleanPath(p)
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	switch s.decide(r, site, lv) {
+	case notSigned:
+		http.Redirect(w, r, "/"+site.Membership.Signin+".html?referrer="+url.QueryEscape(p), http.StatusFound)
+		return
+	case notAllowed:
+		http.Redirect(w, r, "/"+site.Membership.Subscribe+".html?referrer="+url.QueryEscape(p), http.StatusFound)
+		return
+	case broken:
+		h.Set("Retry-After", "30")
+		http.Error(w, "the member service cannot answer now", http.StatusServiceUnavailable)
+		return
+	}
+	root, err := os.OpenRoot(s.outDir(site))
+	if err != nil {
+		s.logf("scribe-members: the site: %v", err)
+		http.Error(w, "the site cannot be read", http.StatusServiceUnavailable)
+		return
+	}
+	defer root.Close()
+	f, err := root.Open(strings.TrimPrefix(file, "/"))
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	defer f.Close()
+	st, err := f.Stat()
+	if err != nil || !st.Mode().IsRegular() {
+		http.NotFound(w, r)
+		return
+	}
+	ext := strings.ToLower(path.Ext(file))
+	ct, ok := types[ext]
+	if !ok {
+		if ct = mime.TypeByExtension(ext); ct == "" {
+			ct = "application/octet-stream"
+		}
+	}
+	h.Set("Content-Type", ct)
+	// A members page may be kept by the reader's browser a short while,
+	// never by a cache between: Vary on the cookie.
+	h.Set("Cache-Control", "private, max-age=300")
+	h.Set("Vary", "Cookie")
+	if ext == ".svg" {
+		h.Set("Content-Security-Policy", "sandbox; default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; frame-ancestors 'none'")
+	}
+	http.ServeContent(w, r, "", st.ModTime(), f)
+}
+
+// --- the member API --------------------------------------------------------
+
+// sameSiteJSON refuses a change from another site, or one not sent as
+// JSON (which a form on another site cannot send without asking).
+func sameSiteJSON(r *http.Request) string {
+	if ct, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); ct != "application/json" {
+		return "send the body as application/json"
+	}
+	if site := r.Header.Get("Sec-Fetch-Site"); site != "" && site != "same-origin" && site != "none" {
+		return "a change from another site is refused"
+	}
+	if o := r.Header.Get("Origin"); o != "" {
+		u, err := url.Parse(o)
+		if err != nil || u.Host != r.Host {
+			return "a change from another site is refused"
+		}
+	}
+	return ""
+}
+
+func writeJSON(w http.ResponseWriter, code int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(code)
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+func writeErr(w http.ResponseWriter, code int, msg string) {
+	writeJSON(w, code, map[string]string{"error": msg})
+}
+
+// readJSON reads a small JSON body into v.
+func readJSON(w http.ResponseWriter, r *http.Request, v any) bool {
+	dec := json.NewDecoder(io.LimitReader(r.Body, 16<<10))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(v); err != nil {
+		writeErr(w, http.StatusBadRequest, "the body is not what this endpoint takes: "+err.Error())
+		return false
+	}
+	return true
+}
+
+// session answers the signed-in account, or writes why there is none.
+func (s *Service) session(w http.ResponseWriter, r *http.Request) (string, bool) {
+	sess, err := s.Signet.Validate(r)
+	switch {
+	case errors.Is(err, auth.ErrNoCookie), errors.Is(err, auth.ErrInvalid):
+		writeErr(w, http.StatusUnauthorized, "not signed in")
+		return "", false
+	case err != nil:
+		s.logf("scribe-members: signet: %v", err)
+		writeErr(w, http.StatusServiceUnavailable, "signet cannot answer now")
+		return "", false
+	}
+	return NormalizeEmail(sess.User), true
+}
+
+// licenseVersion is the version of the site's license: its page's
+// updated time, which the editor sets on every save, or its date, or
+// failing both its content's hash.  A member accepts each version.
+func (s *Service) licenseVersion(site config.Site) (string, error) {
+	slug := site.Membership.License
+	raw, err := os.ReadFile(filepath.Join(s.Content, "pages", slug+".md"))
+	if err != nil {
+		return "", err
+	}
+	p, err := page.Parse(slug, raw)
+	if err != nil {
+		return "", err
+	}
+	switch {
+	case !p.Frontmatter.Updated.IsZero():
+		return p.Frontmatter.Updated.UTC().Format(time.RFC3339), nil
+	case !p.Frontmatter.Date.IsZero():
+		return p.Frontmatter.Date.UTC().Format(time.RFC3339), nil
+	}
+	return p.Etag, nil
+}
+
+type levelOut struct {
+	Name  string `json:"name"`
+	Label string `json:"label"`
+	Paid  bool   `json:"paid"`
+}
+
+type licenseOut struct {
+	URL     string `json:"url"`
+	Version string `json:"version"`
+}
+
+type memberOut struct {
+	Name      string `json:"name"`
+	Level     string `json:"level"`
+	State     string `json:"state"`
+	Since     string `json:"since"`
+	MailPosts bool   `json:"mail"`
+	// License is whether the member has accepted the current license;
+	// true on a site without one.
+	License bool `json:"license"`
+	// LicenseDeclined is whether their last answer was no.
+	LicenseDeclined bool `json:"license_declined,omitempty"`
+}
+
+type meOut struct {
+	SignedIn bool        `json:"signed_in"`
+	Email    string      `json:"email,omitempty"`
+	Member   *memberOut  `json:"member"`
+	Levels   []levelOut  `json:"levels"`
+	License  *licenseOut `json:"license"`
+}
+
+// handleMe answers who is signed in and as what member, and what the
+// pages need to offer: the levels and the license.  Without a session
+// it is still 200, with signed_in false, so a page can offer to sign in.
+func (s *Service) handleMe(w http.ResponseWriter, r *http.Request, site config.Site) {
+	out := meOut{Levels: []levelOut{}}
+	for _, l := range site.Access {
+		out.Levels = append(out.Levels, levelOut{l.Name, l.Label, l.Paid})
+	}
+	version := ""
+	if slug := site.Membership.License; slug != "" {
+		v, err := s.licenseVersion(site)
+		if err != nil {
+			s.logf("scribe-members: the license page: %v", err)
+			writeErr(w, http.StatusServiceUnavailable, "the license page cannot be read")
+			return
+		}
+		version = v
+		out.License = &licenseOut{URL: "/" + slug + ".html", Version: v}
+	}
+	sess, err := s.Signet.Validate(r)
+	switch {
+	case errors.Is(err, auth.ErrNoCookie), errors.Is(err, auth.ErrInvalid):
+		writeJSON(w, http.StatusOK, out)
+		return
+	case err != nil:
+		s.logf("scribe-members: signet: %v", err)
+		writeErr(w, http.StatusServiceUnavailable, "signet cannot answer now")
+		return
+	}
+	out.SignedIn = true
+	out.Email = NormalizeEmail(sess.User)
+	m, err := s.Store.Get(r.Context(), out.Email)
+	switch {
+	case errors.Is(err, ErrNoMember):
+	case err != nil:
+		s.logf("scribe-members: database: %v", err)
+		writeErr(w, http.StatusServiceUnavailable, "the member database cannot answer now")
+		return
+	default:
+		_ = s.Store.Seen(r.Context(), m.Email, s.now())
+		out.Member = &memberOut{
+			Name: m.Name, Level: m.Level, State: m.State, Since: stamp(m.CreatedAt), MailPosts: m.MailPosts,
+			License:         out.License == nil || (m.LicenseAnswer == LicenseAccepted && m.LicenseVersion == version),
+			LicenseDeclined: m.LicenseAnswer == LicenseDeclined,
+		}
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+// checkName is the name a member gives, or why it will not do.
+func checkName(n string) (string, string) {
+	n = strings.TrimSpace(n)
+	switch {
+	case n == "":
+		return "", "give your name"
+	case utf8.RuneCountInString(n) > 100:
+		return "", "a name of 100 characters at most"
+	case strings.IndexFunc(n, unicode.IsControl) >= 0:
+		return "", "a name on one line, without control characters"
+	}
+	return n, ""
+}
+
+// handleSignup makes the signed-in account a member: a name, a level,
+// and on a site with a license, its current version accepted.  Paid
+// levels are not checked yet: scribe takes no payments.
+func (s *Service) handleSignup(w http.ResponseWriter, r *http.Request, site config.Site) {
+	email, ok := s.session(w, r)
+	if !ok {
+		return
+	}
+	var in struct {
+		Name    string `json:"name"`
+		Level   string `json:"level"`
+		License string `json:"license"`
+		Mail    bool   `json:"mail"`
+	}
+	if !readJSON(w, r, &in) {
+		return
+	}
+	name, problem := checkName(in.Name)
+	if problem != "" {
+		writeErr(w, http.StatusBadRequest, problem)
+		return
+	}
+	if _, ok := site.Level(in.Level); !ok {
+		writeErr(w, http.StatusBadRequest, fmt.Sprintf("%q is not a level of this site", in.Level))
+		return
+	}
+	m := Member{Email: email, Name: name, Level: in.Level, MailPosts: in.Mail}
+	if site.Membership.License != "" {
+		version, err := s.licenseVersion(site)
+		if err != nil {
+			s.logf("scribe-members: the license page: %v", err)
+			writeErr(w, http.StatusServiceUnavailable, "the license page cannot be read")
+			return
+		}
+		if in.License != version {
+			writeErr(w, http.StatusConflict, "accept the license, as it is now, to become a member")
+			return
+		}
+		m.LicenseVersion, m.LicenseAnswer = version, LicenseAccepted
+	}
+	created, err := s.Store.Create(r.Context(), m, s.now())
+	switch {
+	case errors.Is(err, ErrExists):
+		writeErr(w, http.StatusConflict, "this account is a member already")
+		return
+	case err != nil:
+		s.logf("scribe-members: signup %s: %v", email, err)
+		writeErr(w, http.StatusInternalServerError, "the member could not be written")
+		return
+	}
+	s.logf("scribe-members: %s is a member, level %s", created.Email, created.Level)
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "level": created.Level})
+}
+
+// handleLicense records the member's answer to the current license.
+func (s *Service) handleLicense(w http.ResponseWriter, r *http.Request, site config.Site) {
+	email, ok := s.session(w, r)
+	if !ok {
+		return
+	}
+	var in struct {
+		Version string `json:"version"`
+		Accept  *bool  `json:"accept"`
+	}
+	if !readJSON(w, r, &in) {
+		return
+	}
+	if in.Accept == nil {
+		writeErr(w, http.StatusBadRequest, "accept is true or false")
+		return
+	}
+	if site.Membership.License == "" {
+		writeErr(w, http.StatusNotFound, "this site has no license")
+		return
+	}
+	version, err := s.licenseVersion(site)
+	if err != nil {
+		s.logf("scribe-members: the license page: %v", err)
+		writeErr(w, http.StatusServiceUnavailable, "the license page cannot be read")
+		return
+	}
+	if in.Version != version {
+		writeErr(w, http.StatusConflict, "the license has changed since the page was loaded: read it again")
+		return
+	}
+	if err := s.Store.SetLicense(r.Context(), email, version, *in.Accept, s.now()); err != nil {
+		s.memberErr(w, email, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "license": *in.Accept})
+}
+
+// handleMail turns the member's mail on publish on or off.
+func (s *Service) handleMail(w http.ResponseWriter, r *http.Request) {
+	email, ok := s.session(w, r)
+	if !ok {
+		return
+	}
+	var in struct {
+		On *bool `json:"on"`
+	}
+	if !readJSON(w, r, &in) {
+		return
+	}
+	if in.On == nil {
+		writeErr(w, http.StatusBadRequest, "on is true or false")
+		return
+	}
+	if err := s.Store.SetMail(r.Context(), email, *in.On); err != nil {
+		s.memberErr(w, email, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "mail": *in.On})
+}
+
+// handleDelete flags the member's account to be deleted: from now they
+// read nothing and get no mail; the administrator locks the signet
+// account.
+func (s *Service) handleDelete(w http.ResponseWriter, r *http.Request) {
+	email, ok := s.session(w, r)
+	if !ok {
+		return
+	}
+	var in struct {
+		Confirm bool `json:"confirm"`
+	}
+	if !readJSON(w, r, &in) {
+		return
+	}
+	if !in.Confirm {
+		writeErr(w, http.StatusBadRequest, `send {"confirm": true} to ask for the account to be deleted`)
+		return
+	}
+	if err := s.Store.RequestDelete(r.Context(), email, s.now()); err != nil {
+		s.memberErr(w, email, err)
+		return
+	}
+	s.logf("scribe-members: %s asked for their account to be deleted: lock it in signet", email)
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+func (s *Service) memberErr(w http.ResponseWriter, email string, err error) {
+	if errors.Is(err, ErrNoMember) {
+		writeErr(w, http.StatusNotFound, "this account is not a member")
+		return
+	}
+	s.logf("scribe-members: %s: %v", email, err)
+	writeErr(w, http.StatusInternalServerError, "the member could not be written")
+}
+
+// --- unsubscribing from a link in mail -------------------------------------
+
+const pageCSP = "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
+
+func (s *Service) writePage(w http.ResponseWriter, code int, title, body string) {
+	h := w.Header()
+	h.Set("Content-Type", "text/html; charset=utf-8")
+	h.Set("Content-Security-Policy", pageCSP)
+	h.Set("Cache-Control", "no-store")
+	h.Set("Referrer-Policy", "no-referrer")
+	w.WriteHeader(code)
+	fmt.Fprintf(w, `<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>%s</title>
+<style>body{font:1.05rem/1.5 system-ui,sans-serif;max-width:32rem;margin:3rem auto;padding:0 1rem}button{font:inherit;padding:.5rem 1rem}</style>
+</head><body><main><h1>%s</h1>%s</main></body></html>
+`, html.EscapeString(title), html.EscapeString(title), body)
+}
+
+// handleUnsubscribePage shows the page a mail's unsubscribe link opens:
+// a button, since opening a link must not unsubscribe (mail scanners
+// open links).
+func (s *Service) handleUnsubscribePage(w http.ResponseWriter, r *http.Request) {
+	key := r.URL.Query().Get("key")
+	if _, err := s.Store.ByKey(r.Context(), key); err != nil {
+		s.writePage(w, http.StatusNotFound, "This link does not work", "<p>The link is not one this site gave, or no longer is.</p>")
+		return
+	}
+	s.writePage(w, http.StatusOK, "Stop the mail", `<p>Stop the mail this site sends when it publishes?</p>
+<form method="post"><input type="hidden" name="key" value="`+html.EscapeString(key)+`"><button type="submit">Stop the mail</button></form>`)
+}
+
+// handleUnsubscribe turns the mail off: the page's button posts the key
+// as a form field; a mail program's one click (RFC 8058) posts
+// "List-Unsubscribe=One-Click" to the link, the key in its query.
+func (s *Service) handleUnsubscribe(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
+	if err := r.ParseForm(); err != nil {
+		s.writePage(w, http.StatusBadRequest, "This link does not work", "<p>The request was not understood.</p>")
+		return
+	}
+	key := r.PostForm.Get("key")
+	if key == "" {
+		key = r.URL.Query().Get("key")
+	}
+	m, err := s.Store.Unsubscribe(r.Context(), key)
+	switch {
+	case errors.Is(err, ErrNoMember):
+		s.writePage(w, http.StatusNotFound, "This link does not work", "<p>The link is not one this site gave, or no longer is.</p>")
+		return
+	case err != nil:
+		s.logf("scribe-members: unsubscribe: %v", err)
+		s.writePage(w, http.StatusInternalServerError, "Not done", "<p>Something went wrong; try again later.</p>")
+		return
+	}
+	s.logf("scribe-members: %s unsubscribed from a mail's link", m.Email)
+	s.writePage(w, http.StatusOK, "No more mail", "<p>This site will not mail you when it publishes. You can turn it on again on your account page.</p>")
+}

@@ -20,6 +20,7 @@ to be handed to an LLM.
 | How it works and why: the repository, git, roles, hooks | `docs/DESIGN.md` |
 | Commands, settings, proxy requirements | `man/scribe.1`, `man/scribe-serve.8` |
 | The content repository and its files | `man/scribe-content.5` |
+| Members: levels, membership, the member service | `man/scribe-membership.7`, `man/scribe-members.8` |
 | Themes | `man/scribe-themes.5` |
 | The HTTP API | `man/scribe-api.8` |
 | The hook contract | `man/scribe-hooks.8` |
@@ -35,6 +36,7 @@ behaviour.
 
 ```
 cmd/scribe/            the command: serve, build, init, page-ids, version
+cmd/scribe-members/    the member service (cgo, for SQLite): serve, check
 internal/
   api/                 the HTTP API, roles (permissions.go), search
   auth/                the Signet session check and roles from claims
@@ -42,6 +44,7 @@ internal/
   config/              scribe.yaml and site.yaml
   gitrepo/             pages, drafts, assets and IDs over the git program
   hooks/               running the hooks
+  members/             the member service: its database, access, its API
   page/                front matter and slugs
   scaffold/            scribe init, the basic theme, the sample config
   serve/               HTTP and FastCGI listeners
@@ -61,6 +64,7 @@ vendor/                Go dependencies; scribe builds with no network
 
 ```sh
 make build         # bin/scribe; needs Go, not node
+make members       # bin/scribe-members; needs cgo and a C compiler
 make test          # Go tests, example hooks, license headers, SBOM; must pass
 make vet
 make e2e           # the real binary, end to end; must pass

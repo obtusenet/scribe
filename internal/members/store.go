@@ -1,0 +1,286 @@
+// Copyright (c) 2026 Obtuse Networking LLC
+// SPDX-License-Identifier: MIT
+
+package members
+
+import (
+	"context"
+	"crypto/rand"
+	"database/sql"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+)
+
+// The database: one SQLite file, shared with add-ons, which keep their
+// own tables named <addon>_… and read the members table; only
+// scribe-members writes it (scribe-membership(7)).
+
+// The states of a member.
+const (
+	// StateActive is a member: what they may read follows their level.
+	StateActive = "active"
+	// StateDeleting is a member who asked for their account to be
+	// deleted: they read nothing, and get no mail.  Their signet
+	// account is locked by the administrator.
+	StateDeleting = "deleting"
+)
+
+// The answers to the license.
+const (
+	LicenseAccepted = "accepted"
+	LicenseDeclined = "declined"
+)
+
+// Member is a row of the members table.
+type Member struct {
+	ID    int64
+	Email string // lowercase, as signet's account
+	Name  string
+	Level string
+	State string
+	// LicenseVersion is the version of the license the member last
+	// answered, LicenseAnswer the answer; both empty for none.
+	LicenseVersion string
+	LicenseAnswer  string
+	MailPosts      bool
+	// UnsubscribeKey is the key of the unsubscribe link in mail: made
+	// when mail is first turned on, kept after.
+	UnsubscribeKey string
+	CreatedAt      time.Time
+	LastSeenAt     time.Time // zero for never
+	LicenseAt      time.Time // zero for never
+	DeleteAt       time.Time // when they asked to be deleted; zero for never
+	// PaidThrough is the date a paid level is paid until; zero for
+	// none.  Not acted on until scribe takes payments.
+	PaidThrough time.Time
+}
+
+const schema = `
+CREATE TABLE IF NOT EXISTS members (
+	id                    INTEGER PRIMARY KEY,
+	email                 TEXT NOT NULL UNIQUE,
+	name                  TEXT NOT NULL DEFAULT '',
+	level                 TEXT NOT NULL,
+	state                 TEXT NOT NULL DEFAULT 'active'
+	                      CHECK (state IN ('active', 'deleting', 'deleted')),
+	created_at            TEXT NOT NULL,
+	last_seen_at          TEXT,
+	license_version       TEXT NOT NULL DEFAULT '',
+	license_answer        TEXT NOT NULL DEFAULT ''
+	                      CHECK (license_answer IN ('', 'accepted', 'declined')),
+	license_answered_at   TEXT,
+	mail_posts            INTEGER NOT NULL DEFAULT 0,
+	unsubscribe_key       TEXT UNIQUE,
+	paid_through          TEXT,
+	provider              TEXT,
+	provider_customer     TEXT,
+	provider_subscription TEXT,
+	delete_requested_at   TEXT
+);
+CREATE TABLE IF NOT EXISTS members_schema (version INTEGER NOT NULL);
+`
+
+// schemaVersion is the version this program writes; a database of a
+// later one is refused rather than misread.
+const schemaVersion = 1
+
+// Store is the member database.
+type Store struct {
+	db *sql.DB
+}
+
+// ErrNoMember says there is no member of that address or key.
+var ErrNoMember = errors.New("members: no such member")
+
+// ErrExists says the address is a member already.
+var ErrExists = errors.New("members: already a member")
+
+// Open opens (creating it when it is not there) the database at path.
+func Open(path string) (*Store, error) {
+	// WAL lets add-ons read while the service writes; the busy timeout
+	// waits out another writer instead of failing.
+	dsn := "file:" + path + "?_journal_mode=WAL&_busy_timeout=5000&_foreign_keys=on&_txlock=immediate"
+	db, err := sql.Open("sqlite3", dsn)
+	if err != nil {
+		return nil, fmt.Errorf("members: %w", err)
+	}
+	if _, err := db.Exec(schema); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("members: %s: %w", path, err)
+	}
+	var v int
+	err = db.QueryRow(`SELECT version FROM members_schema`).Scan(&v)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		if _, err := db.Exec(`INSERT INTO members_schema (version) VALUES (?)`, schemaVersion); err != nil {
+			db.Close()
+			return nil, fmt.Errorf("members: %w", err)
+		}
+	case err != nil:
+		db.Close()
+		return nil, fmt.Errorf("members: %w", err)
+	case v > schemaVersion:
+		db.Close()
+		return nil, fmt.Errorf("members: %s is of a later scribe-members (schema %d, this one knows %d)", path, v, schemaVersion)
+	}
+	return &Store{db: db}, nil
+}
+
+// Close closes the database.
+func (s *Store) Close() error { return s.db.Close() }
+
+// NormalizeEmail is an address as the table keeps it.
+func NormalizeEmail(e string) string { return strings.ToLower(strings.TrimSpace(e)) }
+
+const cols = `id, email, name, level, state, license_version, license_answer, mail_posts,
+	COALESCE(unsubscribe_key, ''), created_at, COALESCE(last_seen_at, ''),
+	COALESCE(license_answered_at, ''), COALESCE(delete_requested_at, ''), COALESCE(paid_through, '')`
+
+func scan(row interface{ Scan(...any) error }) (Member, error) {
+	var m Member
+	var created, seen, licensed, deleted, paid string
+	err := row.Scan(&m.ID, &m.Email, &m.Name, &m.Level, &m.State, &m.LicenseVersion, &m.LicenseAnswer,
+		&m.MailPosts, &m.UnsubscribeKey, &created, &seen, &licensed, &deleted, &paid)
+	if errors.Is(err, sql.ErrNoRows) {
+		return m, ErrNoMember
+	}
+	if err != nil {
+		return m, err
+	}
+	m.CreatedAt = parseTime(created)
+	m.LastSeenAt = parseTime(seen)
+	m.LicenseAt = parseTime(licensed)
+	m.DeleteAt = parseTime(deleted)
+	m.PaidThrough = parseTime(paid)
+	return m, nil
+}
+
+func parseTime(s string) time.Time {
+	t, _ := time.Parse(time.RFC3339, s)
+	return t
+}
+
+func stamp(t time.Time) string { return t.UTC().Format(time.RFC3339) }
+
+// Get answers the member of an address.
+func (s *Store) Get(ctx context.Context, email string) (Member, error) {
+	return scan(s.db.QueryRowContext(ctx, `SELECT `+cols+` FROM members WHERE email = ?`, NormalizeEmail(email)))
+}
+
+// ByKey answers the member whose unsubscribe key it is.
+func (s *Store) ByKey(ctx context.Context, key string) (Member, error) {
+	if key == "" {
+		return Member{}, ErrNoMember
+	}
+	return scan(s.db.QueryRowContext(ctx, `SELECT `+cols+` FROM members WHERE unsubscribe_key = ?`, key))
+}
+
+// Create adds a member, active, with what m gives of name, level, the
+// license and mail.  An address that is a member already, in any state,
+// is ErrExists.
+func (s *Store) Create(ctx context.Context, m Member, now time.Time) (Member, error) {
+	m.Email = NormalizeEmail(m.Email)
+	var key any
+	if m.MailPosts {
+		k, err := newKey()
+		if err != nil {
+			return m, err
+		}
+		key = k
+	}
+	var licensed any
+	if m.LicenseAnswer != "" {
+		licensed = stamp(now)
+	}
+	_, err := s.db.ExecContext(ctx, `INSERT INTO members
+		(email, name, level, state, created_at, last_seen_at, license_version, license_answer,
+		 license_answered_at, mail_posts, unsubscribe_key)
+		VALUES (?, ?, ?, 'active', ?, ?, ?, ?, ?, ?, ?)`,
+		m.Email, m.Name, m.Level, stamp(now), stamp(now), m.LicenseVersion, m.LicenseAnswer,
+		licensed, m.MailPosts, key)
+	if err != nil {
+		if strings.Contains(err.Error(), "UNIQUE constraint failed: members.email") {
+			return m, ErrExists
+		}
+		return m, fmt.Errorf("members: %w", err)
+	}
+	return s.Get(ctx, m.Email)
+}
+
+// SetLicense records a member's answer to a version of the license.
+func (s *Store) SetLicense(ctx context.Context, email, version string, accepted bool, now time.Time) error {
+	answer := LicenseDeclined
+	if accepted {
+		answer = LicenseAccepted
+	}
+	return s.update(ctx, `UPDATE members SET license_version = ?, license_answer = ?, license_answered_at = ?
+		WHERE email = ? AND state = 'active'`, version, answer, stamp(now), NormalizeEmail(email))
+}
+
+// SetMail turns a member's mail on publish on or off.  Turned on, they
+// get an unsubscribe key if they have none.
+func (s *Store) SetMail(ctx context.Context, email string, on bool) error {
+	email = NormalizeEmail(email)
+	if !on {
+		return s.update(ctx, `UPDATE members SET mail_posts = 0 WHERE email = ? AND state = 'active'`, email)
+	}
+	key, err := newKey()
+	if err != nil {
+		return err
+	}
+	return s.update(ctx, `UPDATE members SET mail_posts = 1, unsubscribe_key = COALESCE(unsubscribe_key, ?)
+		WHERE email = ? AND state = 'active'`, key, email)
+}
+
+// Unsubscribe turns off the mail of the member whose key it is, without
+// their signing in, and answers that member.
+func (s *Store) Unsubscribe(ctx context.Context, key string) (Member, error) {
+	m, err := s.ByKey(ctx, key)
+	if err != nil {
+		return m, err
+	}
+	if _, err := s.db.ExecContext(ctx, `UPDATE members SET mail_posts = 0 WHERE id = ?`, m.ID); err != nil {
+		return m, fmt.Errorf("members: %w", err)
+	}
+	m.MailPosts = false
+	return m, nil
+}
+
+// RequestDelete flags a member who asked for their account to be
+// deleted: from now they read nothing, and their mail is off.
+func (s *Store) RequestDelete(ctx context.Context, email string, now time.Time) error {
+	return s.update(ctx, `UPDATE members SET state = 'deleting', mail_posts = 0, delete_requested_at = ?
+		WHERE email = ? AND state = 'active'`, stamp(now), NormalizeEmail(email))
+}
+
+// Seen notes that a member was seen, at most once a minute.
+func (s *Store) Seen(ctx context.Context, email string, now time.Time) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE members SET last_seen_at = ?
+		WHERE email = ? AND (last_seen_at IS NULL OR last_seen_at < ?)`,
+		stamp(now), NormalizeEmail(email), stamp(now.Add(-time.Minute)))
+	return err
+}
+
+// update runs a change to one member; none changed is ErrNoMember.
+func (s *Store) update(ctx context.Context, q string, args ...any) error {
+	res, err := s.db.ExecContext(ctx, q, args...)
+	if err != nil {
+		return fmt.Errorf("members: %w", err)
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNoMember
+	}
+	return nil
+}
+
+// newKey is an unsubscribe key: 32 random bytes in hex.
+func newKey() (string, error) {
+	var b [32]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		return "", fmt.Errorf("members: no randomness for a key: %w", err)
+	}
+	return hex.EncodeToString(b[:]), nil
+}

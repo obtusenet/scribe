@@ -258,8 +258,22 @@ asking signet whether the session has the level.
   `membership` and written in the editor like any page.  The builder
   checks they are there, published and public, and writes none of its
   own: a page it made up could not say what the site needs to say.
-  The member service that will stand behind them is described in
-  `scribe-membership(7)` as it is built.
+- **A member service apart from the editor.**  Members are kept by
+  `scribe-members`, its own program and process, so the editor's server
+  never answers a member and a member's account can never reach it.
+  Signet only authenticates; the service decides access from its
+  database, read on every request, so a change of level, a declined
+  license or a request to be deleted counts at once rather than at the
+  next sign-in, as a claim fixed at sign-in would.  It is a second
+  binary because SQLite (through mattn/go-sqlite3, as signet uses) needs
+  cgo; scribe stays without.
+- **One database, shared with add-ons.**  Comments and other add-ons
+  keep their own tables in the same file and read the members table;
+  only the service writes it.  SQLite cannot enforce that, so it is a
+  rule, and add-ons are trusted to keep it.
+- **Unsubscribing takes a button, not a link.**  Mail scanners open
+  links; a page with a POST button, and the RFC 8058 one-click POST,
+  are what unsubscribe.
 - **No feed or sitemap per level.**  Feed readers and crawlers do not
   sign in.
 - **Facts, not policy, for add-ons.**  Hooks are told the levels a page
