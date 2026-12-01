@@ -498,8 +498,9 @@ the site's levels and their directories
 .Pq Ev SCRIBE_ACCESS , SCRIBE_REACH , SCRIBE_URLS , SCRIBE_LEVELS No in Xr scribe-hooks 8 .
 The example hooks follow the levels: the search index is written once
 for the public site and once in each level's directory, Pagefind
-indexes the public site alone, and mail on publish goes to the lists
-of the levels that can read the page.
+indexes the public site alone, and mail on publish goes to the members
+whose level can read the page
+.Pq Xr scribe-members 8 .
 .Sh THE PUBLISHED TAG
 When a page is published, a git tag named
 .Pa published/<slug>

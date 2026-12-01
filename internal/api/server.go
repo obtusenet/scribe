@@ -104,6 +104,9 @@ func (s *Server) hookEvent(r *http.Request, name, slug string, env map[string]st
 	e := hooks.Event{Name: name, Slug: slug, User: userFrom(r), Role: string(roleFrom(r)),
 		Env: map[string]string{}}
 	site, siteErr := config.Load(s.repo.Dir())
+	if v := site.MembershipEnv(); siteErr == nil && v != "" {
+		e.Env["SCRIBE_MEMBERSHIP"] = v
+	}
 	if name == "post-build" && siteErr == nil {
 		e.Env["SCRIBE_LEVELS"] = site.LevelsEnv()
 	}

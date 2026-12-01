@@ -404,12 +404,17 @@ func (s *Service) session(w http.ResponseWriter, r *http.Request) (string, bool)
 	return NormalizeEmail(sess.User), true
 }
 
-// licenseVersion is the version of the site's license: its page's
+// licenseVersion is the version of the site's license (LicenseVersion).
+func (s *Service) licenseVersion(site config.Site) (string, error) {
+	return LicenseVersion(s.Content, site)
+}
+
+// LicenseVersion is the version of the site's license: its page's
 // updated time, which the editor sets on every save, or its date, or
 // failing both its content's hash.  A member accepts each version.
-func (s *Service) licenseVersion(site config.Site) (string, error) {
+func LicenseVersion(contentDir string, site config.Site) (string, error) {
 	slug := site.Membership.License
-	raw, err := os.ReadFile(filepath.Join(s.Content, "pages", slug+".md"))
+	raw, err := os.ReadFile(filepath.Join(contentDir, "pages", slug+".md"))
 	if err != nil {
 		return "", err
 	}

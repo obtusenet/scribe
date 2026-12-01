@@ -204,6 +204,16 @@ Signet's own pages (sign in, create an account, the account) can be
 given the site's name and colours with
 .Pa examples/signet/signet-theme.sh ,
 from the installed signet's templates.
+.Sh MAIL
+Only members get mail when the site publishes: those who turned it on,
+when the page is one their level can read.
+The sample
+.Pa post-publish-notify
+hook has
+.Xr scribe-members 8
+send it, one message to each, with a link that stops it without signing
+in.
+With membership off, nobody is mailed.
 .Sh THE TEMPLATES
 A template gets
 .Cm .Membership :
@@ -250,6 +260,5 @@ in a later release.
 .Xr scribe-members 8 ,
 .Xr scribe-serve 8
 .Sh CAVEATS
-Mail to members from the member database, the members' administration,
-the add-ons' sections and payments are not part of this release; this
-page grows with them.
+The members' administration, the add-ons' sections and payments are not
+part of this release; this page grows with them.

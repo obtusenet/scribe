@@ -499,3 +499,29 @@ func TestStoreRefusesALaterSchema(t *testing.T) {
 		t.Errorf("Get: %+v %v", m, err)
 	}
 }
+
+// Relative paths in the configuration are taken from its directory,
+// even when the file itself is named relative to the working directory.
+func TestConfigRelativePaths(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "members.yaml"), []byte("listen: 127.0.0.1:1\ncontent: content\ndatabase: m.db\n"+
+		"signet:\n  validate_url: http://x/v\n  api_key_file: key\n  cookie: c\nmail:\n  sendmail: bin/sendmail\n"), 0o644)
+	wd, _ := os.Getwd()
+	defer os.Chdir(wd)
+	if err := os.Chdir(dir); err != nil {
+		t.Fatal(err)
+	}
+	c, err := LoadConfig("members.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	real, _ := filepath.EvalSymlinks(dir)
+	for name, got := range map[string]string{"content": c.Content, "database": c.Database, "key": c.Signet.APIKeyFile, "bin/sendmail": c.Mail.Sendmail} {
+		if g, _ := filepath.EvalSymlinks(filepath.Dir(got)); !filepath.IsAbs(got) || (name != "bin/sendmail" && g != real) {
+			t.Errorf("%s: %q, want it in %s", name, got, dir)
+		}
+	}
+	if _, err := LoadConfig("nope.yaml"); err == nil {
+		t.Error("a missing file loaded")
+	}
+}

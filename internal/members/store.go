@@ -284,3 +284,39 @@ func newKey() (string, error) {
 	}
 	return hex.EncodeToString(b[:]), nil
 }
+
+// Recipients answers the members to mail about a page: active, with
+// mail on, who have accepted license version (when it is not empty),
+// and whose level is one of levels (any level when levels is nil: a
+// public page).  Ordered by address.
+func (s *Store) Recipients(ctx context.Context, levels []string, license string) ([]Member, error) {
+	q := `SELECT ` + cols + ` FROM members WHERE state = 'active' AND mail_posts = 1 AND unsubscribe_key IS NOT NULL`
+	var args []any
+	if license != "" {
+		q += ` AND license_answer = 'accepted' AND license_version = ?`
+		args = append(args, license)
+	}
+	if levels != nil {
+		if len(levels) == 0 {
+			return nil, nil
+		}
+		q += ` AND level IN (?` + strings.Repeat(", ?", len(levels)-1) + `)`
+		for _, l := range levels {
+			args = append(args, l)
+		}
+	}
+	rows, err := s.db.QueryContext(ctx, q+` ORDER BY email`, args...)
+	if err != nil {
+		return nil, fmt.Errorf("members: %w", err)
+	}
+	defer rows.Close()
+	var out []Member
+	for rows.Next() {
+		m, err := scan(rows)
+		if err != nil {
+			return nil, fmt.Errorf("members: %w", err)
+		}
+		out = append(out, m)
+	}
+	return out, rows.Err()
+}

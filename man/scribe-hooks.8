@@ -184,6 +184,18 @@ directory under
 without reading
 .Pa site.yaml .
 Not set for a site with none, or while membership is off.
+.It Ev SCRIBE_MEMBERSHIP
+.Li on
+or
+.Li off ,
+as
+.Cm membership: enabled
+says in
+.Pa site.yaml
+.Pq Xr scribe-membership 7 ;
+not set for a site without a
+.Cm membership
+section.
 .It Ev SCRIBE_WAS
 For the publish and unpublish events, the page's state before:
 .Li draft
@@ -250,22 +262,19 @@ page with
 .Ev PUBLISH_NOTIFY
 is a file of addresses, a program that prints them, or one address for
 the mail system to expand.
-A site with levels mails by level:
-.Ev PUBLISH_NOTIFY_DIR
-.Pq Pa hooks/publish-notify.d No by default
-holds a file or a program for each audience,
-.Pa public
-and one named after each level.
-A public page mails
-.Pa public ;
-a members page mails every level in
-.Ev SCRIBE_REACH ,
-each address once, and never
-.Pa public .
-An audience with no entry is skipped, and the log says so.
-Without the directory a members page mails nobody, and the log says
-why.
-A program is given the audience's name.
+On a site with membership
+.Pq Ev SCRIBE_MEMBERSHIP
+the list is not used: with membership on,
+.Ql scribe-members mail-publish
+.Pq Xr scribe-members 8
+mails the members who turned mail on and whose level can read the page,
+each with an unsubscribe link, in the background, and says what it did
+to syslog;
+.Ev SCRIBE_MEMBERS
+names the program and
+.Ev MEMBERS_CONFIG
+its configuration.
+With membership off nobody is mailed.
 .It Pa post-build-search-index
 Writes
 .Pa search-index.json

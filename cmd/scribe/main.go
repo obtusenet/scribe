@@ -51,6 +51,9 @@ func main() {
 		ev := hooks.Event{Name: "post-build", Env: map[string]string{}}
 		if site, err := config.Load(*content); err == nil {
 			ev.Env["SCRIBE_LEVELS"] = site.LevelsEnv()
+			if v := site.MembershipEnv(); v != "" {
+				ev.Env["SCRIBE_MEMBERSHIP"] = v
+			}
 		}
 		if w := hooks.New(*content, resolved, log.Default()).Fire(ev); w != "" {
 			// The site is built: a hook that failed is told, not fatal.

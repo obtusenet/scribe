@@ -15,7 +15,7 @@ const hookLevelsSite = "title: T\nbase_url: https://site.test/\naccess:\n" +
 	"  - {name: vip, label: VIP, dir: vip, includes: [basic]}\n" +
 	"membership: {enabled: true}\n"
 
-const envDump = "#!/bin/sh\necho \"$SCRIBE_EVENT|${SCRIBE_ACCESS-unset}|${SCRIBE_REACH-unset}|$SCRIBE_URL|$SCRIBE_URLS|${SCRIBE_LEVELS-unset}\" >> env.txt\n"
+const envDump = "#!/bin/sh\necho \"$SCRIBE_EVENT|${SCRIBE_ACCESS-unset}|${SCRIBE_REACH-unset}|$SCRIBE_URL|$SCRIBE_URLS|${SCRIBE_LEVELS-unset}|${SCRIBE_MEMBERSHIP-unset}\" >> env.txt\n"
 
 // A hook is told a page's levels (post-build runs before post-publish), the levels it reaches and every
 // address it has; post-build is told the site's levels.
@@ -35,12 +35,12 @@ func TestHooksAreToldTheLevels(t *testing.T) {
 		}
 	}
 	want := "" +
-		"pre-publish|basic|basic vip|https://site.test/members/m.html|https://site.test/members/m.html https://site.test/vip/m.html|unset\n" +
-		"post-build|unset|unset|||basic=members vip=vip\n" +
-		"post-publish|basic|basic vip|https://site.test/members/m.html|https://site.test/members/m.html https://site.test/vip/m.html|unset\n" +
-		"pre-publish|unset|unset|https://site.test/p.html|https://site.test/p.html|unset\n" +
-		"post-build|unset|unset|||basic=members vip=vip\n" +
-		"post-publish|unset|unset|https://site.test/p.html|https://site.test/p.html|unset\n"
+		"pre-publish|basic|basic vip|https://site.test/members/m.html|https://site.test/members/m.html https://site.test/vip/m.html|unset|on\n" +
+		"post-build|unset|unset|||basic=members vip=vip|on\n" +
+		"post-publish|basic|basic vip|https://site.test/members/m.html|https://site.test/members/m.html https://site.test/vip/m.html|unset|on\n" +
+		"pre-publish|unset|unset|https://site.test/p.html|https://site.test/p.html|unset|on\n" +
+		"post-build|unset|unset|||basic=members vip=vip|on\n" +
+		"post-publish|unset|unset|https://site.test/p.html|https://site.test/p.html|unset|on\n"
 	if got := h.file("env.txt"); got != want {
 		t.Errorf("hooks were told\n%s\nwant\n%s", got, want)
 	}
@@ -54,8 +54,8 @@ func TestHooksWithoutLevels(t *testing.T) {
 	if code, doc := doMap(t, h.ts, "POST", "/api/pages/p/publish", nil, ""); code != 200 {
 		t.Fatalf("publish: %d %v", code, doc)
 	}
-	want := "post-build|unset|unset|||unset\n" +
-		"post-publish|unset|unset|https://site.test/p.html|https://site.test/p.html|unset\n"
+	want := "post-build|unset|unset|||unset|unset\n" +
+		"post-publish|unset|unset|https://site.test/p.html|https://site.test/p.html|unset|unset\n"
 	if got := h.file("env.txt"); got != want {
 		t.Errorf("hooks were told\n%s\nwant\n%s", got, want)
 	}
@@ -71,8 +71,8 @@ func TestHooksWithMembershipOff(t *testing.T) {
 	if code, doc := doMap(t, h.ts, "POST", "/api/pages/m/publish", nil, ""); code != 200 {
 		t.Fatalf("publish m: %d %v", code, doc)
 	}
-	want := "post-build|unset|unset|||unset\n" +
-		"post-publish|basic|unset|||unset\n"
+	want := "post-build|unset|unset|||unset|off\n" +
+		"post-publish|basic|unset|||unset|off\n"
 	if got := h.file("env.txt"); got != want {
 		t.Errorf("hooks were told\n%s\nwant\n%s", got, want)
 	}

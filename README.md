@@ -523,8 +523,10 @@ says what the proxy must do; OpenBSD's httpd cannot, so a site with
 levels needs Caddy or nginx.
 
 Hooks are told a page's levels and addresses; the search index sample
-writes one index per level, and mail on publish mails the lists of the
-levels that can read the page ([Hooks](#hooks)).  Every copy has the
+writes one index per level, and mail on publish mails the members who
+turned mail on and can read the page, through `scribe-members
+mail-publish`, each message with its own unsubscribe link
+([Hooks](#hooks)).  Every copy has the
 page's `id`, so comments keyed on it span the levels.
 
 ### The page details
@@ -637,10 +639,11 @@ the contract.
 On a site with membership levels a hook is told a page's levels, the
 levels it reaches and every address it has (`SCRIBE_ACCESS`,
 `SCRIBE_REACH`, `SCRIBE_URLS`), and `post-build` the levels and their
-directories (`SCRIBE_LEVELS`).  The search index sample writes an index
-for each level beside the public one, Pagefind indexes the public site
-only, and mail on publish mails the lists of the levels that can read
-the page (`PUBLISH_NOTIFY_DIR`, one list per level and `public`).
+directories (`SCRIBE_LEVELS`); every hook is told whether membership is
+on (`SCRIBE_MEMBERSHIP`).  The search index sample writes an index for
+each level beside the public one, Pagefind indexes the public site only,
+and mail on publish, with membership on, mails the members through
+`scribe-members mail-publish`, and with it off mails nobody.
 
 ## The content repository
 
@@ -705,6 +708,10 @@ commit is in the service's log, as `api: <action> <slug>: ...`:
   `subscribe` (or name others in the section): the builder no longer
   writes a subscribe page of its own, and the build stops while one is
   missing.  `enabled: false` keeps the levels' pages off the site.
+  `post-publish-notify` no longer reads `hooks/publish-notify.d/`: on a
+  site with membership only members get mail, from the member database
+  (`scribe-members mail-publish`), and with membership off nobody does;
+  `PUBLISH_NOTIFY` is still the list of a site without membership.
 - **To 0.25.2:** nothing to do; 0.25.1's test of the change below
   could fail on OpenBSD, and so could its package build.
 - **To 0.25.1 (faster builds):** a file the live site already has

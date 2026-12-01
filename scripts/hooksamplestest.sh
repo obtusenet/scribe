@@ -91,24 +91,28 @@ printf '# nobody yet\n' > hooks/publish-notify.list
 out=$(notify env SCRIBE_WAS=draft) || no "notify: an empty list failed"
 case $out in *"nobody to tell"*) ;; *) no "notify empty list said: $out" ;; esac
 
-# By level: PUBLISH_NOTIFY_DIR has an entry per audience.
-mkdir -p hooks/publish-notify.d
-printf 'pub@example.com\n' > hooks/publish-notify.d/public
-printf 'ann@example.com\nshared@example.com\n' > hooks/publish-notify.d/basic
-printf '#!/bin/sh\necho "$1-prog@example.com"\necho shared@example.com\n' > hooks/publish-notify.d/vip; chmod +x hooks/publish-notify.d/vip
+# With membership: never PUBLISH_NOTIFY.  On, scribe-members mails, in
+# the background, with the page in its environment; off, nobody.
 mailed() { ls "$T" | sed -n 's/^mail\.//p' | tr '\n' ' '; }
-notify env SCRIBE_WAS=draft >/dev/null
-[ "$(mailed)" = "pub@example.com " ] || no "notify dir, public page: $(mailed)"
-out=$(notify env SCRIBE_WAS=draft SCRIBE_REACH="basic advanced vip" SCRIBE_URL=https://site.test/members/p.html 2>&1)
-[ "$(mailed)" = "ann@example.com shared@example.com vip-prog@example.com " ] || no "notify dir, members page: $(mailed)"
-case $out in *"no list for advanced"*"mailing 3 for p"*) ;; *) no "notify dir said: $out" ;; esac
-grep -q 'https://site.test/members/p.html' "$T/mail.ann@example.com" || no "notify dir: the link is not the level's"
-printf '#!/bin/sh\nexit 3\n' > hooks/publish-notify.d/vip
-notify env SCRIBE_WAS=draft SCRIBE_REACH=vip >/dev/null 2>&1 && no "notify dir: a failing program did not fail"
-rm -r hooks/publish-notify.d
-out=$(notify env SCRIBE_WAS=draft SCRIBE_REACH=basic 2>&1) || no "notify: a members page with no directory failed"
-[ -z "$(mailed)" ] || no "notify: a members page with no directory mailed $(mailed)"
-case $out in *"is for members (basic)"*"nobody to tell"*) ;; *) no "notify members, no directory, said: $out" ;; esac
+cat > "$T/bin/fake-members" <<FAKE
+#!/bin/sh
+echo "\$* \$SCRIBE_SLUG \$SCRIBE_REACH" > "$T/members.ran"
+FAKE
+chmod +x "$T/bin/fake-members"
+out=$(notify env SCRIBE_WAS=draft SCRIBE_MEMBERSHIP=off 2>&1) || no "notify, membership off, failed"
+[ -z "$(mailed)" ] || no "notify, membership off, mailed $(mailed)"
+case $out in *"membership is off"*) ;; *) no "notify, membership off, said: $out" ;; esac
+rm -f "$T/members.ran"
+out=$(notify env SCRIBE_WAS=draft SCRIBE_MEMBERSHIP=on SCRIBE_REACH="basic vip" \
+	SCRIBE_MEMBERS="$T/bin/fake-members" MEMBERS_CONFIG=/etc/scribe/m.yaml 2>&1) || no "notify, membership on, failed"
+i=0; while [ $i -lt 20 ] && [ ! -f "$T/members.ran" ]; do sleep 0.1; i=$((i+1)); done
+[ "$(cat "$T/members.ran" 2>/dev/null)" = "mail-publish --config /etc/scribe/m.yaml p basic vip" ] ||
+	no "notify, membership on, ran: $(cat "$T/members.ran" 2>/dev/null)"
+[ -z "$(mailed)" ] || no "notify, membership on, mailed the list too: $(mailed)"
+rm -f "$T/members.ran"
+notify env SCRIBE_WAS=published SCRIBE_MEMBERSHIP=on SCRIBE_MEMBERS="$T/bin/fake-members" >/dev/null
+sleep 0.3
+[ ! -f "$T/members.ran" ] || no "notify, membership on, mailed a republish"
 
 # ---- post-build-search-index
 printf -- '---\ntitle: "Live \\"one\\""\npublished: true\n---\nSome *text*.\n' > pages/live.md

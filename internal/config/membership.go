@@ -181,6 +181,19 @@ func (s Site) checkService(p string) error {
 	return nil
 }
 
+// MembershipEnv is what a hook is told of membership (scribe-hooks(8),
+// SCRIBE_MEMBERSHIP): "on", "off", or "" for a site without the
+// section.
+func (s Site) MembershipEnv() string {
+	switch {
+	case s.Membership == nil:
+		return ""
+	case s.MembershipOn():
+		return "on"
+	}
+	return "off"
+}
+
 // SubscribeSlug answers the subscribe page's slug when membership is on,
 // else "".
 func (s Site) SubscribeSlug() string {

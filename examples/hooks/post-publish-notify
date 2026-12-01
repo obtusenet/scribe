@@ -18,23 +18,14 @@
 #   - an address: one message to it, for the mail system to expand (an
 #     aliases(5) entry, a list manager).
 #
-# A site with membership levels mails by level.  PUBLISH_NOTIFY_DIR
-# (hooks/publish-notify.d by default, used when it is a directory) has
-# one entry per audience: "public", and one named after each level.  An
-# entry is a file or a program, as above; an address alone is not
-# taken, since a level's list is the administrator's to keep.  A
-# program is given the audience's name as its argument.
-#
-#   - A public page mails the "public" entry.
-#   - A members page mails the entries of every level that can read it
-#     ($SCRIBE_REACH), each address once, and never "public".
-#   - An audience with no entry is skipped, and the log says so.
-#   - Without the directory, a public page mails PUBLISH_NOTIFY as
-#     always, and a members page mails nobody, and the log says why.
-#
-# The link in the mail is $SCRIBE_URL: for a members page, its address
-# in the first of its levels, which the web server lets every higher
-# level in to.
+# A site with membership (scribe-membership(7), $SCRIBE_MEMBERSHIP set)
+# does not use PUBLISH_NOTIFY: only members get mail, those who turned
+# it on and whose level can read the page.  With membership on,
+# scribe-members(8) mails them ("scribe-members mail-publish", each
+# message with its own unsubscribe link), run as SCRIBE_MEMBERS
+# (scribe-members on the PATH by default) with MEMBERS_CONFIG as its
+# --config when set; what it says goes to syslog.  With membership off,
+# nobody is mailed.
 #
 # Each address in a list gets its own message, so no reader sees the
 # others.  The mail is sent in the background, so a long list does not
@@ -44,7 +35,8 @@
 
 set -u
 PUBLISH_NOTIFY=${PUBLISH_NOTIFY:-hooks/publish-notify.list}
-PUBLISH_NOTIFY_DIR=${PUBLISH_NOTIFY_DIR:-hooks/publish-notify.d}
+SCRIBE_MEMBERS=${SCRIBE_MEMBERS:-scribe-members}
+MEMBERS_CONFIG=${MEMBERS_CONFIG:-}
 ON_REPUBLISH=${ON_REPUBLISH:-no}
 FROM=${FROM:-}
 
@@ -52,11 +44,25 @@ if [ "${SCRIBE_WAS:-}" != draft ] && [ "$ON_REPUBLISH" != yes ]; then
 	exit 0
 fi
 
+case ${SCRIBE_MEMBERSHIP:-} in
+off)
+	echo "post-publish-notify: membership is off: nobody mailed"
+	exit 0
+	;;
+on)
+	echo "post-publish-notify: scribe-members mails the members about $SCRIBE_SLUG"
+	(
+		"$SCRIBE_MEMBERS" mail-publish ${MEMBERS_CONFIG:+--config "$MEMBERS_CONFIG"} 2>&1 |
+			logger -t scribe-members
+		# Detached: scribe waits for the hook's output to close.
+	) </dev/null >/dev/null 2>&1 &
+	exit 0
+	;;
+esac
+
 title=${SCRIBE_TITLE:-$SCRIBE_SLUG}
 url=${SCRIBE_URL:-}
 description=${SCRIBE_DESCRIPTION:-}
-
-reach=${SCRIBE_REACH:-}
 
 # kind <entry>: program, file or address; empty for none of them.
 kind() {
@@ -72,38 +78,18 @@ kind() {
 	fi
 }
 
-# read_entry <entry> <kind> [audience]: its addresses, one per line.  A
-# program is given the audience, so that one program can serve every
-# level; one that fails fails the hook.
+# read_entry <entry> <kind>: its addresses, one per line.  A program
+# that fails fails the hook.
 read_entry() {
 	case $2 in
-	program) "$1" ${3:+"$3"} ;;
+	program) "$1" ;;
 	file) cat "$1" ;;
 	address) printf '%s\n' "$1" ;;
 	esac
 }
 
-# addresses: everyone this page is for, one per line, each once.
+# addresses: everyone this page is for, one per line.
 addresses() {
-	if [ -d "$PUBLISH_NOTIFY_DIR" ]; then
-		for audience in ${reach:-public}; do
-			entry=$PUBLISH_NOTIFY_DIR/$audience
-			k=$(kind "$entry")
-			if [ "$k" != program ] && [ "$k" != file ]; then
-				echo "post-publish-notify: no list for $audience in $PUBLISH_NOTIFY_DIR, skipped" >&2
-				continue
-			fi
-			read_entry "$entry" "$k" "$audience" || {
-				echo "post-publish-notify: $entry failed" >&2
-				return 1
-			}
-		done
-		return 0
-	fi
-	if [ -n "$reach" ]; then
-		echo "post-publish-notify: $SCRIBE_SLUG is for members ($reach) and there is no $PUBLISH_NOTIFY_DIR: nobody mailed" >&2
-		return 0
-	fi
 	k=$(kind "$PUBLISH_NOTIFY")
 	if [ -z "$k" ]; then
 		echo "post-publish-notify: $PUBLISH_NOTIFY is not a file, a program or an address" >&2

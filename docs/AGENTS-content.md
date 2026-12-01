@@ -580,7 +580,10 @@ pre-publish check, image sizes with ImageMagick, mail on publish, a search
 index for the site with `site-search.js`, and Pagefind.  On a site with
 levels the search index is written once per tree (the public one never
 lists a members page), Pagefind indexes the public site only, and mail on
-publish goes by level, from `hooks/publish-notify.d/<level>`.
+publish, with membership on, goes to the members who can read the page,
+from the member database (`scribe-members mail-publish`); with
+membership off, to nobody. `SCRIBE_MEMBERSHIP` (`on`, `off`, or unset)
+tells a hook which.
 
 A hook is given scribe's environment less any `SCRIBE_*` variable, so a
 variable not in the table above is not set.

@@ -41,6 +41,8 @@ type Config struct {
 	Database string `yaml:"database"`
 	// Signet is the members' signet, which says who a session is.
 	Signet Signet `yaml:"signet"`
+	// Mail is how mail on publish is sent (scribe-members mail-publish).
+	Mail Mail `yaml:"mail,omitempty"`
 }
 
 // Signet is how the members' signet is asked about a session.  Not the
@@ -79,8 +81,11 @@ func LoadConfig(path string) (Config, error) {
 	if err := dec.Decode(&c); err != nil {
 		return c, fmt.Errorf("scribe-members: %s: %w", path, err)
 	}
-	dir := filepath.Dir(path)
-	for _, p := range []*string{&c.Content, &c.Out, &c.Database, &c.Signet.APIKeyFile} {
+	dir, err := filepath.Abs(filepath.Dir(path))
+	if err != nil {
+		return c, fmt.Errorf("scribe-members: %w", err)
+	}
+	for _, p := range []*string{&c.Content, &c.Out, &c.Database, &c.Signet.APIKeyFile, &c.Mail.Sendmail} {
 		if *p != "" && !filepath.IsAbs(*p) {
 			*p = filepath.Join(dir, *p)
 		}
