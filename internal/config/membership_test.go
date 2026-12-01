@@ -136,3 +136,28 @@ func TestMembershipErrors(t *testing.T) {
 		}
 	}
 }
+
+func TestMembershipAddons(t *testing.T) {
+	s, err := Load(writeSite(t, oneLevel+"membership:\n  enabled: true\n  addons:\n"+
+		"    - name: comments\n      label: Comments\n      settings: /scholia/api/settings\n"+
+		"    - name: forum\n      settings: /forum/me\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := s.Membership.Addons
+	if len(a) != 2 || a[0].Label != "Comments" || a[1].Label != "forum" || a[1].Settings != "/forum/me" {
+		t.Errorf("addons = %+v", a)
+	}
+	const head = "title: T\nbase_url: https://x.test\naccess:\n  - name: basic\nmembership:\n  enabled: true\n  addons:\n"
+	for name, c := range map[string]struct{ yaml, want string }{
+		"bad name":     {"    - name: Comments\n      settings: /c\n", "not a name"},
+		"twice":        {"    - name: c\n      settings: /c\n    - name: c\n      settings: /d\n", "named twice"},
+		"no settings":  {"    - name: c\n", "settings"},
+		"another host": {"    - name: c\n      settings: https://c.example.com/s\n", "path on the site's host"},
+		"in a level":   {"    - name: c\n      settings: /basic/s\n", `the level "basic"`},
+	} {
+		if _, err := Load(writeSite(t, head+c.yaml)); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: %v, want %q", name, err, c.want)
+		}
+	}
+}

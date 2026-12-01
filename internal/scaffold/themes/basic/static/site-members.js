@@ -301,8 +301,12 @@
         link('Sign out', cfg.signout || signet + '/logout'),
       ])
     )
-    // Add-ons put their sections here (scribe-membership(7)).
-    box.append(el('div', { class: 'membership-addons', id: 'membership-addons' }))
+    // The add-ons' sections (scribe-membership(7), ADD-ONS).
+    var addons = el('div', { class: 'membership-addons', id: 'membership-addons' })
+    box.append(addons)
+    ;(info.addons || []).forEach(function (a, i) {
+      addonSection(addons, a, i)
+    })
     var delLine = status()
     var confirmBox = el('p', { hidden: '' })
     confirmBox.append(
@@ -334,6 +338,89 @@
       confirmBox,
       delLine
     )
+  }
+
+  // An add-on's section: its settings, as it gives them, each saved as
+  // it changes.  It answers GET <settings> with
+  //   {"title": "...", "note": "...", "settings": [{"key", "label",
+  //    "type": "boolean" | "choice" | "text", "value", "choices":
+  //    [{"value", "label"}], "max"}]}
+  // and takes POST <settings> {"key", "value"}.  An add-on that answers
+  // 401, 403 or 404 is not for this member, and its section is left
+  // out.
+  function addonSection(parent, addon, n) {
+    var where = localPath(addon.settings)
+    if (!where) return
+    var id = 'membership-addon-' + n
+    var sec = el('section', { class: 'membership-addon', 'aria-labelledby': id }, [el('h2', { id: id, text: addon.label || addon.name })])
+    var line = status()
+    parent.append(sec)
+    function save(key, value, after) {
+      return fetch(where, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ key: key, value: value }),
+      })
+        .then(answer)
+        .then(function () {
+          say(line, 'Saved.')
+          if (after) after(true)
+        })
+        .catch(function (e) {
+          say(line, e.status ? e.message : (addon.label || addon.name) + ' is not answering. Try again in a little while.', true)
+          if (after) after(false)
+        })
+    }
+    fetch(where, { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+      .then(answer)
+      .then(function (data) {
+        if (data.title) sec.firstChild.textContent = data.title
+        if (data.note) sec.append(p(String(data.note)))
+        ;(Array.isArray(data.settings) ? data.settings : []).forEach(function (st, j) {
+          var fid = id + '-' + j
+          var label = el('label', { for: fid, text: String(st.label || st.key) })
+          if (st.type === 'boolean') {
+            var box = el('input', { type: 'checkbox', id: fid })
+            box.checked = !!st.value
+            box.addEventListener('change', function () {
+              box.disabled = true
+              save(st.key, box.checked, function (ok) {
+                if (!ok) box.checked = !box.checked
+                box.disabled = false
+              })
+            })
+            sec.append(el('p', {}, [box, label]))
+          } else if (st.type === 'choice') {
+            var sel = el('select', { id: fid })
+            ;(st.choices || []).forEach(function (c) {
+              var o = el('option', { value: String(c.value), text: String(c.label || c.value) })
+              if (c.value === st.value) o.selected = true
+              sel.append(o)
+            })
+            var was = sel.value
+            sel.addEventListener('change', function () {
+              save(st.key, sel.value, function (ok) {
+                if (ok) was = sel.value
+                else sel.value = was
+              })
+            })
+            sec.append(el('p', {}, [label, ' ', sel]))
+          } else if (st.type === 'text') {
+            var input = el('input', { type: 'text', id: fid, maxlength: String(st.max || 200) })
+            input.value = st.value == null ? '' : String(st.value)
+            var b = button('Save', function () {
+              save(st.key, input.value)
+            })
+            sec.append(el('p', { class: 'membership-text-setting' }, [label, input, ' ', b]))
+          }
+        })
+        sec.append(line)
+      })
+      .catch(function (e) {
+        if (e.status === 401 || e.status === 403 || e.status === 404) sec.remove()
+        else sec.append(p((addon.label || addon.name) + ' cannot be reached now.'))
+      })
   }
 
   // subscribe: where the web server sends a reader a page did not open

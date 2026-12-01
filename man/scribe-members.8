@@ -254,11 +254,19 @@ Who is signed in and as what member, and what a page needs to offer:
  "member": {"name", "level", "state", "since", "mail",
             "license", "license_declined"} | null,
  "levels": [{"name", "label", "paid"}],
- "license": {"url", "version"} | null}
+ "license": {"url", "version"} | null,
+ "addons": [{"name", "label", "settings"}]}
 .Ed
 .Pp
 .Cm member.license
 is whether the member has accepted the license as it is now.
+.Cm addons
+is
+.Cm membership: addons
+of
+.Pa site.yaml ,
+for an active member
+.Pq Xr scribe-membership 7 , ADD-ONS .
 Without a session it is 200 with
 .Cm signed_in
 false.

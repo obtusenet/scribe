@@ -45,6 +45,22 @@ type Membership struct {
 	// License is the agreement a member accepts, each time it changes.
 	// Empty: there is none.
 	License string `yaml:"license,omitempty" json:"license,omitempty"`
+	// Addons are the add-ons (comments, ...) whose settings the member's
+	// manage page shows, a section each, in this order.
+	Addons []Addon `yaml:"addons,omitempty" json:"addons,omitempty"`
+}
+
+// Addon is an add-on whose settings a member manages on the manage
+// page (scribe-membership(7), ADD-ONS).
+type Addon struct {
+	// Name is the add-on's: lowercase letters, digits and dashes.  Its
+	// tables in the member database are named <name>_...
+	Name string `yaml:"name" json:"name"`
+	// Label is the section's heading; the name when not given.
+	Label string `yaml:"label,omitempty" json:"label"`
+	// Settings is where the add-on answers the member's settings, a
+	// path on the site's host (GET to read, POST to change).
+	Settings string `yaml:"settings" json:"settings"`
 }
 
 // The pages membership names when site.yaml does not.
@@ -149,6 +165,23 @@ func (s *Site) checkMembership() error {
 	}
 	if strings.Trim(m.Signet, "/") == strings.Trim(m.Service, "/") {
 		return fmt.Errorf("membership: signet and service are both %s", m.Service)
+	}
+	seen := map[string]bool{}
+	for i := range m.Addons {
+		a := &m.Addons[i]
+		switch {
+		case !page.ValidSlug(a.Name):
+			return fmt.Errorf("membership: addons: %q is not a name: lowercase letters, digits and dashes", a.Name)
+		case seen[a.Name]:
+			return fmt.Errorf("membership: addons: %q is named twice", a.Name)
+		}
+		seen[a.Name] = true
+		if a.Label == "" {
+			a.Label = a.Name
+		}
+		if err := s.checkService(a.Settings); err != nil {
+			return fmt.Errorf("membership: addons: %s: settings: %w", a.Name, err)
+		}
 	}
 	if s.MembershipOn() && len(s.Access) == 0 {
 		return errors.New("membership: enabled, but access declares no levels: a member has one (scribe-membership(7))")

@@ -191,6 +191,7 @@ and `--config` names the file.  `scribe init` writes a
 | `membership.manage` | `account` | The member's own page: level, mail, add-ons' settings |
 | `membership.subscribe` | `subscribe` | The page the web server sends a reader without the level to |
 | `membership.license` | none | The agreement a member accepts; none when not given |
+| `membership.addons` | none | Add-ons whose settings the member's page shows, a section each: `name`, `label`, `settings` (a path on the site's host) |
 | `video` | `[youtube, vimeo]` | The providers whose videos a page may show.  `[]` turns videos off |
 
 A key `site.yaml` does not have, at the top or inside a level, is
@@ -498,6 +499,13 @@ becoming a member, signing out, the member's settings and leaving, why a
 page did not open, and the license.  `examples/membership/pages` has one
 of each to copy and reword, and `examples/signet/signet-theme.sh` gives
 signet's own pages the site's name and colours.
+
+**Add-ons** (a comment service, say) build on the member service rather
+than keeping members of their own: signet says who the reader is,
+`scribe-members`' check says whether they may read a page, they keep
+their own tables in the member database, and each can have a section of
+settings on the member's page (`membership.addons`).
+`scribe-membership(7)`, ADD-ONS, is the contract.
 
 **The members' administration** is a panel of `scribe-members` at
 `/membership/admin/`, apart from the editor: the members and their

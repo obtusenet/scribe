@@ -31,6 +31,10 @@ access:
 membership:
   enabled: true
   license: terms
+  addons:
+    - name: comments
+      label: Comments
+      settings: /scholia/api/settings
 `
 
 func license(updated string) string {
@@ -523,5 +527,22 @@ func TestConfigRelativePaths(t *testing.T) {
 	}
 	if _, err := LoadConfig("nope.yaml"); err == nil {
 		t.Error("a missing file loaded")
+	}
+}
+
+// The add-ons' sections are offered to an active member only.
+func TestMeAddons(t *testing.T) {
+	h := newHarness(t)
+	if a := h.me("")["addons"].([]any); len(a) != 0 {
+		t.Errorf("signed out: %v", a)
+	}
+	h.member("b", "b@example.com", "basic")
+	a := h.me("b")["addons"].([]any)
+	if len(a) != 1 || a[0].(map[string]any)["settings"] != "/scholia/api/settings" || a[0].(map[string]any)["label"] != "Comments" {
+		t.Errorf("a member: %v", a)
+	}
+	h.req("POST", "/membership/api/delete", "b", map[string]any{"confirm": true}, nil)
+	if a := h.me("b")["addons"].([]any); len(a) != 0 {
+		t.Errorf("asked to be deleted: %v", a)
 	}
 }

@@ -467,19 +467,28 @@ type memberOut struct {
 	LicenseDeclined bool `json:"license_declined,omitempty"`
 }
 
+type addonOut struct {
+	Name     string `json:"name"`
+	Label    string `json:"label"`
+	Settings string `json:"settings"`
+}
+
 type meOut struct {
 	SignedIn bool        `json:"signed_in"`
 	Email    string      `json:"email,omitempty"`
 	Member   *memberOut  `json:"member"`
 	Levels   []levelOut  `json:"levels"`
 	License  *licenseOut `json:"license"`
+	// Addons are the add-ons whose settings the manage page shows, for
+	// an active member; empty otherwise.
+	Addons []addonOut `json:"addons"`
 }
 
 // handleMe answers who is signed in and as what member, and what the
 // pages need to offer: the levels and the license.  Without a session
 // it is still 200, with signed_in false, so a page can offer to sign in.
 func (s *Service) handleMe(w http.ResponseWriter, r *http.Request, site config.Site) {
-	out := meOut{Levels: []levelOut{}}
+	out := meOut{Levels: []levelOut{}, Addons: []addonOut{}}
 	for _, l := range site.Access {
 		out.Levels = append(out.Levels, levelOut{l.Name, l.Label, l.Paid})
 	}
@@ -519,6 +528,11 @@ func (s *Service) handleMe(w http.ResponseWriter, r *http.Request, site config.S
 			Name: m.Name, Level: m.Level, State: m.State, Since: stamp(m.CreatedAt), MailPosts: m.MailPosts,
 			License:         out.License == nil || (m.LicenseAnswer == LicenseAccepted && m.LicenseVersion == version),
 			LicenseDeclined: m.LicenseAnswer == LicenseDeclined,
+		}
+		if m.State == StateActive {
+			for _, a := range site.Membership.Addons {
+				out.Addons = append(out.Addons, addonOut{a.Name, a.Label, a.Settings})
+			}
 		}
 	}
 	writeJSON(w, http.StatusOK, out)

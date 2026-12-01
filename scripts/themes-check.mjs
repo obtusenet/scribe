@@ -70,10 +70,22 @@ const WIDTHS = [[360, 740], [768, 1024], [1280, 900]]
 const LEVELS = [{ name: 'basic', label: 'Basic members', paid: false }, { name: 'vip', label: 'VIP', paid: true }]
 const LICENSE = { url: '/license.html', version: '2026-11-01T10:00:00Z' }
 const MEMBER = { name: 'Ann Example', level: 'basic', state: 'active', since: '2026-11-02T09:00:00Z', mail: false, license: true }
+// A member's add-ons: one that works, one with nothing for this member
+// (404: its section is left out), one that is down.
+const ADDONS = [
+  { name: 'comments', label: 'Comments', settings: '/scholia/api/settings' },
+  { name: 'forum', label: 'Forum', settings: '/forum/api/settings' },
+  { name: 'shop', label: 'Shop', settings: '/shop/api/settings' },
+]
+const COMMENT_SETTINGS = { title: 'Comments', note: 'How the comments treat you.', settings: [
+  { key: 'replies', label: 'Mail me replies to my comments', type: 'boolean', value: false },
+  { key: 'order', label: 'Show comments', type: 'choice', value: 'new', choices: [{ value: 'new', label: 'Newest first' }, { value: 'old', label: 'Oldest first' }] },
+  { key: 'signature', label: 'Signature', type: 'text', value: 'Ann', max: 40 },
+] }
 const STATES = {
   out: { signed_in: false, member: null },
   joining: { signed_in: true, email: 'ann@example.com', member: null },
-  member: { signed_in: true, email: 'ann@example.com', member: MEMBER },
+  member: { signed_in: true, email: 'ann@example.com', member: MEMBER, addons: ADDONS },
   relicense: { signed_in: true, email: 'ann@example.com', member: { ...MEMBER, license: false } },
 }
 const PAGE_STATES = { 'signin.html': 'joining', 'signout.html': 'member', 'account.html': 'member', 'subscribe.html': 'member', 'license.html': 'relicense' }
@@ -93,6 +105,16 @@ async function stubMembers(ctx, origin, opts = {}) {
     return route.fulfill({ status: 200, contentType: 'application/json',
       body: JSON.stringify({ ...STATES[state], levels: LEVELS, license: LICENSE }) })
   })
+  await ctx.route(`${origin}/scholia/api/settings`, (route) => {
+    const req = route.request()
+    if (req.method() === 'POST') {
+      posts.push({ what: 'comments', body: JSON.parse(req.postData() || '{}') })
+      return route.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' })
+    }
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(COMMENT_SETTINGS) })
+  })
+  await ctx.route(`${origin}/forum/api/settings`, (route) => route.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"no"}' }))
+  await ctx.route(`${origin}/shop/api/settings`, (route) => route.fulfill({ status: 502, body: 'bad gateway' }))
   await ctx.route(`${origin}/account/logout`, (route) => {
     posts.push({ what: 'logout', method: route.request().method() })
     return route.fulfill({ status: 200, contentType: 'application/json', body: '{"success":true}' })
@@ -347,6 +369,25 @@ for (const theme of fs.readdirSync(sites).sort()) {
       await page.click('#membership button:has-text("Yes, delete my account")')
       await box.locator('text=Your account is closed').waitFor({ timeout: 3000 }).catch(() => {})
       want(posted('delete')?.body.confirm === true, 'the delete was not sent with confirm')
+    })
+    // The add-ons' sections: drawn from their data, each change sent.
+    await step('the add-ons', async () => {
+      state = 'member'
+      await page.goto(`${origin}/account.html`)
+      const sec = page.locator('#membership-addons section')
+      await sec.first().locator('input[type=checkbox]').waitFor()
+      want((await sec.count()) === 2, `${await sec.count()} add-on sections, want 2 (one is not for this member)`)
+      want((await sec.first().locator('h2').innerText()) === 'Comments', 'the section is headed by the add-on\'s title')
+      want((await sec.nth(1).innerText()).includes('Shop cannot be reached'), 'an add-on that is down says so')
+      await sec.first().locator('input[type=checkbox]').check()
+      await sec.first().locator('.membership-status', { hasText: 'Saved' }).waitFor()
+      await sec.first().locator('select').selectOption('old')
+      await sec.first().locator('input[type=text]').fill('Ann E.')
+      await sec.first().locator('button', { hasText: 'Save' }).click()
+      await page.waitForTimeout(300)
+      const sent = posts.filter((x) => x.what === 'comments').map((x) => JSON.stringify(x.body)).join(' ')
+      want(sent === '{"key":"replies","value":true} {"key":"order","value":"old"} {"key":"signature","value":"Ann E."}', `the add-on was sent ${sent}`)
+      want((await sec.first().locator('input[type=text]').getAttribute('maxlength')) === '40', 'a text setting keeps its length')
     })
     // The license, changed: accept it.
     await step('the license', async () => {

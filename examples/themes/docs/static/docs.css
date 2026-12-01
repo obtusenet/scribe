@@ -258,7 +258,9 @@ ol.chapters-list a::before { content: counter(page) "  "; color: var(--ochre); f
 .membership legend { font-weight: 600; padding: 0; }
 .membership label { margin-left: .4em; }
 .membership label[for="membership-name"] { display: block; margin: 0; }
-.membership input[type="text"] {
+.membership-text-setting label { display: block; margin: 0; }
+.membership select { width: auto; }
+.membership input[type="text"], .membership select {
   width: 100%; max-width: 24rem; margin-top: .3rem; padding: .45rem .55rem;
   font: inherit; color: inherit; background: var(--paper);
   border: 1px solid var(--quiet); border-radius: 4px;

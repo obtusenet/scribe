@@ -57,6 +57,10 @@ membership:
   manage: account
   subscribe: subscribe
   license: terms
+  addons:
+    - name: comments
+      label: Comments
+      settings: /scholia/api/settings
 .Ed
 .Ss access
 The levels, in the order the editor offers them.
@@ -145,6 +149,18 @@ Defaults to
 .It Cm license
 The agreement a member accepts, and accepts again each time it changes.
 Not given: there is none.
+.It Cm addons
+The add-ons whose settings a member manages on the
+.Cm manage
+page, a section each, in this order
+.Pq Sx ADD-ONS :
+.Cm name ,
+lowercase letters, digits and dashes;
+.Cm label ,
+the section's heading, the name when not given; and
+.Cm settings ,
+where the add-on answers, a path on the site's host with the rules of
+.Cm service .
 .El
 .Pp
 Each is the slug of a page of the site.
@@ -212,6 +228,102 @@ asked to be deleted, and removing a record.
 Its users are editors whose session of the editors' signet has the
 claim
 .Li members: admin .
+.Sh ADD-ONS
+An add-on, such as a comment service, works beside the member service
+and builds on what it keeps, rather than keeping members of its own.
+.Bl -tag -width Ds
+.It Who the reader is
+The members' signet says: the add-on registers as a client of it
+.Pq Ql signet client-add
+and asks its
+.Pa /api/v1/validate
+with the reader's cookie.
+A member is the signet account of the same address.
+.It Whether they may read a page
+.Xr scribe-members 8
+says, so the add-on never repeats the levels, the license or the
+member's state: it asks
+.Pa <service>/check
+with the reader's cookie and the page's path in a level's directory in
+.Ql X-Forwarded-Uri ,
+as a web server does: 200, 401 or 403.
+A public page is everyone's.
+A page has the same
+.Cm id
+in every level's copy
+.Pq Xr scribe-content 5 ,
+and templates have it as
+.Cm .Page.ID ,
+so what an add-on keeps for a page (its comments) is keyed on it and
+shows in every copy.
+.It The database
+The member database is one SQLite file, shared: an add-on keeps its own
+tables in it, named
+.Ar name Ns _… ,
+and reads the
+.Li members
+table, but only
+.Xr scribe-members 8
+writes that.
+SQLite cannot enforce it; add-ons are trusted to keep it.
+Its columns an add-on may rely on:
+.Li email
+(lowercase, the signet account),
+.Li name ,
+.Li level ,
+.Li state
+.Pq Li active , deleting , deleted ,
+.Li created_at .
+An add-on keys its rows on
+.Li email ,
+which stays the same if a record is removed and the member signs up
+again.
+.It Leaving
+A member who asks to be deleted is
+.Li deleting ,
+then
+.Li deleted
+once the administrator has locked their signet account, or their record
+is removed.
+An add-on that keeps something of theirs clears it, or makes it
+anonymous, when it finds them so.
+.It Settings
+The
+.Cm manage
+page has a section for each add-on in
+.Cm membership: addons ,
+for an active member.
+The theme's script asks
+.Ql GET <settings> ,
+with the member's cookie, and the add-on answers JSON:
+.Bd -literal -offset indent
+{"title": "Comments", "note": "How the comments treat you.",
+ "settings": [
+  {"key": "replies", "label": "Mail me replies", "type": "boolean",
+   "value": true},
+  {"key": "order", "label": "Show comments", "type": "choice",
+   "value": "new", "choices": [{"value": "new", "label": "Newest first"},
+                               {"value": "old", "label": "Oldest first"}]},
+  {"key": "signature", "label": "Signature", "type": "text",
+   "value": "Ann", "max": 40}]}
+.Ed
+.Pp
+Each change is
+.Ql POST <settings>
+of
+.Cm {"key", "value"}
+as JSON, answered
+.Cm {"ok": true} ,
+or an error with
+.Cm {"error"} ,
+which the page shows.
+The page writes it all as text, never as HTML.
+An add-on that answers 401, 403 or 404 has nothing for this member, and
+its section is left out; one that cannot be reached is said to be so.
+The add-on refuses a change from another origin, as
+.Xr scribe-members 8
+does.
+.El
 .Sh MAIL
 Only members get mail when the site publishes: those who turned it on,
 when the page is one their level can read.
@@ -271,5 +383,4 @@ it.
 .Xr scribe-members 8 ,
 .Xr scribe-serve 8
 .Sh CAVEATS
-The add-ons' sections and payments are not part of this release; this
-page grows with them.
+Payments are not part of this release.

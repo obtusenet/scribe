@@ -272,7 +272,9 @@ nav:
 | `video` | no | The providers whose videos a page may show: `[youtube, vimeo]` when not given; `[]` for none. |
 | `images.sizes` | no | How wide the theme shows an image, as an HTML `sizes` attribute (`"(max-width: 760px) 100vw, 760px"`); the browser reads it to pick one of an image's sizes. Defaults to `100vw`. |
 | `access` | no | The membership levels, each with `name`, and optionally `label`, `dir`, `includes` and `paid`. Needs `membership`. |
-| `membership` | with `access` | `enabled: true` builds the pages for members; `false` builds them nowhere. Also names, by slug, the pages members are sent to: `signin`, `signout`, `manage` (default `account`), `subscribe`, and an optional `license`; and where the members' signet is (`signet`, default `/account`). See `man/scribe-membership(7)`. |
+| `membership` | with `access` | `enabled: true` builds the pages for members; `false` builds them nowhere. Also names, by slug, the pages members are sent to: `signin`, `signout`, `manage` (default `account`), `subscribe`, and an optional `license`; and where the members' signet is (`signet`, default `/account`), and
+the add-ons whose settings the member's page shows (`addons`: `name`,
+`label`, `settings`). See `man/scribe-membership(7)`. |
 
 **The `membership` pages must exist.** While membership is on, each page
 it names must be in `pages/`, published, and without `access`, or the

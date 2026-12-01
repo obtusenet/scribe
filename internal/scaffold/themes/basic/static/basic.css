@@ -70,7 +70,9 @@ footer.site { border-top: 1px solid var(--rule); padding: 1rem 0 2.5rem; color: 
 .membership legend { font-weight: 600; padding: 0; }
 .membership label { margin-left: .4em; }
 .membership label[for="membership-name"] { display: block; margin: 0; }
-.membership input[type="text"] {
+.membership-text-setting label { display: block; margin: 0; }
+.membership select { width: auto; }
+.membership input[type="text"], .membership select {
   width: 100%; max-width: 24rem; margin-top: .3rem; padding: .45rem .55rem;
   font: inherit; color: inherit; background: var(--bg);
   border: 1px solid var(--muted); border-radius: 4px;
