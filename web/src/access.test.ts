@@ -63,6 +63,13 @@ describe('accessHint', () => {
     expect(accessHint(site, ['basic'])).toBe('Also readable by: Advanced, VIP.')
     expect(accessHint(site, ['vip'])).toBe('')
   })
+  it('says a page for members is not built while membership is off', () => {
+    const off: SiteInfo = { ...site, subscribe: '', membership: { enabled: false, pages: [] } }
+    expect(accessHint(off, ['basic'])).toMatch(/^Membership is off/)
+    expect(accessHint(off, [])).toMatch(/^Public/)
+    const on: SiteInfo = { ...site, membership: { enabled: true, pages: [] } }
+    expect(accessHint(on, ['basic'])).toBe('Also readable by: Advanced, VIP.')
+  })
 })
 
 describe('accessField', () => {

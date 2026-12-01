@@ -4,6 +4,7 @@
 @man man/man1/scribe.1
 @man man/man5/scribe-content.5
 @man man/man5/scribe-themes.5
+@man man/man7/scribe-membership.7
 @man man/man8/scribe-api.8
 @man man/man8/scribe-build.8
 @man man/man8/scribe-hooks.8

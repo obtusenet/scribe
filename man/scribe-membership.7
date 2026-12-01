@@ -1,0 +1,182 @@
+.\" Copyright (c) 2026 Obtuse Networking LLC
+.\" SPDX-License-Identifier: MIT
+.\" $OpenBSD: man,scribe-membership 7
+.Dd $Mdocdate$
+.Dt SCRIBE-MEMBERSHIP 7
+.Os
+.Sh NAME
+.Nm scribe-membership
+.Nd pages for members, and how a site is set up for them
+.Sh DESCRIPTION
+A scribe site can have members: readers who sign in, and who may read
+the pages written for their membership level.
+A page for members names its levels in its own
+.Cm access
+.Pq Xr scribe-content 5 ;
+the builder writes it into a directory per level, and the web server
+decides who may open each directory.
+.Pp
+Three programs share the work:
+.Bl -tag -width Ds
+.It signet
+Authenticates: an account, its password, signing in and out, and
+recovering a password.
+Members have a signet of their own, apart from the editors': scribe lets
+every account of the editors' signet use the editor.
+.It the member service
+Knows who is a member, at which level, and what they have agreed to and
+asked for (mail, the license); a member is tied to their signet account
+by its email address.
+It is not part of this release; until it is, the web server asks signet
+which level a session has
+.Pq a claim, Sx THE WEB SERVER .
+.It Xr scribe 1
+Builds the site: the public pages at its root, the pages for members in
+the levels' directories, and the pages members are sent to, which are
+ordinary pages of the site written in the editor.
+.El
+.Sh SITE.YAML
+Two sections of
+.Pa site.yaml
+.Pq Xr scribe-content 5
+set up membership:
+.Bd -literal -offset indent
+access:
+  - name: basic
+    label: Basic members
+  - name: vip
+    label: VIP
+    includes: [basic]
+    paid: yes
+membership:
+  enabled: true
+  service: /membership
+  signin: signin
+  signout: signout
+  manage: account
+  subscribe: subscribe
+  license: terms
+.Ed
+.Ss access
+The levels, in the order the editor offers them.
+.Cm name ,
+.Cm label ,
+.Cm dir
+and
+.Cm includes
+are described in
+.Xr scribe-content 5 .
+A member has one level, and reads the pages of every level it includes.
+.Bl -tag -width Ds
+.It Cm paid
+Whether a member pays for the level:
+.Cm yes
+or
+.Cm no ,
+the default.
+Not acted on yet: until scribe takes payments, a paid level is like any
+other.
+.El
+.Ss membership
+Needed when
+.Cm access
+declares levels: a site with levels and no
+.Cm membership
+section does not build, so that the levels' pages never go anywhere
+without being meant to.
+.Bl -tag -width Ds
+.It Cm enabled
+The switch.
+.Cm true
+builds the pages for members into the levels' directories.
+.Cm false ,
+or not given (with a warning), leaves them off the site altogether:
+they are built nowhere, no level has a directory, the hooks are told of
+no levels, and the pages below are not needed.
+A page may still name a level, and the editor says it is not put on the
+site.
+With
+.Cm enabled: true ,
+.Cm access
+must declare a level.
+.It Cm service
+Where the pages' script finds the member service: a path on the site's
+own host, so a member's session goes with its requests.
+Lowercase letters, digits and dashes between the slashes, and not under
+.Pa /assets ,
+.Pa /tags
+or a level's directory.
+Defaults to
+.Pa /membership .
+.It Cm signin
+The page that signs a member in, or lets a new reader create an
+account.
+Defaults to
+.Cm signin .
+.It Cm signout
+The page that signs a member out.
+Defaults to
+.Cm signout .
+.It Cm manage
+The member's own page: their level, their mail, and the settings of
+add-ons such as comments.
+Defaults to
+.Cm account .
+.It Cm subscribe
+The page a reader without a page's level is sent to.
+Defaults to
+.Cm subscribe .
+.It Cm license
+The agreement a member accepts, and accepts again each time it changes.
+Not given: there is none.
+.El
+.Pp
+Each is the slug of a page of the site.
+While membership is on, each page must be published and public: the
+build stops on one that is missing, unpublished, or for members, and
+the editor refuses to unpublish or delete one, or to publish one with a
+level.
+A page that is renamed takes its line with it.
+One page may serve more than one of them.
+.Pp
+Before scribe 0.26.0 the subscribe page was a top-level
+.Cm subscribe
+key, and the builder wrote a page of its own when the site had none.
+The key is now an error that names its new place, and the site writes
+its subscribe page.
+.Sh THE TEMPLATES
+A template gets
+.Cm .Membership :
+the addresses of the pages above
+.Pq Cm .Signin , .Signout , .Manage , .Subscribe , .License , No as Pa /<slug>.html
+and
+.Cm .Service ,
+or nothing when membership is off.
+.Cm .Subscribe
+is the subscribe page's address as before, empty when membership is
+off
+.Pq Xr scribe-themes 5 .
+.Sh THE WEB SERVER
+Scribe does not serve the site.
+The web server serves the public pages to everyone, and each level's
+directory only to a session whose level reaches it: a reader with no
+session is sent to sign in, and one whose level does not reach it to the
+subscribe page.
+The examples in
+.Pa examples/web-servers
+do this with Caddy and nginx, asking signet whether the session's
+.Cm tier
+claim is one of the levels that reach the directory; OpenBSD
+.Xr httpd 8
+cannot ask, and needs one of them in front
+.Pq Xr scribe-serve 8 .
+.Sh SEE ALSO
+.Xr scribe 1 ,
+.Xr scribe-content 5 ,
+.Xr scribe-themes 5 ,
+.Xr scribe-hooks 8 ,
+.Xr scribe-serve 8
+.Sh CAVEATS
+The member service, the pages' script and example pages, mail to
+members, the members' administration and payments are not part of this
+release; this page grows with them.

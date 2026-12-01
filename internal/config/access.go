@@ -10,10 +10,6 @@ import (
 	"github.com/obtusenet/scribe/internal/page"
 )
 
-// DefaultSubscribe is the slug of the page a reader without a page's
-// level is sent to, when site.yaml names none.
-const DefaultSubscribe = "subscribe"
-
 // reservedDirs are the directories the builder writes at the root of the
 // site for itself, which a level's directory may not take.
 var reservedDirs = map[string]bool{"tags": true, "assets": true}
@@ -34,6 +30,11 @@ type Level struct {
 	// Includes names the levels whose pages this level gets as well:
 	// vip includes advanced, so a page for advanced is also in vip.
 	Includes []string `yaml:"includes,omitempty" json:"includes,omitempty"`
+	// Paid says a member of this level pays for it: they are current
+	// only while the payment provider says they have paid.  Read and
+	// shown, but not yet acted on: until scribe takes payments, a paid
+	// level is like any other.
+	Paid bool `yaml:"paid,omitempty" json:"paid,omitempty"`
 }
 
 // checkAccess validates the levels and fills their defaults.  It is
@@ -87,11 +88,6 @@ func (s *Site) checkAccess() error {
 	}
 	if cycle := s.includeCycle(); cycle != nil {
 		return fmt.Errorf("access: levels include each other in a circle: %s", strings.Join(cycle, " → "))
-	}
-	if s.Subscribe == "" {
-		s.Subscribe = DefaultSubscribe
-	} else if !page.ValidSlug(s.Subscribe) {
-		return fmt.Errorf("subscribe: %q is not a page slug", s.Subscribe)
 	}
 	return nil
 }
@@ -209,9 +205,14 @@ func (s Site) CheckAccess(names []string) error {
 // PageURLs answers every address a page with this access has on the
 // site: the public one for a public page, else one in each level it
 // reaches, in site.yaml's order, so the first is in the first of them.
+//
+// With membership off a page for members is not built, and has none.
 func (s Site) PageURLs(slug string, access []string) []string {
 	if access == nil {
 		return []string{s.BaseURL + "/" + slug + ".html"}
+	}
+	if !s.MembershipOn() {
+		return nil
 	}
 	var out []string
 	for _, l := range s.Reach(access) {
@@ -232,7 +233,12 @@ func LevelNames(levels []Level) []string {
 // LevelsEnv answers the site's levels as name=dir pairs separated by
 // spaces, for a hook (scribe-hooks(8), SCRIBE_LEVELS); empty when the
 // site has none.
+//
+// Empty too when membership is off: no level's directory is built.
 func (s Site) LevelsEnv() string {
+	if !s.MembershipOn() {
+		return ""
+	}
 	pairs := make([]string, len(s.Access))
 	for i, l := range s.Access {
 		pairs[i] = l.Name + "=" + l.Dir

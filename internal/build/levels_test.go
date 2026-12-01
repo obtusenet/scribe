@@ -4,6 +4,7 @@
 package build
 
 import (
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -24,6 +25,8 @@ access:
   - name: vip
     label: VIP
     includes: [advanced]
+membership:
+  enabled: true
 `
 
 // The level theme uses what 26.4 gives a template: url, tagurl, .Level,
@@ -34,6 +37,7 @@ var levelsTheme = map[string]string{
 {{range .Pages}}<a href="{{url .}}">{{.Slug}}</a>
 {{end}}{{range .Tags}}<a class="tag" href="{{tagurl .}}">{{.}}</a>
 {{end}}<a class="sub" href="{{.Subscribe}}">join</a>
+{{with .Membership}}<m service="{{.Service}}" signin="{{.Signin}}" signout="{{.Signout}}" manage="{{.Manage}}" license="{{.License}}"></m>{{else}}<m>off</m>{{end}}
 `,
 	"templates/page.html": `<title>{{.Page.Title}}</title><level>{{with .Level}}{{.Name}}{{end}}</level><id>{{.Page.ID}}</id>
 {{.Page.Content}}`,
@@ -51,8 +55,15 @@ func levelPage(title, access, body string) string {
 	return fm + "tags: [news]\n---\n\n" + body
 }
 
+// memberPage is a public page with no tags, for the pages membership
+// names.
+func memberPage(title string) string {
+	return "---\ntitle: " + title + "\npublished: true\ndate: 2026-01-01T00:00:00Z\nupdated: 2026-01-01T00:00:00Z\n---\n\n" + title + ".\n"
+}
+
 // levelSite writes a content repository with three levels and these
-// pages: pub is public, b1 is for basic, a1 for advanced, v1 for vip.
+// pages: pub is public, b1 is for basic, a1 for advanced, v1 for vip;
+// and the pages membership names (signin, signout, account, subscribe).
 func levelSite(t *testing.T, extra map[string]string) string {
 	t.Helper()
 	dir := t.TempDir()
@@ -64,6 +75,10 @@ func levelSite(t *testing.T, extra map[string]string) string {
 			"![cat](/assets/b1/ab12-cat.png)\n\n[the pdf](/assets/b1/ab12-notes.pdf), [a1](/a1.html), [pub](/pub.html), [v1](/v1.html)\n"),
 		"pages/a1.md":               levelPage("Advanced one", "[advanced]", "A1.\n"),
 		"pages/v1.md":               levelPage("VIP one", "[vip]", "V1.\n"),
+		"pages/signin.md":           memberPage("Sign in"),
+		"pages/signout.md":          memberPage("Sign out"),
+		"pages/account.md":          memberPage("Your account"),
+		"pages/subscribe.md":        memberPage("Join us"),
 		"assets/b1/ab12-cat.png":    "png",
 		"assets/b1/ab12-notes.pdf":  "pdf",
 		"assets/b1/ab12-unused.png": "a draft's upload",
@@ -116,6 +131,7 @@ func TestBuildLevelsTree(t *testing.T) {
 	}
 	got := strings.Join(listTree(t, out), "\n")
 	want := strings.Join([]string{
+		"account.html",
 		"adv/a1.html",
 		"adv/assets/b1/ab12-cat.png",
 		"adv/assets/b1/ab12-notes.pdf",
@@ -130,6 +146,8 @@ func TestBuildLevelsTree(t *testing.T) {
 		"feed.xml",
 		"index.html",
 		"pub.html",
+		"signin.html",
+		"signout.html",
 		"sitemap.xml",
 		"subscribe.html",
 		"tags/news.html",
@@ -271,38 +289,41 @@ func TestBuildLevelsCopiesShareTheID(t *testing.T) {
 	}
 }
 
-// The default subscribe page is written when the site has none of its
-// own; a published page of that slug is used instead; a site with no
-// levels has none.
-func TestBuildSubscribePage(t *testing.T) {
+// The pages membership names are the site's own, and the templates get
+// their addresses; site.yaml can name others.  A site with no levels and
+// no membership has none, and .Membership is nil.
+func TestBuildMemberPages(t *testing.T) {
 	dir := levelSite(t, nil)
 	out := filepath.Join(dir, "out")
 	if err := Run(dir, out); err != nil {
 		t.Fatal(err)
 	}
-	if s := read(t, out, "subscribe.html"); !strings.Contains(s, "<title>Members only</title>") || !strings.Contains(s, "members of another level") {
+	if s := read(t, out, "subscribe.html"); !strings.Contains(s, "Join us.") {
 		t.Errorf("subscribe.html:\n%s", s)
 	}
+	m := `<m service="/membership" signin="/signin.html" signout="/signout.html" manage="/account.html" license=""></m>`
+	for _, f := range []string{"index.html", "basic/index.html"} {
+		if s := read(t, out, f); !strings.Contains(s, m) || !strings.Contains(s, `<a class="sub" href="/subscribe.html">`) {
+			t.Errorf("%s lacks the membership addresses:\n%s", f, s)
+		}
+	}
 
-	dir = levelSite(t, map[string]string{"pages/subscribe.md": levelPage("Join us", "", "Join us.\n")})
+	dir = levelSite(t, map[string]string{
+		"site.yaml": strings.Replace(levelsSiteYAML, "  enabled: true\n",
+			"  enabled: true\n  service: /members-api\n  subscribe: join\n  manage: me\n  license: terms\n", 1),
+		"pages/join.md":  memberPage("Join"),
+		"pages/me.md":    memberPage("Me"),
+		"pages/terms.md": memberPage("Terms"),
+	})
 	out = filepath.Join(dir, "out")
 	if err := Run(dir, out); err != nil {
 		t.Fatal(err)
 	}
-	if s := read(t, out, "subscribe.html"); !strings.Contains(s, "Join us.") {
-		t.Errorf("the site's own subscribe page was replaced:\n%s", s)
-	}
-
-	dir = levelSite(t, map[string]string{"site.yaml": levelsSiteYAML + "subscribe: join\n"})
-	out = filepath.Join(dir, "out")
-	if err := Run(dir, out); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := os.Stat(filepath.Join(out, "join.html")); err != nil {
-		t.Errorf("subscribe: join wrote no join.html: %v", err)
-	}
-	if s := read(t, out, "basic/index.html"); !strings.Contains(s, `href="/join.html"`) {
-		t.Errorf(".Subscribe does not follow the setting:\n%s", s)
+	s := read(t, out, "basic/index.html")
+	for _, want := range []string{`href="/join.html"`, `service="/members-api"`, `manage="/me.html"`, `license="/terms.html"`} {
+		if !strings.Contains(s, want) {
+			t.Errorf("basic/index.html lacks %s:\n%s", want, s)
+		}
 	}
 
 	plain := t.TempDir()
@@ -312,6 +333,45 @@ func TestBuildSubscribePage(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(plain, "out", "subscribe.html")); !os.IsNotExist(err) {
 		t.Errorf("a site with no levels got a subscribe page: %v", err)
+	}
+}
+
+// Membership off: the pages for members are built nowhere, no level has
+// a directory, the pages membership names are not needed, and the
+// templates are told there is no membership.
+func TestBuildMembershipOff(t *testing.T) {
+	var warned []string
+	old := Warn
+	Warn = func(f string, a ...any) { warned = append(warned, fmt.Sprintf(f, a...)) }
+	defer func() { Warn = old }()
+
+	// An empty body writes no file: two of the pages membership names
+	// are not there.
+	dir := levelSite(t, map[string]string{
+		"site.yaml":          strings.Replace(levelsSiteYAML, "enabled: true", "enabled: false", 1),
+		"pages/subscribe.md": "",
+		"pages/signin.md":    "",
+	})
+	out := filepath.Join(dir, "out")
+	if err := Run(dir, out); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range listTree(t, out) {
+		if strings.HasPrefix(f, "basic/") || strings.HasPrefix(f, "adv/") || strings.HasPrefix(f, "vip/") ||
+			strings.Contains(f, "b1") || strings.Contains(f, "a1") || strings.Contains(f, "v1") {
+			t.Errorf("membership is off, and the site has %s", f)
+		}
+	}
+	idx := read(t, out, "index.html")
+	if !strings.Contains(idx, "<m>off</m>") || !strings.Contains(idx, `<a class="sub" href="">`) {
+		t.Errorf("index.html:\n%s", idx)
+	}
+	// pub's link to b1 has nowhere to go: left as written.
+	if pub := read(t, out, "pub.html"); !strings.Contains(pub, `<a href="/b1.html">b1</a>`) {
+		t.Errorf("pub.html:\n%s", pub)
+	}
+	if !strings.Contains(strings.Join(warned, "\n"), "3 page(s) for members are not built") {
+		t.Errorf("warnings: %q", warned)
 	}
 }
 
@@ -325,7 +385,13 @@ func TestBuildLevelsRefuses(t *testing.T) {
 			`"gold", which is not a level`},
 		"members subscribe page": {
 			map[string]string{"pages/subscribe.md": levelPage("Join", "[basic]", "J.\n")},
-			"must be public"},
+			"subscribe page (site.yaml membership), so it must be public"},
+		"unpublished signin page": {
+			map[string]string{"pages/signin.md": strings.Replace(memberPage("In"), "published: true", "published: false", 1)},
+			"signin page (site.yaml membership), so it must be published"},
+		"no manage page": {
+			map[string]string{"site.yaml": strings.Replace(levelsSiteYAML, "enabled: true", "enabled: true\n  manage: me", 1)},
+			`manage names "me", which has no page`},
 		"levels on a site without": {
 			map[string]string{"site.yaml": "title: T\nbase_url: https://x.test\ntheme: lv\n"},
 			"declares no levels"},

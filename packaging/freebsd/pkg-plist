@@ -3,6 +3,7 @@ sbin/scribe
 share/man/man1/scribe.1.gz
 share/man/man5/scribe-content.5.gz
 share/man/man5/scribe-themes.5.gz
+share/man/man7/scribe-membership.7.gz
 share/man/man8/scribe-api.8.gz
 share/man/man8/scribe-build.8.gz
 share/man/man8/scribe-hooks.8.gz

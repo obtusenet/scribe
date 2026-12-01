@@ -271,6 +271,20 @@ nav:
 | `nav` | no | The pages shown in the navigation, in order, by slug. |
 | `video` | no | The providers whose videos a page may show: `[youtube, vimeo]` when not given; `[]` for none. |
 | `images.sizes` | no | How wide the theme shows an image, as an HTML `sizes` attribute (`"(max-width: 760px) 100vw, 760px"`); the browser reads it to pick one of an image's sizes. Defaults to `100vw`. |
+| `access` | no | The membership levels, each with `name`, and optionally `label`, `dir`, `includes` and `paid`. Needs `membership`. |
+| `membership` | with `access` | `enabled: true` builds the pages for members; `false` builds them nowhere. Also names, by slug, the pages members are sent to: `signin`, `signout`, `manage` (default `account`), `subscribe`, and an optional `license`. See `man/scribe-membership(7)`. |
+
+**The `membership` pages must exist.** While membership is on, each page
+it names must be in `pages/`, published, and without `access`, or the
+build fails:
+
+```
+build: site.yaml membership: signin names "signin", which has no page: write it, or name another
+```
+
+Write them as ordinary pages. Never put a top-level `subscribe:` key in
+`site.yaml`: since scribe 0.26.0 it is `membership: subscribe:`, and the
+old key is an error.
 
 **`nav` holds slugs, not titles** — and this is the most common reason a
 build fails.
@@ -530,7 +544,7 @@ with these in the environment (one with no value is not set):
 | `SCRIBE_URLS` | Every address the page has, separated by spaces: the public one, or one per level it reaches. |
 | `SCRIBE_ACCESS` | A members page's levels as its `access` says them, separated by spaces. Not set for a public page. |
 | `SCRIBE_REACH` | Every level a members page is copied to (its own, and each that includes one), in `site.yaml`'s order. Not set for a public page. |
-| `SCRIBE_LEVELS` | `post-build`: the site's levels as `name=dir` pairs separated by spaces. Not set without levels. |
+| `SCRIBE_LEVELS` | `post-build`: the site's levels as `name=dir` pairs separated by spaces. Not set without levels, or while membership is off. |
 | `SCRIBE_WAS` | Publish and unpublish: the state before — `draft` for a first publish. |
 | `SCRIBE_ASSET` | `post-asset-upload`: the uploaded file, relative. |
 

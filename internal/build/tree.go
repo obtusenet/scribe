@@ -35,6 +35,9 @@ type indexData struct {
 	Level     *config.Level
 	Levels    []config.Level
 	Subscribe string
+	// Membership is the addresses of the membership pages and of the
+	// member service; nil when membership is off.
+	Membership *MembershipView
 }
 
 // pageData is what a page type's template receives.
@@ -46,6 +49,9 @@ type pageData struct {
 	Level     *config.Level
 	Levels    []config.Level
 	Subscribe string
+	// Membership is the addresses of the membership pages and of the
+	// member service; nil when membership is off.
+	Membership *MembershipView
 }
 
 // tagData is what tags.html receives.
@@ -58,6 +64,9 @@ type tagData struct {
 	Level     *config.Level
 	Levels    []config.Level
 	Subscribe string
+	// Membership is the addresses of the membership pages and of the
+	// member service; nil when membership is off.
+	Membership *MembershipView
 }
 
 // tree is what one tree of the site was written with; the public one's
@@ -66,13 +75,41 @@ type tree struct {
 	data indexData
 }
 
-// subscribeURL is the address of the subscribe page, empty for a site
-// with no levels.
-func (b *builder) subscribeURL() string {
-	if len(b.site.Access) == 0 {
-		return ""
+// MembershipView is what templates get of the membership section: the
+// address of each page it names (as /slug.html), and of the member
+// service, for the theme's script.  License is empty when there is none.
+type MembershipView struct {
+	Service   string
+	Signin    string
+	Signout   string
+	Manage    string
+	Subscribe string
+	License   string
+}
+
+// membershipView is the membership section as templates get it, nil
+// when membership is off.
+func (b *builder) membershipView() *MembershipView {
+	if !b.site.MembershipOn() {
+		return nil
 	}
-	return "/" + b.site.Subscribe + ".html"
+	m := b.site.Membership
+	u := func(slug string) string {
+		if slug == "" {
+			return ""
+		}
+		return "/" + slug + ".html"
+	}
+	return &MembershipView{m.Service, u(m.Signin), u(m.Signout), u(m.Manage), u(m.Subscribe), u(m.License)}
+}
+
+// subscribeURL is the address of the subscribe page, empty when
+// membership is off.
+func (b *builder) subscribeURL() string {
+	if slug := b.site.SubscribeSlug(); slug != "" {
+		return "/" + slug + ".html"
+	}
+	return ""
 }
 
 // toView renders a page as seen from a tree.
@@ -136,7 +173,7 @@ func (b *builder) tree(v *view, base *template.Template) (tree, error) {
 	}
 	sort.Strings(tags)
 
-	data := indexData{b.site, pages, nav, tags, v.level, b.site.Access, b.subscribeURL()}
+	data := indexData{b.site, pages, nav, tags, v.level, b.site.Access, b.subscribeURL(), b.membershipView()}
 	for _, pv := range pages {
 		if !v.writes(pv.Slug) {
 			continue
@@ -148,7 +185,7 @@ func (b *builder) tree(v *view, base *template.Template) (tree, error) {
 		if !b.th.HasType(name) {
 			return tree{}, fmt.Errorf("build: page %q: theme %s has no page type %q", pv.Slug, b.th.Dir, name)
 		}
-		pd := pageData{b.site, pv, nav, tags, v.level, b.site.Access, data.Subscribe}
+		pd := pageData{b.site, pv, nav, tags, v.level, b.site.Access, data.Subscribe, data.Membership}
 		if err := execTo(tpl, name, filepath.Join(dir, pv.Slug+".html"), pd); err != nil {
 			return tree{}, err
 		}
@@ -163,7 +200,7 @@ func (b *builder) tree(v *view, base *template.Template) (tree, error) {
 			return tree{}, err
 		}
 		for _, tag := range tags {
-			td := tagData{b.site, tag, byTag[tag], tags, nav, v.level, b.site.Access, data.Subscribe}
+			td := tagData{b.site, tag, byTag[tag], tags, nav, v.level, b.site.Access, data.Subscribe, data.Membership}
 			if err := execTo(tpl, "tags", filepath.Join(dir, "tags", tag+".html"), td); err != nil {
 				return tree{}, err
 			}
@@ -174,33 +211,4 @@ func (b *builder) tree(v *view, base *template.Template) (tree, error) {
 		return tree{}, err
 	}
 	return tree{data}, nil
-}
-
-// defaultSubscribe is the text of the subscribe page the builder writes
-// when the site has levels and no page of its own by that slug.
-const defaultSubscribe = "<p>This page is for members of another level.</p>\n"
-
-// subscribePage writes the default subscribe page, through the theme's
-// page template, when the site has levels and has not published a page
-// of that slug: the web server sends a reader who lacks a level there,
-// and it has to exist.  A site makes its own by publishing one.
-func (b *builder) subscribePage(public *view, pt tree, base *template.Template) error {
-	if len(b.site.Access) == 0 {
-		return nil
-	}
-	if p, ok := b.bySlug[b.site.Subscribe]; ok && p.Frontmatter.Published {
-		return nil
-	}
-	tpl, err := templatesFor(base, public)
-	if err != nil {
-		return err
-	}
-	pv := PageView{
-		Frontmatter: page.Frontmatter{Title: "Members only", Published: true},
-		Slug:        b.site.Subscribe,
-		URL:         pt.data.Subscribe,
-		Content:     template.HTML(defaultSubscribe),
-	}
-	pd := pageData{b.site, pv, pt.data.Nav, pt.data.Tags, nil, b.site.Access, pt.data.Subscribe}
-	return execTo(tpl, "page", filepath.Join(b.tmp, b.site.Subscribe+".html"), pd)
 }

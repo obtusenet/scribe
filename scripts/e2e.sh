@@ -237,14 +237,23 @@ done
 pass "git history records every action"
 
 # --- members pages -----------------------------------------------------------
-# Two levels, vip including basic.  A page follows its access: into each
-# level that can read it, out of the levels that no longer can, and to
-# the root once public.
+# Two levels, vip including basic, and membership on.  A page follows its
+# access: into each level that can read it, out of the levels that no
+# longer can, and to the root once public.  The pages membership names
+# are published first: the build needs them.
+for slug in signin signout account subscribe; do
+	curl -sf -X POST -H "$UH" -H "$JH" -d "{\"title\":\"$slug\"}" "$API/pages" >/dev/null ||
+		fail "creating the $slug page"
+	curl -sf -X POST -H "$UH" "$API/pages/$slug/publish" | grep -q '"published":true' ||
+		fail "publishing the $slug page"
+done
 cat >> "$CONTENT/site.yaml" <<'YAML'
 access:
   - name: basic
   - name: vip
     includes: [basic]
+membership:
+  enabled: true
 YAML
 etag=$(curl -sf -X POST -H "$UH" -H "$JH" -d '{"title":"Members E2E"}' "$API/pages" |
 	sed -n 's/.*"etag":"\([0-9a-f]*\)".*/\1/p')
@@ -287,6 +296,18 @@ code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "$UH" "$API/pages/membe
 [ "$code" = 400 ] || fail "publishing a level the site lacks: $code, want 400"
 [ -f "$OUT/members-e2e.html" ] || fail "a refused publish changed the site"
 pass "a level the site does not have is refused, and the site is left alone"
+code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "$UH" "$API/pages/subscribe/unpublish")
+[ "$code" = 409 ] || fail "unpublishing the subscribe page while membership is on: $code, want 409"
+[ -f "$OUT/subscribe.html" ] || fail "a refused unpublish changed the site"
+pass "a page membership names stays on the site while membership is on"
+# Membership off: the pages for members are not built.
+save_access '["basic"]'
+sed -i.bak 's/^  enabled: true$/  enabled: false/' "$CONTENT/site.yaml" && rm -f "$CONTENT/site.yaml.bak"
+publish_members
+[ ! -e "$OUT/basic" ] && [ ! -e "$OUT/vip" ] && [ ! -f "$OUT/members-e2e.html" ] ||
+	fail "membership off, and the site has a page for members: $(ls "$OUT")"
+pass "membership off: a page for members is built nowhere"
+save_access null
 
 # --- flags -----------------------------------------------------------------
 # A "#name" in tags is a flag: it is saved under flags, normalized, and

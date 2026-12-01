@@ -248,6 +248,18 @@ asking signet whether the session has the level.
 - **A redirect to the subscribe page.**  A reader without the level is
   sent to a page the site publishes, which can say how to join.  The
   web server sends it, since only it knows the answer.
+- **One switch, `membership: enabled`.**  A site with levels says
+  whether they are in use; off, the members pages are built nowhere
+  rather than anywhere by default, so turning members off can never put
+  their pages on the public site.  A site with levels and no
+  `membership` section does not build: the choice is written down.
+- **The pages members are sent to are the site's own** (sign in, sign
+  out, their account, subscribe, a license), named by slug in
+  `membership` and written in the editor like any page.  The builder
+  checks they are there, published and public, and writes none of its
+  own: a page it made up could not say what the site needs to say.
+  The member service that will stand behind them is described in
+  `scribe-membership(7)` as it is built.
 - **No feed or sitemap per level.**  Feed readers and crawlers do not
   sign in.
 - **Facts, not policy, for add-ons.**  Hooks are told the levels a page

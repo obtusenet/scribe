@@ -21,6 +21,8 @@ access:
   - name: vip
     label: VIP
     includes: [advanced]
+membership:
+  enabled: true
 `
 
 func names(ls []Level) string {
@@ -50,8 +52,8 @@ func TestLoadLevels(t *testing.T) {
 	if vip.Dir != "vip" {
 		t.Errorf("vip = %+v", vip)
 	}
-	if s.Subscribe != DefaultSubscribe {
-		t.Errorf("Subscribe = %q, want the default", s.Subscribe)
+	if s.SubscribeSlug() != DefaultSubscribe {
+		t.Errorf("SubscribeSlug = %q, want the default", s.SubscribeSlug())
 	}
 }
 
@@ -63,16 +65,6 @@ func TestLoadNoLevels(t *testing.T) {
 	}
 	if len(s.Access) != 0 || len(s.Reach([]string{"basic"})) != 0 {
 		t.Errorf("Access = %+v", s.Access)
-	}
-}
-
-func TestLoadSubscribe(t *testing.T) {
-	s, err := Load(writeSite(t, levelsSite+"subscribe: join-us\n"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if s.Subscribe != "join-us" {
-		t.Errorf("Subscribe = %q", s.Subscribe)
 	}
 }
 
@@ -104,8 +96,8 @@ func TestLoadLevelErrors(t *testing.T) {
 			"circle"},
 		"not a mapping": {
 			"access:\n  - basic\n", "cannot unmarshal"},
-		"bad subscribe": {
-			"subscribe: Join Us\n", "not a page slug"},
+		"the old subscribe key": {
+			"subscribe: join\n", "moved into the membership section"},
 	}
 	for name, c := range cases {
 		_, err := Load(writeSite(t, head+c.yaml))
@@ -137,7 +129,7 @@ func TestLoadWarnsOfUnknownKeys(t *testing.T) {
 		t.Errorf("warnings = %q, want 3", s.Warnings)
 	}
 
-	s, err = Load(writeSite(t, "title: T\nbase_url: https://x.test\naccess:\n  - name: a\n  - name: b\n    include: [a]\n"))
+	s, err = Load(writeSite(t, "title: T\nbase_url: https://x.test\naccess:\n  - name: a\n  - name: b\n    include: [a]\nmembership:\n  enabled: true\n"))
 	if err != nil {
 		t.Fatalf("Load with a misspelt key in a level: %v", err)
 	}
@@ -205,26 +197,28 @@ func TestCheckAccess(t *testing.T) {
 	}
 }
 
-func TestRenameSubscribeSlug(t *testing.T) {
-	dir := writeSite(t, "title: T\n# the page for readers without the level\nsubscribe: join # ours\nnav:\n  - join\n")
-	changed, err := RenameSubscribeSlug(dir, "join", "members")
+func TestRenameMemberSlug(t *testing.T) {
+	dir := writeSite(t, "title: T\n# the pages members are sent to\nmembership:\n  enabled: true\n"+
+		"  # readers without the level\n  subscribe: join # ours\n  signin: \"join\"\n  manage: me\nnav:\n  - join\nother:\n  subscribe: join\n")
+	changed, err := RenameMemberSlug(dir, "join", "members")
 	if err != nil || !changed {
 		t.Fatalf("changed = %v, err = %v", changed, err)
 	}
 	b, _ := os.ReadFile(filepath.Join(dir, "site.yaml"))
 	got := string(b)
-	if !strings.Contains(got, "subscribe: members # ours\n") {
-		t.Errorf("site.yaml:\n%s", got)
+	for _, want := range []string{"  subscribe: members # ours\n", "  signin: members\n", "  manage: me\n",
+		"# readers without the level", "# the pages members are sent to",
+		// The nav is RenameNavSlug's; another section's key of the same
+		// name is not membership's.
+		"  - join\n", "other:\n  subscribe: join\n"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("site.yaml lacks %q:\n%s", want, got)
+		}
 	}
-	// The nav is RenameNavSlug's; this leaves it alone, and the comment
-	// above the line too.
-	if !strings.Contains(got, "  - join\n") || !strings.Contains(got, "# the page for readers") {
-		t.Errorf("site.yaml:\n%s", got)
-	}
-	if changed, _ := RenameSubscribeSlug(dir, "other", "x"); changed {
+	if changed, _ := RenameMemberSlug(dir, "other", "x"); changed {
 		t.Error("renamed a page site.yaml does not name")
 	}
-	if changed, err := RenameSubscribeSlug(t.TempDir(), "a", "b"); changed || err != nil {
+	if changed, err := RenameMemberSlug(t.TempDir(), "a", "b"); changed || err != nil {
 		t.Errorf("no site.yaml: changed = %v, err = %v", changed, err)
 	}
 }

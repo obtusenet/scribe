@@ -66,7 +66,7 @@ func TestSaveRefusesBadAccess(t *testing.T) {
 	}
 }
 
-const levelsSite = "title: T\nbase_url: https://x.test\ntheme: basic\naccess:\n  - name: basic\n    label: Basic members\n  - name: vip\n    includes: [basic]\nsubscribe: join\n"
+const levelsSite = "title: T\nbase_url: https://x.test\ntheme: basic\naccess:\n  - name: basic\n    label: Basic members\n  - name: vip\n    includes: [basic]\nmembership:\n  enabled: true\n  subscribe: join\n  license: terms\n"
 
 func writeSiteYAML(t *testing.T, dir, body string) {
 	t.Helper()
@@ -99,6 +99,16 @@ func TestSiteLevels(t *testing.T) {
 	if len(levels) != 2 || out["subscribe"] != "join" {
 		t.Fatalf("site = %v", out)
 	}
+	m, _ := out["membership"].(map[string]any)
+	pages, _ := m["pages"].([]any)
+	var roles []string
+	for _, p := range pages {
+		pm, _ := p.(map[string]any)
+		roles = append(roles, str(pm["role"])+"="+str(pm["slug"]))
+	}
+	if m["enabled"] != true || strings.Join(roles, " ") != "signin=signin signout=signout manage=account subscribe=join license=terms" {
+		t.Errorf("membership = %v", m)
+	}
 	basic, _ := levels[0].(map[string]any)
 	vip, _ := levels[1].(map[string]any)
 	if basic["name"] != "basic" || basic["label"] != "Basic members" || basic["dir"] != "basic" {
@@ -108,11 +118,15 @@ func TestSiteLevels(t *testing.T) {
 		t.Errorf("vip = %v", vip)
 	}
 
-	// No levels: an empty list, and the default subscribe slug.
+	// No levels: an empty list, no subscribe page, membership off.
 	writeSiteYAML(t, repo.Dir(), "title: T\nbase_url: https://x.test\n")
 	_, out = doMap(t, ts, "GET", "/api/site", nil, "")
-	if l, ok := out["levels"].([]any); !ok || len(l) != 0 || out["subscribe"] != "subscribe" {
+	m, _ = out["membership"].(map[string]any)
+	if l, ok := out["levels"].([]any); !ok || len(l) != 0 || out["subscribe"] != "" || m["enabled"] != false {
 		t.Errorf("no levels: %v", out)
+	}
+	if p, ok := m["pages"].([]any); !ok || len(p) != 0 {
+		t.Errorf("no levels: membership pages %v", m["pages"])
 	}
 
 	// A site.yaml that does not load says why.
@@ -151,19 +165,21 @@ func TestListCarriesAccess(t *testing.T) {
 }
 
 // A publish refuses a level the site does not have, and a members page
-// as the subscribe page, before anything is published: the build would
-// fail after it.
+// as one of the pages membership names, before anything is published:
+// the build would fail after it.
 func TestPublishChecksAccess(t *testing.T) {
 	ts, repo := newTestServer(t)
 	writeSiteYAML(t, repo.Dir(), levelsSite)
 	savePage(t, ts, "Gold", "gold", []string{"gold"})
 	savePage(t, ts, "Join", "join", []string{"basic"})
+	savePage(t, ts, "Terms", "terms", []string{"vip"})
 	savePage(t, ts, "Members", "members", []string{"basic"})
 	savePage(t, ts, "Open", "open", nil)
 
 	for slug, want := range map[string]string{
-		"gold": `"gold", which is not a level`,
-		"join": "subscribe page",
+		"gold":  `"gold", which is not a level`,
+		"join":  "the subscribe page (site.yaml membership)",
+		"terms": "the license page (site.yaml membership)",
 	} {
 		code, out := doMap(t, ts, "POST", "/api/pages/"+slug+"/publish", nil, "")
 		if code != http.StatusBadRequest || !strings.Contains(str(out["error"]), want) {
@@ -189,5 +205,33 @@ func TestPublishChecksAccess(t *testing.T) {
 	savePage(t, ts, "Third", "third", []string{"basic"})
 	if code, out := doMap(t, ts, "POST", "/api/pages/third/publish", nil, ""); code != 500 || !strings.Contains(str(out["error"]), "base_url") {
 		t.Errorf("publish a members page with a broken site.yaml: %d %v", code, out)
+	}
+}
+
+// A page membership names cannot be unpublished or deleted while
+// membership is on: every later build would stop.  With membership off
+// it is a page like any other.
+func TestMemberPagesStayOnTheSite(t *testing.T) {
+	ts, repo := newTestServer(t)
+	writeSiteYAML(t, repo.Dir(), levelsSite)
+	savePage(t, ts, "Join", "join", nil)
+	if code, out := doMap(t, ts, "POST", "/api/pages/join/publish", nil, ""); code != 200 {
+		t.Fatalf("publish join: %d %v", code, out)
+	}
+	if code, out := doMap(t, ts, "POST", "/api/pages/join/unpublish", nil, ""); code != http.StatusConflict ||
+		!strings.Contains(str(out["error"]), "subscribe page (site.yaml membership)") {
+		t.Errorf("unpublish join: %d %v", code, out)
+	}
+	if code, out := doMap(t, ts, "DELETE", "/api/pages/join", nil, ""); code != http.StatusConflict ||
+		!strings.Contains(str(out["error"]), "before this one is deleted") {
+		t.Errorf("delete join: %d %v", code, out)
+	}
+	if _, err := os.Stat(filepath.Join(repo.Dir(), "pages", "join.md")); err != nil {
+		t.Errorf("join is not live: %v", err)
+	}
+
+	writeSiteYAML(t, repo.Dir(), strings.Replace(levelsSite, "enabled: true", "enabled: false", 1))
+	if code, out := doMap(t, ts, "POST", "/api/pages/join/unpublish", nil, ""); code != 200 {
+		t.Errorf("unpublish join with membership off: %d %v", code, out)
 	}
 }

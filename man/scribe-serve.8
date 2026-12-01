@@ -200,7 +200,9 @@ level that includes it, directly or through another.
 Signet answers 200 and the file is served; 401, not signed in, and the
 visitor is sent to signet's login page, which sends them back; 403,
 signed in without the level, and the visitor is sent to the subscribe
-page with a 302.
+page
+.Pq Cm membership: subscribe No in Pa site.yaml
+with a 302.
 .It
 The check's query is written in the proxy's configuration: the
 visitor's own query string never reaches it.

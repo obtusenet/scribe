@@ -126,7 +126,7 @@ func (s *Server) hookEvent(r *http.Request, name, slug string, env map[string]st
 				e.Env["SCRIBE_URL"] = urls[0]
 				e.Env["SCRIBE_URLS"] = strings.Join(urls, " ")
 			}
-			if access != nil {
+			if access != nil && site.MembershipOn() {
 				e.Env["SCRIBE_REACH"] = strings.Join(config.LevelNames(site.Reach(access)), " ")
 			}
 		}
@@ -562,8 +562,8 @@ func (s *Server) handleTheme(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleSite answers what the editor needs of site.yaml: the membership
-// levels, which the page details offer as Access, and the subscribe
-// page's slug.  A site.yaml that does not load is a 500 carrying the
+// levels, which the page details offer as Access, the subscribe page's
+// slug, and whether membership is on with the pages it names.  A site.yaml that does not load is a 500 carrying the
 // reason, as for the theme: the site will not build either.
 func (s *Server) handleSite(w http.ResponseWriter, r *http.Request) {
 	site, err := config.Load(s.repo.Dir())
@@ -575,7 +575,17 @@ func (s *Server) handleSite(w http.ResponseWriter, r *http.Request) {
 	if levels == nil {
 		levels = []config.Level{}
 	}
-	writeJSON(w, 200, map[string]any{"levels": levels, "subscribe": site.Subscribe, "video": site.Videos()})
+	pages := []config.MemberPage{}
+	pages = append(pages, site.MemberPages()...)
+	writeJSON(w, 200, map[string]any{
+		"levels":    levels,
+		"subscribe": site.SubscribeSlug(),
+		"membership": map[string]any{
+			"enabled": site.MembershipOn(),
+			"pages":   pages,
+		},
+		"video": site.Videos(),
+	})
 }
 
 // handleServerVersion reports the version of the server, which the
@@ -988,6 +998,10 @@ func (s *Server) handleDelete(w http.ResponseWriter, r *http.Request) {
 		s.forbid(w, r, "the page is on the site: deleting it takes it off, which a publisher must do")
 		return
 	}
+	if msg := s.memberPageInUse(slug, "deleted"); msg != "" {
+		writeErr(w, 409, msg)
+		return
+	}
 	if err := s.repo.Delete(slug, userFrom(r)); err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
 			writeErr(w, 404, "no such page")
@@ -1096,10 +1110,25 @@ func (s *Server) accessProblem(slug string, access []string) (string, int) {
 	if err := site.CheckAccess(access); err != nil {
 		return err.Error(), 400
 	}
-	if slug == site.Subscribe && len(site.Access) > 0 {
-		return "this is the subscribe page (site.yaml subscribe), which readers without a level are sent to: it must be public", 400
+	if role := site.MemberPageRole(slug); role != "" {
+		return "this is the " + role + " page (site.yaml membership), which readers who are not signed in are sent to: it must be public", 400
 	}
 	return "", 0
+}
+
+// memberPageInUse says why a page membership names may not be taken
+// off the site (done: "deleted", "unpublished"), or "" when it may: the
+// build needs it while membership is on.  A site.yaml that does not
+// load is left to the build to report.
+func (s *Server) memberPageInUse(slug, done string) string {
+	site, err := config.Load(s.repo.Dir())
+	if err != nil {
+		return ""
+	}
+	if role := site.MemberPageRole(slug); role != "" {
+		return "this is the " + role + " page (site.yaml membership), which the site needs while membership is on: name another page there before this one is " + done
+	}
+	return ""
 }
 
 func (s *Server) handleSetPublished(want bool) http.HandlerFunc {
@@ -1134,6 +1163,12 @@ func (s *Server) handleSetPublished(want bool) http.HandlerFunc {
 				return
 			} else if other != "" {
 				writeErr(w, 409, fmt.Sprintf("page %s has the same id as this one; give one of them a new id by hand", other))
+				return
+			}
+		}
+		if !want {
+			if msg := s.memberPageInUse(slug, "unpublished"); msg != "" {
+				writeErr(w, 409, msg)
 				return
 			}
 		}

@@ -3,6 +3,7 @@
 man/scribe.1
 man/scribe-content.5
 man/scribe-themes.5
+man/scribe-membership.7
 man/scribe-api.8
 man/scribe-build.8
 man/scribe-hooks.8

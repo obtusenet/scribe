@@ -158,6 +158,8 @@ do-install:
 	${INSTALL_MAN} ${WRKSRC}/man/scribe.1 ${PREFIX}/man/man1
 	${INSTALL_MAN} ${WRKSRC}/man/scribe-content.5 ${PREFIX}/man/man5
 	${INSTALL_MAN} ${WRKSRC}/man/scribe-themes.5 ${PREFIX}/man/man5
+	${INSTALL_MAN_DIR} ${PREFIX}/man/man7
+	${INSTALL_MAN} ${WRKSRC}/man/scribe-membership.7 ${PREFIX}/man/man7
 	${INSTALL_MAN} ${WRKSRC}/man/scribe-api.8 ${PREFIX}/man/man8
 	${INSTALL_MAN} ${WRKSRC}/man/scribe-build.8 ${PREFIX}/man/man8
 	${INSTALL_MAN} ${WRKSRC}/man/scribe-hooks.8 ${PREFIX}/man/man8

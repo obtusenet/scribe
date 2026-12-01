@@ -148,7 +148,9 @@ of the levels it reaches,
 .Pa /<dir>/<slug>.html ,
 which is the one to give a reader, since the web server lets every
 higher level in to it.
-Not set for a members page whose levels the site does not have.
+Not set for a members page whose levels the site does not have, or
+while membership is off, when it is not built
+.Pq Xr scribe-membership 7 .
 .It Ev SCRIBE_URLS
 Every address the page has, separated by spaces: the public one, or
 one in each level it reaches, in the order of
@@ -170,7 +172,7 @@ which
 .Li vip
 includes, reaches
 .Dq basic vip .
-Not set for a public page.
+Not set for a public page, or while membership is off.
 .It Ev SCRIBE_LEVELS
 For
 .Pa post-build ,
@@ -181,7 +183,7 @@ directory under
 .Ev SCRIBE_OUT
 without reading
 .Pa site.yaml .
-Not set for a site with none.
+Not set for a site with none, or while membership is off.
 .It Ev SCRIBE_WAS
 For the publish and unpublish events, the page's state before:
 .Li draft

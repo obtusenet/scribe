@@ -62,7 +62,7 @@ post-build:
 post-install:
 	${MKDIR} ${STAGEDIR}${PREFIX}/etc/scribe ${STAGEDIR}${PREFIX}/www/scribe
 	${INSTALL_DATA} ${WRKDIR}/scribe.yaml ${STAGEDIR}${PREFIX}/etc/scribe/scribe.yaml.sample
-.for s in 1 5 8
+.for s in 1 5 7 8
 	${INSTALL_MAN} ${WRKSRC}/man/*.${s} ${STAGEDIR}${PREFIX}/share/man/man${s}
 .endfor
 

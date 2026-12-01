@@ -21,9 +21,16 @@ func levelsSampleSite(t *testing.T, name, src string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	site = append(site, []byte("access:\n  - name: basic\n    label: Basic members\n  - name: vip\n    label: VIP\n    includes: [basic]\n")...)
+	site = append(site, []byte("access:\n  - name: basic\n    label: Basic members\n  - name: vip\n    label: VIP\n    includes: [basic]\nmembership:\n  enabled: true\n")...)
 	if err := os.WriteFile(filepath.Join(dir, "site.yaml"), site, 0o644); err != nil {
 		t.Fatal(err)
+	}
+	// The pages membership names (scribe-membership(7)).
+	for slug, title := range map[string]string{"signin": "Sign in", "signout": "Sign out", "account": "Your account", "subscribe": "Join"} {
+		page := "---\ntitle: " + title + "\npublished: true\ndate: 2026-01-01T00:00:00Z\nupdated: 2026-01-01T00:00:00Z\n---\n\n" + title + ".\n"
+		if err := os.WriteFile(filepath.Join(dir, "pages", slug+".md"), []byte(page), 0o644); err != nil {
+			t.Fatal(err)
+		}
 	}
 	p := filepath.Join(dir, "pages", "harbour-survey.md")
 	survey, err := os.ReadFile(p)

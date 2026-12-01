@@ -16,9 +16,20 @@ export interface Level {
   includes?: string[]
 }
 
+/** A page site.yaml's membership section names, and what it is for. */
+export interface MemberPage {
+  role: string
+  slug: string
+}
+
 export interface SiteInfo {
   levels: Level[]
+  /** The subscribe page's slug; empty when membership is off. */
   subscribe: string
+  /** Whether membership is on (site.yaml membership: enabled), and the
+   * pages it names.  Absent from a server older than 0.26.0, which
+   * built the pages for members without a switch. */
+  membership?: { enabled: boolean; pages: MemberPage[] }
   /** The video providers site.yaml allows (video:); absent from an
    * older server, which shows none. */
   video?: string[]
@@ -78,6 +89,9 @@ export function reach(site: SiteInfo | null, names: string[]): Level[] {
 /** What to say beside the boxes: who can read the page. */
 export function accessHint(site: SiteInfo | null, names: string[]): string {
   if (names.length === 0) return 'Public: anyone can read this page.'
+  if (site?.membership && !site.membership.enabled) {
+    return 'Membership is off (site.yaml membership: enabled), so this page is not put on the site.'
+  }
   const also = reach(site, names).filter((l) => !names.includes(l.name))
   if (also.length === 0) return ''
   return 'Also readable by: ' + also.map((l) => l.label || l.name).join(', ') + '.'

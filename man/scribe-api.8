@@ -76,9 +76,11 @@ as the build would give it
 .It GET Pa /api/site
 What the editor needs of
 .Pa site.yaml :
-the membership levels, which it offers as Access, and the subscribe
-page's slug:
-.Cm {"levels": [{"name", "label", "dir", "includes"}], "subscribe", "video"} ;
+the membership levels, which it offers as Access, the subscribe page's
+slug (empty when membership is off), and whether membership is on,
+with the pages it names
+.Pq Xr scribe-membership 7 :
+.Cm {"levels": [{"name", "label", "dir", "includes", "paid"}], "subscribe", "membership": {"enabled", "pages": [{"role", "slug"}]}, "video"} ;
 .Cm video
 is the video providers the site allows, which the editor's
 .Sy Video
@@ -157,6 +159,12 @@ fill the history with commits.
 .It DELETE Pa /api/pages/<slug>
 Remove a page and its assets.
 A page that was on the site is taken off it: the site is rebuilt.
+A page
+.Pa site.yaml Ns 's
+.Cm membership
+names, while membership is on, is refused with
+.Dq 409 Conflict ,
+since the build needs it; the same for unpublishing it.
 The answer is
 .Cm {"ok": true} ,
 with a
@@ -177,8 +185,10 @@ A page whose
 .Cm access
 names a level
 .Pa site.yaml
-does not have, or a members page that is the subscribe page, is
-refused with
+does not have, or a members page that is one of the pages
+.Pa site.yaml Ns 's
+.Cm membership
+names, is refused with
 .Dq 400 Bad Request ,
 saying why, before anything is published: the build would fail on it.
 A members page is checked against

@@ -1,0 +1,134 @@
+// Copyright (c) 2026 Obtuse Networking LLC
+// SPDX-License-Identifier: MIT
+
+package config
+
+import (
+	"strings"
+	"testing"
+)
+
+const oneLevel = "title: T\nbase_url: https://x.test\naccess:\n  - name: basic\n"
+
+// Membership on: the pages it names, with their defaults, and the
+// service's address.
+func TestMembershipDefaults(t *testing.T) {
+	s, err := Load(writeSite(t, oneLevel+"membership:\n  enabled: true\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !s.MembershipOn() {
+		t.Fatal("membership is off")
+	}
+	m := s.Membership
+	if m.Service != "/membership" || m.Signin != "signin" || m.Signout != "signout" ||
+		m.Manage != "account" || m.Subscribe != "subscribe" || m.License != "" {
+		t.Errorf("membership = %+v", m)
+	}
+	var roles []string
+	for _, p := range s.MemberPages() {
+		roles = append(roles, p.Role+"="+p.Slug)
+	}
+	if got := strings.Join(roles, " "); got != "signin=signin signout=signout manage=account subscribe=subscribe" {
+		t.Errorf("MemberPages = %s", got)
+	}
+	if len(s.Warnings) != 0 {
+		t.Errorf("warnings: %q", s.Warnings)
+	}
+}
+
+func TestMembershipNamedPages(t *testing.T) {
+	s, err := Load(writeSite(t, oneLevel+"membership:\n  enabled: true\n  service: /api/members\n"+
+		"  signin: join\n  signout: join\n  manage: me\n  subscribe: upgrade\n  license: terms\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.MemberPageRole("terms") != "license" || s.MemberPageRole("join") != "signin" ||
+		s.MemberPageRole("upgrade") != "subscribe" || s.MemberPageRole("hello") != "" {
+		t.Errorf("roles: terms %q, join %q, upgrade %q, hello %q", s.MemberPageRole("terms"),
+			s.MemberPageRole("join"), s.MemberPageRole("upgrade"), s.MemberPageRole("hello"))
+	}
+	if s.Membership.Service != "/api/members" || s.SubscribeSlug() != "upgrade" {
+		t.Errorf("membership = %+v", s.Membership)
+	}
+}
+
+// Off, by enabled: false or by leaving enabled out (with a warning):
+// the levels are still checked, but nothing of them is built, and the
+// hooks are told of none.
+func TestMembershipOff(t *testing.T) {
+	for name, body := range map[string]string{
+		"enabled: false": "membership:\n  enabled: false\n",
+		"no enabled":     "membership:\n  subscribe: join\n",
+	} {
+		s, err := Load(writeSite(t, oneLevel+body))
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if s.MembershipOn() || s.MemberPages() != nil || s.SubscribeSlug() != "" {
+			t.Errorf("%s: membership is on: %+v", name, s.Membership)
+		}
+		if s.LevelsEnv() != "" || s.PageURLs("p", []string{"basic"}) != nil {
+			t.Errorf("%s: levels %q, urls %q", name, s.LevelsEnv(), s.PageURLs("p", []string{"basic"}))
+		}
+		if got := s.PageURLs("p", nil); len(got) != 1 || got[0] != "https://x.test/p.html" {
+			t.Errorf("%s: a public page's address: %q", name, got)
+		}
+		warned := strings.Contains(strings.Join(s.Warnings, "\n"), "enabled is not given")
+		if warned != (name == "no enabled") {
+			t.Errorf("%s: warnings %q", name, s.Warnings)
+		}
+	}
+	// No levels and no membership: as before 0.26.0.
+	s, err := Load(writeSite(t, "title: T\nbase_url: https://x.test\n"))
+	if err != nil || s.MembershipOn() {
+		t.Errorf("a plain site: on %v, err %v", s.MembershipOn(), err)
+	}
+}
+
+func TestMembershipPaid(t *testing.T) {
+	s, err := Load(writeSite(t, "title: T\nbase_url: https://x.test\naccess:\n  - name: free\n"+
+		"  - name: gold\n    paid: yes\n  - name: silver\n    paid: true\nmembership:\n  enabled: true\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Access[0].Paid || !s.Access[1].Paid || !s.Access[2].Paid {
+		t.Errorf("paid: %+v", s.Access)
+	}
+}
+
+func TestMembershipErrors(t *testing.T) {
+	const head = "title: T\nbase_url: https://x.test\n"
+	cases := map[string]struct{ yaml, want string }{
+		"levels, no section": {
+			oneLevel[len(head):], "need a membership section"},
+		"on, no levels": {
+			"membership:\n  enabled: true\n", "declares no levels"},
+		"bad slug": {
+			oneLevel[len(head):] + "membership:\n  enabled: true\n  manage: My Account\n", `manage: "My Account" is not a page slug`},
+		"bad license": {
+			oneLevel[len(head):] + "membership:\n  enabled: false\n  license: ../terms\n", "license"},
+		"service not a path": {
+			oneLevel[len(head):] + "membership:\n  enabled: true\n  service: https://m.example.com/api\n", "path on the site's host"},
+		"service on another host": {
+			oneLevel[len(head):] + "membership:\n  enabled: true\n  service: //m.example.com/api\n", "path on the site's host"},
+		"service with dots": {
+			oneLevel[len(head):] + "membership:\n  enabled: true\n  service: /a/../b\n", "lowercase letters"},
+		"service in a level": {
+			oneLevel[len(head):] + "membership:\n  enabled: true\n  service: /basic/api\n", `the level "basic"`},
+		"service in assets": {
+			oneLevel[len(head):] + "membership:\n  enabled: true\n  service: /assets\n", "builder writes"},
+		"old subscribe": {
+			oneLevel[len(head):] + "subscribe: join\nmembership:\n  enabled: true\n", "membership: subscribe: join"},
+	}
+	for name, c := range cases {
+		_, err := Load(writeSite(t, head+c.yaml))
+		if err == nil {
+			t.Errorf("%s: loaded, want an error", name)
+			continue
+		}
+		if !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: error %q, want it to say %q", name, err, c.want)
+		}
+	}
+}

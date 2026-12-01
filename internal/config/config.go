@@ -30,9 +30,13 @@ type Site struct {
 	// Access is the site's membership levels, in the order the editor
 	// offers them (scribe-content(5)).  None: every page is public.
 	Access []Level `yaml:"access,omitempty"`
-	// Subscribe is the slug of the page a reader without a page's level
-	// is sent to by the web server.  DefaultSubscribe when not given.
-	Subscribe string `yaml:"subscribe,omitempty"`
+	// Membership is the switch for the site's members and the pages
+	// they are sent to (scribe-membership(7)).  Needed when Access
+	// declares levels.
+	Membership *Membership `yaml:"membership,omitempty"`
+	// OldSubscribe is the top-level subscribe key of scribe 0.24 and
+	// 0.25, read only to say where it moved (membership: subscribe).
+	OldSubscribe string `yaml:"subscribe,omitempty" json:"-"`
 	// Video names the video providers whose addresses, written as an
 	// image, become a player (scribe-content(5)).  Absent: every one of
 	// VideoProviders.  Empty: none, and such an address is a link.
@@ -96,6 +100,9 @@ func Load(contentDir string) (Site, error) {
 	if err := s.checkAccess(); err != nil {
 		return s, fmt.Errorf("config: site.yaml: %w", err)
 	}
+	if err := s.checkMembership(); err != nil {
+		return s, fmt.Errorf("config: site.yaml: %w", err)
+	}
 	s.checkVideo()
 	return s, nil
 }
@@ -134,11 +141,12 @@ func (s *Site) checkVideo() {
 	*s.Video = known
 }
 
-// RenameSubscribeSlug rewrites site.yaml's subscribe line when it names
-// the page being renamed, so a site's own subscribe page is not replaced
-// by the default one.  The rest of the file is left as it is.  It
-// reports whether the file changed.
-func RenameSubscribeSlug(contentDir, oldSlug, newSlug string) (bool, error) {
+// RenameMemberSlug rewrites the lines of site.yaml's membership section
+// that name the page being renamed (signin, signout, manage, subscribe,
+// license), so that the build still finds it.  The rest of the file,
+// comments included, is left as it is.  It reports whether the file
+// changed.
+func RenameMemberSlug(contentDir, oldSlug, newSlug string) (bool, error) {
 	path := filepath.Join(contentDir, "site.yaml")
 	b, err := os.ReadFile(path)
 	if err != nil {
@@ -149,11 +157,26 @@ func RenameSubscribeSlug(contentDir, oldSlug, newSlug string) (bool, error) {
 	}
 	lines := strings.Split(string(b), "\n")
 	changed := false
+	in := false
 	for i, line := range lines {
-		if !strings.HasPrefix(line, "subscribe:") {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
 			continue
 		}
-		value := strings.TrimSpace(strings.TrimPrefix(line, "subscribe:"))
+		// A top-level key starts or ends the section.
+		if !strings.HasPrefix(line, " ") && !strings.HasPrefix(line, "\t") {
+			key, _, _ := strings.Cut(trimmed, ":")
+			in = key == "membership"
+			continue
+		}
+		if !in {
+			continue
+		}
+		key, value, ok := strings.Cut(trimmed, ":")
+		if !ok || !memberSlugKeys[key] {
+			continue
+		}
+		value = strings.TrimSpace(value)
 		comment := ""
 		if j := strings.Index(value, "#"); j >= 0 {
 			comment = " " + value[j:]
@@ -162,7 +185,8 @@ func RenameSubscribeSlug(contentDir, oldSlug, newSlug string) (bool, error) {
 		if strings.Trim(value, `"'`) != oldSlug {
 			continue
 		}
-		lines[i] = "subscribe: " + newSlug + comment
+		indent := line[:len(line)-len(strings.TrimLeft(line, " \t"))]
+		lines[i] = indent + key + ": " + newSlug + comment
 		changed = true
 	}
 	if !changed {
@@ -173,6 +197,10 @@ func RenameSubscribeSlug(contentDir, oldSlug, newSlug string) (bool, error) {
 	}
 	return true, nil
 }
+
+// memberSlugKeys are the keys of the membership section that name a
+// page.
+var memberSlugKeys = map[string]bool{"signin": true, "signout": true, "manage": true, "subscribe": true, "license": true}
 
 // RenameNavSlug rewrites a nav entry of site.yaml in place, so that a
 // renamed page stays in the navigation.  The rest of the file, comments

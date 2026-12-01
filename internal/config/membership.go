@@ -1,0 +1,175 @@
+// Copyright (c) 2026 Obtuse Networking LLC
+// SPDX-License-Identifier: MIT
+
+package config
+
+import (
+	"errors"
+	"fmt"
+	"strings"
+
+	"github.com/obtusenet/scribe/internal/page"
+)
+
+// Membership is site.yaml's membership section (scribe-membership(7)):
+// the switch for the site's members, where the pages' script finds the
+// member service, and the pages a member is sent to.  Its pages are
+// ordinary pages of the site, named by slug; when membership is on, the
+// build checks that each is published and public.
+type Membership struct {
+	// Enabled is the switch.  Off (or not given): the member service is
+	// off, the pages for members are not built at all, and no mail goes
+	// out on publish.  A pointer, so a section without it can be warned
+	// of: it reads as off.
+	Enabled *bool `yaml:"enabled,omitempty" json:"-"`
+	// Service is the address, a path on the site's host, where the
+	// pages' script finds the member service.  DefaultService when not
+	// given.
+	Service string `yaml:"service,omitempty" json:"service"`
+	// Signin is the page that signs a member in, or lets a new reader
+	// create an account.
+	Signin string `yaml:"signin,omitempty" json:"signin"`
+	// Signout is the page that signs a member out.
+	Signout string `yaml:"signout,omitempty" json:"signout"`
+	// Manage is the member's own page: their level, mail, and the
+	// add-ons' settings.
+	Manage string `yaml:"manage,omitempty" json:"manage"`
+	// Subscribe is the page a reader without a page's level is sent to
+	// by the web server.
+	Subscribe string `yaml:"subscribe,omitempty" json:"subscribe"`
+	// License is the agreement a member accepts, each time it changes.
+	// Empty: there is none.
+	License string `yaml:"license,omitempty" json:"license,omitempty"`
+}
+
+// The pages membership names when site.yaml does not.
+const (
+	DefaultService = "/membership"
+	DefaultSignin  = "signin"
+	DefaultSignout = "signout"
+	DefaultManage  = "account"
+	// DefaultSubscribe is the subscribe page's slug.
+	DefaultSubscribe = "subscribe"
+)
+
+// MembershipOn reports whether the site has members: a membership
+// section with enabled: true.
+func (s Site) MembershipOn() bool {
+	return s.Membership != nil && s.Membership.Enabled != nil && *s.Membership.Enabled
+}
+
+// MemberPage is a page the membership section names, and what it is
+// for.
+type MemberPage struct {
+	Role string `json:"role"` // the key of site.yaml: signin, signout, manage, subscribe, license
+	Slug string `json:"slug"`
+}
+
+// MemberPages answers the pages membership names, license last and only
+// when given; nil when membership is off.
+func (s Site) MemberPages() []MemberPage {
+	if !s.MembershipOn() {
+		return nil
+	}
+	m := s.Membership
+	out := []MemberPage{
+		{"signin", m.Signin}, {"signout", m.Signout}, {"manage", m.Manage}, {"subscribe", m.Subscribe},
+	}
+	if m.License != "" {
+		out = append(out, MemberPage{"license", m.License})
+	}
+	return out
+}
+
+// MemberPageRole answers what the page of that slug is for, when
+// membership is on and names it ("" otherwise).  A page may be named
+// twice (one page to sign in and out); the first role is answered.
+func (s Site) MemberPageRole(slug string) string {
+	for _, p := range s.MemberPages() {
+		if p.Slug == slug {
+			return p.Role
+		}
+	}
+	return ""
+}
+
+// checkMembership validates the membership section and fills its
+// defaults.  Called by Load after checkAccess, so the levels are known.
+func (s *Site) checkMembership() error {
+	if s.OldSubscribe != "" {
+		return errors.New("subscribe: moved into the membership section in scribe 0.26.0: write it as membership: subscribe: " +
+			s.OldSubscribe + " (scribe-membership(7))")
+	}
+	if s.Membership == nil {
+		if len(s.Access) > 0 {
+			return errors.New("access: the levels need a membership section: membership: enabled: true to build the pages for members, or enabled: false to leave them off the site (scribe-membership(7))")
+		}
+		return nil
+	}
+	m := s.Membership
+	if m.Enabled == nil {
+		s.Warnings = append(s.Warnings, "site.yaml: membership: enabled is not given, so membership is off: the pages for members are not built")
+	}
+	for _, f := range []struct {
+		key  string
+		v    *string
+		def  string
+		need bool
+	}{
+		{"signin", &m.Signin, DefaultSignin, true},
+		{"signout", &m.Signout, DefaultSignout, true},
+		{"manage", &m.Manage, DefaultManage, true},
+		{"subscribe", &m.Subscribe, DefaultSubscribe, true},
+		{"license", &m.License, "", false},
+	} {
+		if *f.v == "" {
+			*f.v = f.def
+		}
+		if *f.v != "" && !page.ValidSlug(*f.v) {
+			return fmt.Errorf("membership: %s: %q is not a page slug", f.key, *f.v)
+		}
+	}
+	if m.Service == "" {
+		m.Service = DefaultService
+	}
+	if err := s.checkService(m.Service); err != nil {
+		return fmt.Errorf("membership: service: %w", err)
+	}
+	if s.MembershipOn() && len(s.Access) == 0 {
+		return errors.New("membership: enabled, but access declares no levels: a member has one (scribe-membership(7))")
+	}
+	return nil
+}
+
+// checkService checks the service's address: a path on the site's own
+// host, so the member's cookie goes with the script's requests, whose
+// first directory is not one the builder writes.
+func (s Site) checkService(p string) error {
+	if !strings.HasPrefix(p, "/") || strings.HasPrefix(p, "//") {
+		return fmt.Errorf("%q must be a path on the site's host, starting with /", p)
+	}
+	for _, seg := range strings.Split(strings.Trim(p, "/"), "/") {
+		if !page.ValidSlug(seg) {
+			return fmt.Errorf("%q: each part of the path is lowercase letters, digits and dashes", p)
+		}
+	}
+	first, _, _ := strings.Cut(strings.Trim(p, "/"), "/")
+	if reservedDirs[first] {
+		return fmt.Errorf("%q is under /%s/, which the builder writes", p, first)
+	}
+	for _, l := range s.Access {
+		if l.Dir == first {
+			return fmt.Errorf("%q is under /%s/, the directory of the level %q", p, first, l.Name)
+		}
+	}
+	return nil
+}
+
+// SubscribeSlug answers the subscribe page's slug when membership is on,
+// else "".
+func (s Site) SubscribeSlug() string {
+	if !s.MembershipOn() {
+		return ""
+	}
+	return s.Membership.Subscribe
+}

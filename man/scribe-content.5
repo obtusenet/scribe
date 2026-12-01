@@ -177,7 +177,9 @@ access:
   - name: vip
     label: VIP
     includes: [basic]
-subscribe: join
+membership:
+  enabled: true
+  subscribe: join
 .Ed
 .Bl -tag -width Ds -compact
 .It Cm title
@@ -225,6 +227,9 @@ A page that names a level in its own
 is written into the level's directory of the site instead of its root,
 and the web server decides who may open the directory.
 Without levels every page is public.
+A site with levels needs a
+.Cm membership
+section.
 Each level has:
 .Bl -tag -width Ds -compact
 .It Cm name
@@ -257,18 +262,56 @@ a page for
 is written into all three directories.
 A name that is not a level, or levels that include each other in a
 circle, is an error.
+.It Cm paid
+Whether a member pays for the level:
+.Cm yes
+or
+.Cm no ,
+the default.
+Not acted on yet
+.Pq Xr scribe-membership 7 .
 .El
 .Pp
 A level's directory shares the root of the site with the theme's and
 the site's
 .Pa static
 files, so give it a name they do not use.
-.It Cm subscribe
-The slug of the page a reader without a page's level is sent to.
-The web server sends the reader there; scribe does not serve the site.
+.It Cm membership
+The switch for the site's members, and the pages they are sent to, by
+slug:
+.Bl -tag -width Ds -compact
+.It Cm enabled
+.Cm true
+builds the pages for members;
+.Cm false ,
+or not given, builds them nowhere.
+.It Cm service
+Where the pages' script finds the member service.
 Defaults to
+.Pa /membership .
+.It Cm signin , signout , manage , subscribe
+The pages to sign in or create an account, to sign out, for the
+member's own settings, and for a reader without a page's level.
+Default to
+.Cm signin ,
+.Cm signout ,
+.Cm account
+and
 .Cm subscribe .
-A page that is renamed takes this setting with it.
+.It Cm license
+The agreement a member accepts; none when not given.
+.El
+.Pp
+While membership is on, each of these pages must be published and
+public, or the build stops.
+A page that is renamed takes its line with it.
+Needed when
+.Cm access
+declares levels; see
+.Xr scribe-membership 7 .
+Before 0.26.0 the subscribe page was a top-level
+.Cm subscribe
+key, which is now an error naming its new place.
 .It Cm video
 The video providers whose videos a page may show
 .Pq see Sx Videos :
@@ -391,9 +434,12 @@ Only the assets that the published pages refer to are copied to the site.
 .Sh MEMBERS PAGES
 A site whose
 .Pa site.yaml
-declares levels has pages for members: a page whose
+declares levels, with
+.Cm membership
+on, has pages for members: a page whose
 .Cm access
 names a level.
+With membership off they are built nowhere.
 A public page is written once, at the root of the site.
 A members page is written into the directory of each level it reaches
 (its own levels, and every level that includes one of them), and never
@@ -431,15 +477,12 @@ A level has its own index and tag pages, and no feed or sitemap: feed
 readers and crawlers cannot sign in.
 .Pp
 The subscribe page is the page named by
-.Cm subscribe
+.Cm membership: subscribe
 in
-.Pa site.yaml .
-When no published page has that slug, the builder writes one through
-the theme's
-.Cm page
-template, saying the page is for members of another level; publishing
-a page of that slug replaces it.
-It must be public: a members page by that slug stops the build.
+.Pa site.yaml ,
+and like the other pages membership names it is the site's own, and
+must be published and public: one that is missing, unpublished or for
+members stops the build.
 .Pp
 Who may open a level's directory is the web server's to decide, not
 scribe's: scribe does not serve the site.
@@ -490,9 +533,10 @@ describes how a theme is made, the data its templates receive, and the
 themes that come with scribe.
 .Sh SEE ALSO
 .Xr scribe 1 ,
+.Xr scribe-themes 5 ,
+.Xr scribe-membership 7 ,
 .Xr scribe-api 8 ,
 .Xr scribe-build 8 ,
 .Xr scribe-hooks 8 ,
 .Xr scribe-init 8 ,
-.Xr scribe-serve 8 ,
-.Xr scribe-themes 5
+.Xr scribe-serve 8

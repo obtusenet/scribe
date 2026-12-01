@@ -157,10 +157,34 @@ func Run(contentDir, outDir string) error {
 			return fmt.Errorf("build: nav slug %q has no page", slug)
 		}
 	}
-	// The subscribe page is where the web server sends a reader who lacks
-	// a level, so a reader without one must be able to open it.
-	if p, ok := bySlug[site.Subscribe]; ok && len(site.Access) > 0 && p.Frontmatter.Access != nil {
-		return fmt.Errorf("build: pages/%s.md is the subscribe page (site.yaml subscribe), so it must be public: remove its access", p.Slug)
+	// The pages membership names are where the web server and the
+	// member service send readers, some of them not signed in: each must
+	// be there, published, for everyone.
+	for _, mp := range site.MemberPages() {
+		p, ok := bySlug[mp.Slug]
+		switch {
+		case !ok:
+			return fmt.Errorf("build: site.yaml membership: %s names %q, which has no page: write it, or name another (scribe-membership(7))", mp.Role, mp.Slug)
+		case !p.Frontmatter.Published:
+			return fmt.Errorf("build: pages/%s.md is the %s page (site.yaml membership), so it must be published", p.Slug, mp.Role)
+		case p.Frontmatter.Access != nil:
+			return fmt.Errorf("build: pages/%s.md is the %s page (site.yaml membership), so it must be public: remove its access", p.Slug, mp.Role)
+		}
+	}
+	// Membership off: the pages for members are not built at all, and
+	// the site has no levels to write.
+	if !site.MembershipOn() {
+		public := live[:0:0]
+		for _, p := range live {
+			if p.Frontmatter.Access == nil {
+				public = append(public, p)
+			}
+		}
+		if n := len(live) - len(public); n > 0 {
+			Warn("scribe: build: membership is off (site.yaml membership: enabled), so %d page(s) for members are not built", n)
+		}
+		live = public
+		site.Access = nil
 	}
 
 	tplHTML, err := loadHTMLTemplates(th.Templates())
@@ -215,10 +239,6 @@ func Run(contentDir, outDir string) error {
 		return err
 	}
 	if err := execTo(tplXML, "sitemap.xml.tmpl", filepath.Join(tmp, "sitemap.xml"), public.data); err != nil {
-		return err
-	}
-
-	if err := b.subscribePage(views[0], public, tplHTML); err != nil {
 		return err
 	}
 

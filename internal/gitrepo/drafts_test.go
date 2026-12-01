@@ -195,12 +195,11 @@ func TestDeleteRemovesBoth(t *testing.T) {
 	}
 }
 
-// Renaming the page site.yaml names as the subscribe page renames it
-// there too, in the same commit, so the site keeps its own page instead
-// of falling back to the default one.
+// Renaming a page site.yaml's membership section names renames it there
+// too, in the same commit, so the build still finds it.
 func TestRenameFollowsTheSubscribePage(t *testing.T) {
 	r := newRepo(t)
-	site := "title: T\noutput_dir: ../out\nsubscribe: join\n"
+	site := "title: T\noutput_dir: ../out\nmembership:\n  enabled: true\n  subscribe: join\n"
 	if err := os.WriteFile(filepath.Join(r.Dir(), "site.yaml"), []byte(site), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -212,7 +211,7 @@ func TestRenameFollowsTheSubscribePage(t *testing.T) {
 		t.Fatal(err)
 	}
 	b, _ := os.ReadFile(filepath.Join(r.Dir(), "site.yaml"))
-	if !strings.Contains(string(b), "subscribe: members\n") {
+	if !strings.Contains(string(b), "  subscribe: members\n") {
 		t.Errorf("site.yaml:\n%s", b)
 	}
 	if status := gitOut(t, r.Dir(), "status", "--porcelain"); strings.TrimSpace(status) != "" {

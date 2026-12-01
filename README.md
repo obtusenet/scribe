@@ -181,12 +181,25 @@ and `--config` names the file.  `scribe init` writes a
 | `access[].label` | the name | What the editor shows |
 | `access[].dir` | the name | The level's directory in the site; not `tags` or `assets`, and not a name the theme's or the site's `static/` uses |
 | `access[].includes` | none | The levels whose pages this level gets as well, followed through: `vip` including `advanced` including `basic` gets the `basic` pages too |
-| `subscribe` | `subscribe` | The slug of the page the web server sends a reader without the level to.  Follows a rename of the page |
+| `access[].paid` | `no` | Whether a member pays for the level.  Not acted on yet |
+| `membership` | none | Needed when `access` declares levels (`scribe-membership(7)`) |
+| `membership.enabled` | off | `true` builds the pages for members; `false`, or not given, builds them nowhere |
+| `membership.service` | `/membership` | Where the pages' script finds the member service: a path on the site's host |
+| `membership.signin` | `signin` | The page to sign in, or create an account |
+| `membership.signout` | `signout` | The page to sign out |
+| `membership.manage` | `account` | The member's own page: level, mail, add-ons' settings |
+| `membership.subscribe` | `subscribe` | The page the web server sends a reader without the level to |
+| `membership.license` | none | The agreement a member accepts; none when not given |
 | `video` | `[youtube, vimeo]` | The providers whose videos a page may show.  `[]` turns videos off |
 
 A key `site.yaml` does not have, at the top or inside a level, is
 ignored, and every build says so: `scribe build` on its standard error,
 `scribe serve` in its log, when it starts and on every build.
+
+The `membership` pages are slugs of the site's own pages.  While
+membership is on, each must be published and public: the build stops
+on one that is missing, and the editor refuses to unpublish or delete
+one.  Renaming one changes its line in `site.yaml`.
 
 ### The editor under a path
 
@@ -423,7 +436,8 @@ drafts/<slug>.md` shows the same commits.
 **The slug is the file name.**  It follows the title until you type in
 the slug field yourself.  Changing it renames the page in one commit:
 the file moves, its assets move with it, the references to them in the
-body are rewritten, and `site.yaml`'s `nav` and `subscribe` follow.
+body are rewritten, and `site.yaml`'s `nav` and `membership` pages
+follow.
 
 **Tags** are labels on a page, normalized like slugs (`Web Dev` becomes
 `web-dev`).  Each tag gets a page at `/tags/<tag>.html` when the theme
@@ -456,6 +470,14 @@ others: `vip` including `basic` gets the `basic` pages too.  A page
 whose `access` names a level is a members page; a page without one is
 public.  In the editor, **Access** in the page details sets it.
 
+`membership` in `site.yaml` is the switch: with `enabled: true` the
+members pages are built; off, they are built nowhere, and the editor
+says so beside **Access**.  It also names the pages members are sent
+to (sign in, sign out, their account, subscribe, and an optional
+license), which are pages of the site like any other.
+`scribe-membership(7)` describes the whole of it.  The member service,
+which will keep the members and their settings, is being built.
+
 The build writes a public page once, at the root, and a members page
 into the directory of every level that can read it, and never at the
 root:
@@ -464,7 +486,7 @@ root:
 site-out/
 ├── index.html, feed.xml, sitemap.xml, tags/   public pages only
 ├── <slug>.html, assets/<slug>/                a public page
-├── subscribe.html                             where the web server sends a reader without the level
+├── subscribe.html, signin.html, …             the membership pages, public
 └── basic/, vip/                               one per level: its index, tags, pages and their files
 ```
 
@@ -650,6 +672,20 @@ commit is in the service's log, as `api: <action> <slug>: ...`:
 
 ## Upgrading
 
+- **To 0.26.0 (membership):** a site with `access` levels needs a
+  `membership` section, and the top-level `subscribe` key moves into it;
+  both are errors naming the fix until then.  Add
+
+  ```yaml
+  membership:
+    enabled: true
+    subscribe: subscribe      # the old subscribe value
+  ```
+
+  and publish public pages for `signin`, `signout`, `account` and
+  `subscribe` (or name others in the section): the builder no longer
+  writes a subscribe page of its own, and the build stops while one is
+  missing.  `enabled: false` keeps the levels' pages off the site.
 - **To 0.25.2:** nothing to do; 0.25.1's test of the change below
   could fail on OpenBSD, and so could its package build.
 - **To 0.25.1 (faster builds):** a file the live site already has
@@ -718,6 +754,7 @@ man scribe             # the commands
 man scribe-serve       # the server, its configuration and the proxy
 man scribe-content     # the content repository and site.yaml
 man scribe-themes      # themes: how a site looks, and how to make one
+man scribe-membership  # members: the levels, membership and the web server
 man scribe-api         # the HTTP API
 man scribe-hooks       # the hook contract
 ```

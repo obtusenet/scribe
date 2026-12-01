@@ -504,9 +504,9 @@ func (r *Repo) writeAs(slug, newSlug string, data []byte, action, user string) e
 		if err != nil {
 			return err
 		}
-		// The subscribe page is named by slug too; renamed, the site
-		// would quietly fall back to the default one.
-		subChanged, err := config.RenameSubscribeSlug(r.dir, slug, newSlug)
+		// The membership pages are named by slug too; renamed, the build
+		// would stop on a page that is not there.
+		subChanged, err := config.RenameMemberSlug(r.dir, slug, newSlug)
 		if err != nil {
 			return err
 		}

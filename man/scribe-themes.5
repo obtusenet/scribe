@@ -321,7 +321,26 @@ Every level of the site, in the order
 declares them; empty for a site with none.
 .It .Subscribe
 The address of the subscribe page, where the web server sends a reader
-who lacks a page's level; empty for a site with no levels.
+who lacks a page's level; empty when membership is off
+.Pq Xr scribe-membership 7 .
+.It .Membership
+The addresses of the pages
+.Pa site.yaml Ns 's
+.Cm membership
+names, as
+.Pa /<slug>.html :
+.Va .Signin ,
+.Va .Signout ,
+.Va .Manage ,
+.Va .Subscribe ,
+and
+.Va .License
+(empty when there is none); and
+.Va .Service ,
+where a script finds the member service.
+Nil when membership is off, so
+.Ql {{with .Membership}}<a href="{{.Signin}}">Sign in</a>{{end}}
+shows the link only on a site with members.
 .El
 .Pp
 A site with levels is written as several trees: the public site at the
@@ -353,15 +372,15 @@ level, the same way:
 Which of these a template receives depends on the template:
 .Bl -tag -width "feed.xml.tmpl" -compact
 .It Cm index
-.Sq .Site .Pages .Nav .Tags .Level .Levels .Subscribe
+.Sq .Site .Pages .Nav .Tags .Level .Levels .Subscribe .Membership
 .It Cm page
-.Sq .Site .Page .Nav .Tags .Level .Levels .Subscribe
+.Sq .Site .Page .Nav .Tags .Level .Levels .Subscribe .Membership
 .It Cm tags
-.Sq .Site .Tag .Pages .Tags .Nav .Level .Levels .Subscribe
+.Sq .Site .Tag .Pages .Tags .Nav .Level .Levels .Subscribe .Membership
 .It Cm feed.xml.tmpl
 .Sq .Site .Items
 .It Cm sitemap.xml.tmpl
-.Sq .Site .Pages .Nav .Tags .Level .Levels .Subscribe
+.Sq .Site .Pages .Nav .Tags .Level .Levels .Subscribe .Membership
 .El
 .Pp
 A page, and every entry in
@@ -815,7 +834,8 @@ A template used a value it does not receive; see
 .El
 .Sh SEE ALSO
 .Xr scribe 1 ,
-.Xr scribe-build 8 ,
 .Xr scribe-content 5 ,
+.Xr scribe-membership 7 ,
+.Xr scribe-build 8 ,
 .Xr scribe-hooks 8 ,
 .Xr scribe-init 8

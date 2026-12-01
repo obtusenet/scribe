@@ -330,12 +330,15 @@ check() {
 }
 
 # publish slug title level: a page for that level, through the editor.
+# publish SLUG TITLE LEVEL: a page for LEVEL, or a public one for "public".
 publish() {
+	access=",\"access\":[\"$3\"]"
+	[ "$3" = public ] && access=
 	etag=$(curl -s -u "alice:$PASS" -H 'Content-Type: application/json' \
 		-d "{\"title\":\"$2\"}" "$editor/api/pages" | sed -n 's/.*"etag":"\([0-9a-f]*\)".*/\1/p')
-	is "the $3 page $1 is saved with its level" "$(code -u "alice:$PASS" -X PUT \
+	is "the $3 page $1 is saved" "$(code -u "alice:$PASS" -X PUT \
 		-H 'Content-Type: application/json' -H "If-Match: $etag" \
-		-d "{\"frontmatter\":{\"title\":\"$2\",\"access\":[\"$3\"]},\"body\":\"MEMBERS-$1\\n\"}" \
+		-d "{\"frontmatter\":{\"title\":\"$2\"$access},\"body\":\"MEMBERS-$1\\n\"}" \
 		"$editor/api/pages/$1")" 200
 	answer=$(curl -s -u "alice:$PASS" -X POST -H 'Content-Type: application/json' "$editor/api/pages/$1/publish" || true)
 	case $answer in
@@ -343,8 +346,10 @@ publish() {
 	*'"published":true'*) ok "the $3 page $1 is published" ;;
 	*) no "the $3 page $1 is published: $answer" ;;
 	esac
-	if [ -f "$D/$s/site-out/$3/$1.html" ]; then ok "and built into $3/"
-	else no "and built into $3/ ($(cd "$D/$s/site-out" && find . -name '*.html' | tr '\n' ' '))"
+	dir=$3/
+	[ "$3" = public ] && dir=
+	if [ -f "$D/$s/site-out/$dir$1.html" ]; then ok "and built into ${dir:-the site's root}"
+	else no "and built into ${dir:-the site's root} ($(cd "$D/$s/site-out" && find . -name '*.html' | tr '\n' ' '))"
 	fi
 }
 
@@ -363,11 +368,18 @@ levels_check() {
 	set -- $(ports "$s")
 	editor=http://127.0.0.1:$2
 	echo "--- $s levels ($OS): site ${members##*:}"
+	# The pages membership names, public, before membership is on.
+	publish signin Signin public
+	publish signout Signout public
+	publish account Account public
+	publish subscribe Subscribe public
 	cat >> "$D/$s/content/site.yaml" <<YAML
 access:
   - name: basic
   - name: vip
     includes: [basic]
+membership:
+  enabled: true
 YAML
 	publish club Club basic
 	publish gold Gold vip
