@@ -650,6 +650,8 @@ commit is in the service's log, as `api: <action> <slug>: ...`:
 
 ## Upgrading
 
+- **To 0.25.2:** nothing to do; 0.25.1's test of the change below
+  could fail on OpenBSD, and so could its package build.
 - **To 0.25.1 (faster builds):** a file the live site already has
   unchanged is hard-linked from it instead of copied, so a publish no
   longer copies every image again.  The first build after the upgrade

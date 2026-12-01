@@ -121,6 +121,14 @@ func TestOverridingALinkedFileLeavesTheLiveSiteAlone(t *testing.T) {
 func TestAnEditedSiteFileIsCopiedAgain(t *testing.T) {
 	content := draftRepo(t)
 	out := filepath.Join(t.TempDir(), "site")
+	// The source an hour old: a file's time moves only once per clock
+	// tick on some systems (OpenBSD), so an edit made just after the
+	// source was written could otherwise get the source's very time.
+	src := filepath.Join(content, "assets", "live", "aaaa-pic.png")
+	earlier := time.Now().Add(-time.Hour)
+	if err := os.Chtimes(src, earlier, earlier); err != nil {
+		t.Fatal(err)
+	}
 	if err := Run(content, out); err != nil {
 		t.Fatal(err)
 	}
