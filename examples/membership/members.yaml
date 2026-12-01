@@ -17,7 +17,7 @@ database: /var/db/scribe/db/members.db
 # editors'.
 signet:
   validate_url: http://127.0.0.1:9091/account/api/v1/validate
-  api_key_file: /etc/scribe/members-signet.key     # signet client-add's key, mode 0600
+  api_key_file: /etc/scribe/members-signet.key     # signet client-add's key, root:_scribe 0640
   cookie: member
 
 # Mail on publish (scribe-members mail-publish, run by the sample

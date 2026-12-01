@@ -74,7 +74,9 @@ with
 .Cm enabled : true .
 .It
 .Xr scribe-members 8 ,
-running as scribe's user with its own database:
+running as scribe's user with its own database, in a directory of its
+own that only scribe's user and group may enter
+.Pq Pa db/ , No mode 770 ;
 .Pa examples/membership/members.yaml
 is its configuration to start from;
 .Ql scribe-members check
