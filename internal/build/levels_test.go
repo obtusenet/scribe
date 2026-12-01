@@ -386,12 +386,18 @@ func TestBuildLevelsRefuses(t *testing.T) {
 		"members subscribe page": {
 			map[string]string{"pages/subscribe.md": levelPage("Join", "[basic]", "J.\n")},
 			"subscribe page (site.yaml membership), so it must be public"},
-		"unpublished signin page": {
-			map[string]string{"pages/signin.md": strings.Replace(memberPage("In"), "published: true", "published: false", 1)},
-			"signin page (site.yaml membership), so it must be published"},
-		"no manage page": {
-			map[string]string{"site.yaml": strings.Replace(levelsSiteYAML, "enabled: true", "enabled: true\n  manage: me", 1)},
-			`manage names "me", which has no page`},
+		// The license has no words of scribe's: its page must be there.
+		"unpublished license page": {
+			map[string]string{
+				"site.yaml":      strings.Replace(levelsSiteYAML, "enabled: true", "enabled: true\n  license: terms", 1),
+				"pages/terms.md": strings.Replace(memberPage("Terms"), "published: true", "published: false", 1)},
+			"license page (site.yaml membership), so it must be published"},
+		"no license page": {
+			map[string]string{"site.yaml": strings.Replace(levelsSiteYAML, "enabled: true", "enabled: true\n  license: terms", 1)},
+			`license names "terms", which has no page`},
+		"members signin page, unpublished or not": {
+			map[string]string{"pages/signin.md": levelPage("In", "[basic]", "I.\n")},
+			"signin page (site.yaml membership), so it must be public"},
 		"levels on a site without": {
 			map[string]string{"site.yaml": "title: T\nbase_url: https://x.test\ntheme: lv\n"},
 			"declares no levels"},
@@ -443,5 +449,80 @@ func TestBuildLevelsChangeLeavesNoCopy(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(out, "vip", "b1.html")); !os.IsNotExist(err) {
 		t.Errorf("vip/b1.html is still there")
+	}
+}
+
+// The pages membership names that the site has no published page for
+// are written with scribe's words; a page of the slug gives its own.
+// Without membership.html, the page template writes them.
+func TestBuildMembershipBuiltinPages(t *testing.T) {
+	dir := levelSite(t, map[string]string{
+		"site.yaml":        strings.Replace(levelsSiteYAML, "enabled: true", "enabled: true\n  register: false", 1),
+		"pages/signin.md":  strings.Replace(memberPage("In"), "published: true", "published: false", 1),
+		"pages/account.md": "",
+	})
+	out := filepath.Join(dir, "out")
+	if err := Run(dir, out); err != nil {
+		t.Fatal(err)
+	}
+	in := read(t, out, "signin.html")
+	if !strings.Contains(in, "<title>Sign in</title>") || !strings.Contains(in, "Accounts are made by the site") {
+		t.Errorf("signin.html, built in with register off:\n%s", in)
+	}
+	if acc := read(t, out, "account.html"); !strings.Contains(acc, "<title>Your account</title>") {
+		t.Errorf("account.html, built in:\n%s", acc)
+	}
+	if so := read(t, out, "signout.html"); !strings.Contains(so, "<title>Sign out</title>") || !strings.Contains(so, "<p>Sign out.</p>") {
+		t.Errorf("signout.html, the site's page:\n%s", so)
+	}
+	// In no list, the feed or the sitemap; the site's own pages are.
+	for _, f := range []string{"index.html", "feed.xml", "sitemap.xml"} {
+		body := read(t, out, f)
+		if strings.Contains(body, ">signin<") || strings.Contains(body, ">account<") {
+			t.Errorf("%s lists a built-in page:\n%s", f, body)
+		}
+		if !strings.Contains(body, ">signout<") {
+			t.Errorf("%s leaves out the site's signout page:\n%s", f, body)
+		}
+	}
+	// Only in the public tree.
+	for _, f := range listTree(t, out) {
+		if strings.Contains(f, "/signin.html") || strings.Contains(f, "/account.html") {
+			t.Errorf("a level has %s", f)
+		}
+	}
+}
+
+// membership.html writes the membership pages, built in or the site's,
+// with what the links need; every other page keeps its type.
+func TestBuildMembershipTemplate(t *testing.T) {
+	mt := `<title>{{.Page.Title}}</title>{{with .Membership}}<mp page="{{.Page}}" login="{{.Login}}" register="{{.Register}}" logout="{{.Logout}}" account="{{.Account}}" signin="{{.Signin}}">{{end}}<b>{{.Page.Builtin}}</b>
+{{.Page.Content}}`
+	dir := levelSite(t, map[string]string{
+		"themes/lv/templates/membership.html": mt,
+		"themes/lv/templates/page.html":       `<title>{{.Page.Title}}</title><kind>page</kind><mpage>{{with .Membership}}{{.Page}}{{end}}</mpage>`,
+		"pages/account.md":                    "",
+	})
+	out := filepath.Join(dir, "out")
+	if err := Run(dir, out); err != nil {
+		t.Fatal(err)
+	}
+	acc := read(t, out, "account.html")
+	want := `<mp page="manage" login="/account/login?referrer=%2Fsignin.html" register="/account/register" logout="/account/logout" account="/account/account" signin="/signin.html"><b>true</b>`
+	if !strings.Contains(acc, want) || !strings.Contains(acc, "Your membership: your level") {
+		t.Errorf("account.html, built in:\n%s\nwant %s", acc, want)
+	}
+	if in := read(t, out, "signin.html"); !strings.Contains(in, `<mp page="signin"`) || !strings.Contains(in, "<b>false</b>") ||
+		!strings.Contains(in, "<title>Sign in</title>") {
+		t.Errorf("signin.html, the site's page:\n%s", in)
+	}
+	if sub := read(t, out, "subscribe.html"); !strings.Contains(sub, `<mp page="subscribe"`) {
+		t.Errorf("subscribe.html:\n%s", sub)
+	}
+	if pub := read(t, out, "pub.html"); !strings.Contains(pub, "<kind>page</kind><mpage></mpage>") {
+		t.Errorf("pub.html:\n%s", pub)
+	}
+	if b1 := read(t, out, "basic/b1.html"); !strings.Contains(b1, "<kind>page</kind><mpage></mpage>") {
+		t.Errorf("basic/b1.html:\n%s", b1)
 	}
 }

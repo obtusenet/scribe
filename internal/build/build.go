@@ -56,6 +56,10 @@ type PageView struct {
 	// page, /<dir>/<slug>.html for a members page (scribe-themes(5)).
 	URL     string
 	Content template.HTML
+	// Builtin is true for a membership page the site has no page for:
+	// the title, description and Content are scribe's own words
+	// (scribe-membership(7), THE PAGES).
+	Builtin bool
 }
 
 // pageURL is the url function of the templates: a page's address as
@@ -158,18 +162,30 @@ func Run(contentDir, outDir string) error {
 		}
 	}
 	// The pages membership names are where the web server and the
-	// member service send readers, some of them not signed in: each must
-	// be there, published, for everyone.
+	// member service send readers, some of them not signed in: each is
+	// written, for everyone.  A published page of the slug gives the
+	// words; without one, scribe's own are used, except for the license,
+	// whose words are the agreement.
+	var builtin []config.MemberPage
+	written := map[string]bool{}
 	for _, mp := range site.MemberPages() {
 		p, ok := bySlug[mp.Slug]
+		published := ok && p.Frontmatter.Published
 		switch {
-		case !ok:
-			return fmt.Errorf("build: site.yaml membership: %s names %q, which has no page: write it, or name another (scribe-membership(7))", mp.Role, mp.Slug)
-		case !p.Frontmatter.Published:
-			return fmt.Errorf("build: pages/%s.md is the %s page (site.yaml membership), so it must be published", p.Slug, mp.Role)
-		case p.Frontmatter.Access != nil:
+		case published && p.Frontmatter.Access != nil:
 			return fmt.Errorf("build: pages/%s.md is the %s page (site.yaml membership), so it must be public: remove its access", p.Slug, mp.Role)
+		case published:
+		case !mp.CanBeBuiltin() && !ok:
+			return fmt.Errorf("build: site.yaml membership: %s names %q, which has no page: write it, or name another (scribe-membership(7))", mp.Role, mp.Slug)
+		case !mp.CanBeBuiltin():
+			return fmt.Errorf("build: pages/%s.md is the %s page (site.yaml membership), so it must be published", p.Slug, mp.Role)
+		case !written[mp.Slug]:
+			// One page may be named twice (one page to sign in and
+			// out): written once, as the first role.
+			mp.Builtin = true
+			builtin = append(builtin, mp)
 		}
+		written[mp.Slug] = true
 	}
 	// Membership off: the pages for members are not built at all, and
 	// the site has no levels to write.
@@ -213,7 +229,7 @@ func Run(contentDir, outDir string) error {
 	if st, err := os.Stat(outDir); err == nil && st.IsDir() {
 		cp.live = outDir
 	}
-	b := &builder{site: site, th: th, contentDir: contentDir, tmp: tmp, live: live, bySlug: bySlug, cp: cp}
+	b := &builder{site: site, th: th, contentDir: contentDir, tmp: tmp, live: live, bySlug: bySlug, cp: cp, builtin: builtin}
 	views := newViews(site, live)
 	var public tree
 	for _, v := range views {

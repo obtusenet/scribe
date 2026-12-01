@@ -78,6 +78,7 @@ func TestLoadRefuses(t *testing.T) {
 		{"no label", "name: T\ntypes:\n  - name: page\n", all, "t", `"page" has no label`},
 		{"twice", "name: T\ntypes:\n  - name: page\n    label: P\n  - name: page\n    label: Q\n", all, "t", "declared twice"},
 		{"reserved", "name: T\ntypes:\n  - name: page\n    label: P\n  - name: index\n    label: I\n", all, "t", `"index" is not a page type`},
+		{"reserved membership", "name: T\ntypes:\n  - name: page\n    label: P\n  - name: membership\n    label: M\n", all, "t", `"membership" is not a page type`},
 		{"bad type", "name: T\ntypes:\n  - name: Page\n    label: P\n", all, "t", "is not a type name"},
 		{"type without file", good, []string{"page.html", "index.html", "feed.xml.tmpl", "sitemap.xml.tmpl"}, "t", "themes/t/templates/wide.html is missing"},
 		{"no feed", good, []string{"page.html", "wide.html", "index.html", "sitemap.xml.tmpl"}, "t", "templates/feed.xml.tmpl is missing"},
