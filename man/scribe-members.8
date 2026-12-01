@@ -141,6 +141,24 @@ waits for the cache.
 accepts any certificate of an https signet.
 Defaults to
 .Cm yes .
+.It Cm admin
+The editors' signet, for the administration panel
+.Pq Sx ADMINISTRATION ;
+without it there is no panel.
+It takes
+.Cm validate_url ,
+.Cm api_key_file ,
+.Cm cookie ,
+.Cm timeout ,
+.Cm cache
+and
+.Cm verify_tls
+as
+.Cm signet
+does, of the editors' signet (another client key, another cookie), and
+.Cm login ,
+the editors' signet's sign-in page as a path on this host, where an
+administrator who is not signed in is sent.
 .It Cm mail.from
 The sender of mail on publish: an address, or
 .Ql Name <address> .
@@ -287,6 +305,53 @@ click
 posted to the link with the key in its query.
 No session is needed: the key is the proof.
 .El
+.Sh ADMINISTRATION
+With
+.Cm admin
+set,
+.Pa <service>/admin/
+is a panel for managing the members: the list, with a filter; a
+member's level; adding a member (the address of their account in the
+members' signet, a name and a level); the members who asked to be
+deleted, each marked
+.Dq locked
+once its signet account is locked or deleted, or restored; and removing
+a member's record, which lets the address sign up again.
+.Pp
+Its users are the editors: a session of the editors' signet whose
+claims hold
+.Li members: admin
+(a string, or a list with it), which the sample claims hook gives from
+a third field
+.Dq admin
+in its roles file
+.Pq Xr scribe-serve 8 .
+Without a session the page sends to
+.Cm admin.login ;
+without the claim it is
+.Dq 403 .
+The editors' signet cookie must reach this path, so the panel is on the
+editors' host, or the members' and the editors' signets share one.
+Every change is logged with who made it.
+.Pp
+Its API, JSON under
+.Pa <service>/admin/api :
+.Bl -tag -width Ds
+.It GET Pa members
+The site's name, the administrator, the levels, and every member:
+address, name, level, state, since, last seen, mail, and the license
+.Pq Li accepted , declined , old No for an earlier version, or empty .
+.It POST Pa add , level , restore , locked , remove
+.Cm {"email", "name", "level"} ,
+.Cm {"email", "level"} ,
+.Cm {"email"} ,
+.Cm {"email"} ,
+.Cm {"email", "confirm": true} .
+A change from another origin, or not sent as JSON, is
+.Dq 403 ;
+a member not in the state the change is for is
+.Dq 404 .
+.El
 .Sh MAIL ON PUBLISH
 .Cm mail-publish
 reads the page from a
@@ -333,5 +398,4 @@ the configuration
 .Xr httpd 8 ,
 .Xr scribe-serve 8
 .Sh CAVEATS
-Payments and the members' administration are not part of this
-release.
+Payments are not part of this release.

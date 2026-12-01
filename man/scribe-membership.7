@@ -204,6 +204,14 @@ Signet's own pages (sign in, create an account, the account) can be
 given the site's name and colours with
 .Pa examples/signet/signet-theme.sh ,
 from the installed signet's templates.
+.Sh ADMINISTRATION
+The members are managed in a panel of
+.Xr scribe-members 8 ,
+apart from the editor: their levels, adding one, the accounts that
+asked to be deleted, and removing a record.
+Its users are editors whose session of the editors' signet has the
+claim
+.Li members: admin .
 .Sh MAIL
 Only members get mail when the site publishes: those who turned it on,
 when the page is one their level can read.
@@ -260,5 +268,5 @@ in a later release.
 .Xr scribe-members 8 ,
 .Xr scribe-serve 8
 .Sh CAVEATS
-The members' administration, the add-ons' sections and payments are not
-part of this release; this page grows with them.
+The add-ons' sections and payments are not part of this release; this
+page grows with them.

@@ -369,7 +369,9 @@ configuration) when the user signs in. It is one string:
 from a file, one `email,role` line per user
 (`/etc/signet/scribe-roles.csv`, or `SCRIBE_ROLES`). A `*` line is the
 role of everyone not listed; without one, an address not listed gets no
-claim and is a publisher. The sample `examples/signet/scribe-roles.csv` makes
+claim and is a publisher. A third field `admin` (`alice@example.com,publisher,admin`)
+also gives the claim `members: admin`, for the members' administration
+panel of `scribe-members(8)`. The sample `examples/signet/scribe-roles.csv` makes
 everyone else a contributor. The port puts both in
 `/usr/local/share/examples/scribe/signet/`; install them where signet can use them:
 
@@ -496,6 +498,15 @@ becoming a member, signing out, the member's settings and leaving, why a
 page did not open, and the license.  `examples/membership/pages` has one
 of each to copy and reword, and `examples/signet/signet-theme.sh` gives
 signet's own pages the site's name and colours.
+
+**The members' administration** is a panel of `scribe-members` at
+`/membership/admin/`, apart from the editor: the members and their
+levels, adding one, the accounts that asked to be deleted (lock each in
+the members' signet, then mark it), and removing a record.  Its users
+are editors, signed in to the editors' signet, whose session has the
+claim `members: admin` (a third field `admin` in the roles file).  Set
+`admin:` in `members.yaml` to have it; `make members-check` tries it in
+a browser.
 
 The build writes a public page once, at the root, and a members page
 into the directory of every level that can read it, and never at the

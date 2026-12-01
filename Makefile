@@ -14,7 +14,7 @@ OBSDBOX ?=
 FBSDBOX ?=
 need = @test -n "$(1)" || { echo "$(2) is not set: give $(2)=user@host or set it in local.mk" >&2; exit 1; }
 
-.PHONY: build members test vet e2e themes-check openbsd sbom vuln test-go-current build-current vuln-current web-build web-test web-install all clean distfile check-dist release deploy-box \
+.PHONY: build members members-check test vet e2e themes-check openbsd sbom vuln test-go-current build-current vuln-current web-build web-test web-install all clean distfile check-dist release deploy-box \
 	web-servers-check web-servers-check-openbsd web-servers-check-freebsd web-servers-check-debian \
 	pkg-openbsd pkg-freebsd pkg-debian debian-check docker docker-check
 
@@ -29,6 +29,11 @@ build:
 # C compiler; scribe itself does not.
 members:
 	CGO_ENABLED=1 go build -o bin/scribe-members ./cmd/scribe-members
+
+# The members' administration panel in a headless browser, against the
+# real scribe-members and two stub signets (Playwright, as themes-check).
+members-check: members
+	node scripts/members-check.mjs bin/scribe-members
 
 test:
 	go test ./...

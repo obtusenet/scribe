@@ -10,10 +10,12 @@
 # claims.role from the validate answer (scribe-serve(8), "Roles").
 #
 # The file, /etc/signet/scribe-roles.csv unless SCRIBE_ROLES names
-# another, has one "email,role" line per user:
+# another, has one "email,role" line per user, and a third field
+# "admin" for one who manages the site's members (the claim
+# members: admin, which scribe-members(8)'s panel asks for):
 #
-#   # who,role
-#   alice@example.com,publisher
+#   # who,role[,members]
+#   alice@example.com,publisher,admin
 #   bob@example.com,editor
 #   *,contributor
 #
@@ -31,6 +33,9 @@
 # A role is passed through as written, and scribe makes a name it does
 # not know a contributor.  A role with characters other than letters,
 # digits, "-" and "_" is sent as "invalid", which is also a contributor.
+# The third field is taken from an address's own line only: on the "*"
+# line it would make everyone an administrator of the members, so it is
+# ignored there.  Any value but "admin" gives no members claim.
 
 roles=${SCRIBE_ROLES:-/etc/signet/scribe-roles.csv}
 
@@ -43,24 +48,33 @@ IFS= read -r request
 email=$(printf '%s\n' "$request" |
     sed -n 's/.*"email"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')
 
-# The role on the first line for $1 (an address, or "*"), or nothing.
-role_of() {
+# The fields after the address on the first line for $1 (an address,
+# or "*"), or nothing.
+line_of() {
 	# $1 as a literal in a basic regular expression.
 	pat=$(printf '%s\n' "$1" | sed 's/[][\.*^$/]/\\&/g')
 	grep -i "^[[:space:]]*$pat[[:space:]]*," "$roles" | head -n 1 |
-	    sed 's/^[^,]*,[[:space:]]*//; s/[[:space:]]*$//'
+	    sed 's/^[^,]*,//'
+}
+# field N LINE: the Nth comma-separated field of LINE, trimmed (of a
+# CRLF line's CR too: it is space to [[:space:]]).
+field() {
+	printf '%s\n' "$2" | cut -d, -f"$1" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//'
 }
 
-role=
+role= members=
 if [ -n "$email" ]; then
-	role=$(role_of "$email")
+	rest=$(line_of "$email")
+	role=$(field 1 "$rest")
+	case $rest in *,*) members=$(field 2 "$rest") ;; esac
 fi
 if [ -z "$role" ]; then
-	role=$(role_of '*')
+	role=$(field 1 "$(line_of '*')")
 fi
+[ "$members" = admin ] && admin=',"members":"admin"' || admin=
 
 if [ -z "$role" ]; then
-	printf '{"type":"claim_response","claims":{}}\n'
+	printf '{"type":"claim_response","claims":{%s}}\n' "${admin#,}"
 	exit 0
 fi
 case $role in
@@ -69,4 +83,4 @@ case $role in
 	role=invalid
 	;;
 esac
-printf '{"type":"claim_response","claims":{"role":"%s"}}\n' "$role"
+printf '{"type":"claim_response","claims":{"role":"%s"%s}}\n' "$role" "$admin"

@@ -154,5 +154,15 @@ func setup(path string) (*members.Service, string, error) {
 		return nil, "", err
 	}
 	v := auth.New(cfg.Signet.ValidateURL, cfg.Signet.Cookie, key, cfg.Signet.Timeout, cfg.Signet.CacheFor(), cfg.Signet.VerifiesTLS())
-	return &members.Service{Content: cfg.Content, Out: cfg.Out, Store: store, Signet: v, Log: logger}, cfg.Listen, nil
+	svc := &members.Service{Content: cfg.Content, Out: cfg.Out, Store: store, Signet: v, Log: logger}
+	if a := cfg.Admin; a != nil {
+		akey, err := a.APIKey()
+		if err != nil {
+			store.Close()
+			return nil, "", fmt.Errorf("scribe-members: %w", err)
+		}
+		svc.Admins = auth.New(a.ValidateURL, a.Cookie, akey, a.Timeout, a.CacheFor(), a.VerifiesTLS())
+		svc.AdminLogin = a.Login
+	}
+	return svc, cfg.Listen, nil
 }

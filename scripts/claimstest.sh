@@ -12,7 +12,7 @@ fail=0
 
 printf '%s\r\n' '# a comment, CRLF line ends' > "$T/roles.csv"
 cat >> "$T/roles.csv" <<'CSV'
-alice@example.com,publisher
+alice@example.com,publisher, admin 
   Bob@Example.COM , editor  
 carol@example.com,contributor
 carol@example.com,publisher
@@ -24,7 +24,8 @@ alicexexample.com,editor
 
 CSV
 printf 'frank@example.com,editor\r\n' >> "$T/roles.csv"
-printf '*,contributor\n' > "$T/star.csv"
+printf '*,contributor,admin\n' > "$T/star.csv"
+printf 'gina@example.com,editor,reader\nhal@example.com,,admin\n' >> "$T/roles.csv"
 cat "$T/roles.csv" "$T/star.csv" > "$T/both.csv"
 
 # check FILE EMAIL WANT: the hook's answer for EMAIL is WANT.
@@ -38,7 +39,7 @@ check() {
 }
 
 f=$T/roles.csv
-check "$f" alice@example.com '{"role":"publisher"}'
+check "$f" alice@example.com '{"role":"publisher","members":"admin"}'
 check "$f" bob@example.com '{"role":"editor"}'             # case, spaces
 check "$f" carol@example.com '{"role":"contributor"}'      # the first line wins
 check "$f" dave+x@example.com '{"role":"editor"}'          # + is literal
@@ -51,8 +52,10 @@ check "$f" mallory@example.com '{}'                        # a comment is not a 
 check "$f" nobody@example.com '{}'                         # not listed: no claim
 check "$f" '' '{}'
 check "$T/both.csv" nobody@example.com '{"role":"contributor"}'
-check "$T/both.csv" alice@example.com '{"role":"publisher"}'
-check "$T/star.csv" alice@example.com '{"role":"contributor"}'
+check "$T/both.csv" alice@example.com '{"role":"publisher","members":"admin"}'
+check "$T/star.csv" alice@example.com '{"role":"contributor"}'  # admin on "*" is ignored
+check "$f" gina@example.com '{"role":"editor"}'            # a members value that is not admin
+check "$f" hal@example.com '{"members":"admin"}'           # admin, and no role: a publisher to scribe
 
 # The address is matched whole, not as a prefix or a suffix.
 check "$f" ice@example.com '{}'
@@ -67,6 +70,7 @@ fi
 
 # The sample file shipped beside the hook.
 check examples/signet/scribe-roles.csv bob@example.com '{"role":"editor"}'
+check examples/signet/scribe-roles.csv alice@example.com '{"role":"publisher","members":"admin"}'
 check examples/signet/scribe-roles.csv zed@example.com '{"role":"contributor"}'
 
 [ $fail = 0 ] && echo "claimstest: ok"

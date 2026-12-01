@@ -43,6 +43,19 @@ type Config struct {
 	Signet Signet `yaml:"signet"`
 	// Mail is how mail on publish is sent (scribe-members mail-publish).
 	Mail Mail `yaml:"mail,omitempty"`
+	// Admin is the editors' signet, for the members' administration
+	// panel.  Not given: there is no panel.
+	Admin *Admin `yaml:"admin,omitempty"`
+}
+
+// Admin is how the administration panel knows its users: the editors'
+// signet, whose session must carry the claim members: admin.
+type Admin struct {
+	Signet `yaml:",inline"`
+	// Login is the editors' signet's sign-in page, on the panel's host
+	// (its base_path and /login), where an administrator who is not
+	// signed in is sent.
+	Login string `yaml:"login"`
 }
 
 // Signet is how the members' signet is asked about a session.  Not the
@@ -85,7 +98,11 @@ func LoadConfig(path string) (Config, error) {
 	if err != nil {
 		return c, fmt.Errorf("scribe-members: %w", err)
 	}
-	for _, p := range []*string{&c.Content, &c.Out, &c.Database, &c.Signet.APIKeyFile, &c.Mail.Sendmail} {
+	paths := []*string{&c.Content, &c.Out, &c.Database, &c.Signet.APIKeyFile, &c.Mail.Sendmail}
+	if c.Admin != nil {
+		paths = append(paths, &c.Admin.APIKeyFile)
+	}
+	for _, p := range paths {
 		if *p != "" && !filepath.IsAbs(*p) {
 			*p = filepath.Join(dir, *p)
 		}
@@ -118,6 +135,25 @@ func (c *Config) validate() error {
 	}
 	if c.Signet.Cache != nil && *c.Signet.Cache < 0 {
 		return errors.New("signet.cache cannot be negative")
+	}
+	if a := c.Admin; a != nil {
+		switch {
+		case a.ValidateURL == "":
+			return errors.New("admin.validate_url is required: the editors' signet's /api/v1/validate")
+		case a.APIKeyFile == "":
+			return errors.New("admin.api_key_file is required: register scribe-members with the editors' signet too")
+		case a.Cookie == "":
+			return errors.New("admin.cookie is required: the editors' signet's cookie_name")
+		case a.Cookie == c.Signet.Cookie:
+			return errors.New("admin.cookie and signet.cookie are the same: the editors' and the members' signets need cookies of their own")
+		case !strings.HasPrefix(a.Login, "/") || strings.HasPrefix(a.Login, "//"):
+			return errors.New("admin.login is required: the editors' signet's /login, a path on this host")
+		case a.ValidateURL == c.Signet.ValidateURL:
+			return errors.New("admin.validate_url is the members' signet: the panel's users are the editors")
+		}
+		if a.Cache != nil && *a.Cache < 0 {
+			return errors.New("admin.cache cannot be negative")
+		}
 	}
 	return nil
 }

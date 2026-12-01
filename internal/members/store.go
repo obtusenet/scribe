@@ -26,6 +26,10 @@ const (
 	// deleted: they read nothing, and get no mail.  Their signet
 	// account is locked by the administrator.
 	StateDeleting = "deleting"
+	// StateDeleted is a member whose signet account the administrator
+	// has locked or deleted, after they asked: the record stays, so the
+	// address cannot sign up again unnoticed.
+	StateDeleted = "deleted"
 )
 
 // The answers to the license.
@@ -319,4 +323,46 @@ func (s *Store) Recipients(ctx context.Context, levels []string, license string)
 		out = append(out, m)
 	}
 	return out, rows.Err()
+}
+
+// List answers every member, by address.
+func (s *Store) List(ctx context.Context) ([]Member, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT `+cols+` FROM members ORDER BY email`)
+	if err != nil {
+		return nil, fmt.Errorf("members: %w", err)
+	}
+	defer rows.Close()
+	var out []Member
+	for rows.Next() {
+		m, err := scan(rows)
+		if err != nil {
+			return nil, fmt.Errorf("members: %w", err)
+		}
+		out = append(out, m)
+	}
+	return out, rows.Err()
+}
+
+// SetLevel changes a member's level.
+func (s *Store) SetLevel(ctx context.Context, email, level string) error {
+	return s.update(ctx, `UPDATE members SET level = ? WHERE email = ?`, level, NormalizeEmail(email))
+}
+
+// Restore makes a member who asked to be deleted, or was, active again.
+// Their mail stays off: they turn it on themselves.
+func (s *Store) Restore(ctx context.Context, email string) error {
+	return s.update(ctx, `UPDATE members SET state = 'active', delete_requested_at = NULL
+		WHERE email = ? AND state IN ('deleting', 'deleted')`, NormalizeEmail(email))
+}
+
+// MarkDeleted records that the signet account of a member who asked to
+// be deleted has been locked or deleted.
+func (s *Store) MarkDeleted(ctx context.Context, email string) error {
+	return s.update(ctx, `UPDATE members SET state = 'deleted' WHERE email = ? AND state = 'deleting'`, NormalizeEmail(email))
+}
+
+// Remove deletes a member's record.  An add-on's rows that refer to it
+// are the add-on's to clear.
+func (s *Store) Remove(ctx context.Context, email string) error {
+	return s.update(ctx, `DELETE FROM members WHERE email = ?`, NormalizeEmail(email))
 }

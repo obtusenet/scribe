@@ -47,7 +47,11 @@ type Service struct {
 	Out     string // the built site; empty: site.yaml's output_dir
 	Store   *Store
 	Signet  *auth.Validator
-	Log     *log.Logger
+	// Admins is the editors' signet, for the administration panel; nil:
+	// no panel.  AdminLogin is its sign-in page.
+	Admins     *auth.Validator
+	AdminLogin string
+	Log        *log.Logger
 	// Now is the clock; time.Now when nil.
 	Now func() time.Time
 
@@ -122,6 +126,14 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) serviceRoute(w http.ResponseWriter, r *http.Request, site config.Site, rest string) {
+	if rest == "admin" {
+		http.Redirect(w, r, strings.TrimRight(site.Membership.Service, "/")+"/admin/", http.StatusMovedPermanently)
+		return
+	}
+	if a, ok := strings.CutPrefix(rest, "admin/"); ok {
+		s.adminRoute(w, r, site, a)
+		return
+	}
 	switch {
 	case rest == "check" && (r.Method == http.MethodGet || r.Method == http.MethodHead):
 		s.handleCheck(w, r, site)

@@ -71,6 +71,7 @@ make e2e           # the real binary, end to end; must pass
 make all           # client typecheck and tests, client bundle, build, test
 make web-build     # rebuild internal/webui/dist and the SBOM after web/ changes
 make themes-check  # the shipped themes in a headless browser (Playwright)
+make members-check # the members' admin panel in a headless browser
 ```
 
 The package targets (`make pkg-openbsd`, `pkg-freebsd`, `pkg-debian`,

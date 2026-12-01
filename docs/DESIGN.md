@@ -271,6 +271,11 @@ asking signet whether the session has the level.
   keep their own tables in the same file and read the members table;
   only the service writes it.  SQLite cannot enforce that, so it is a
   rule, and add-ons are trusted to keep it.
+- **The members are managed by editors, not members.**  The panel is
+  the member service's, apart from the editor, and its users come from
+  the editors' signet with a claim of their own (`members: admin`), not
+  a fourth role: a role is one value, and an unknown one is a
+  contributor, so managing members is not tied to publishing.
 - **Unsubscribing takes a button, not a link.**  Mail scanners open
   links; a page with a POST button, and the RFC 8058 one-click POST,
   are what unsubscribe.
