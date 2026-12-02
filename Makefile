@@ -40,6 +40,7 @@ test:
 	sh scripts/claimstest.sh
 	sh scripts/hooksamplestest.sh
 	sh scripts/signetthemetest.sh
+	sh scripts/mailchecktest.sh
 	sh scripts/licensecheck.sh
 
 vet:

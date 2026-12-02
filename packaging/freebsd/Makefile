@@ -82,7 +82,7 @@ post-install-DOCS-on:
 
 post-install-EXAMPLES-on:
 	${MKDIR} ${STAGEDIR}${EXAMPLESDIR}/hooks ${STAGEDIR}${EXAMPLESDIR}/signet \
-		${STAGEDIR}${EXAMPLESDIR}/web-servers
+		${STAGEDIR}${EXAMPLESDIR}/web-servers ${STAGEDIR}${EXAMPLESDIR}/mail
 	${INSTALL_DATA} ${WRKDIR}/scribe.yaml ${STAGEDIR}${EXAMPLESDIR}
 	${INSTALL_DATA} ${WRKSRC}/examples/web-servers/Caddyfile \
 		${WRKSRC}/examples/web-servers/Caddyfile-levels \
@@ -93,6 +93,8 @@ post-install-EXAMPLES-on:
 		pre-publish-check pre-publish-image-sizes post-publish-notify \
 		post-build-search-index post-build-pagefind ${STAGEDIR}${EXAMPLESDIR}/hooks
 	${INSTALL_DATA} ${WRKSRC}/examples/hooks/site-search.js ${STAGEDIR}${EXAMPLESDIR}/hooks
+	${INSTALL_SCRIPT} ${WRKSRC}/examples/mail/mail-check ${STAGEDIR}${EXAMPLESDIR}/mail
+	${INSTALL_DATA} ${WRKSRC}/examples/mail/README ${STAGEDIR}${EXAMPLESDIR}/mail
 	${INSTALL_SCRIPT} ${WRKSRC}/examples/signet/signet-claims-roles.sh \
 		${WRKSRC}/examples/signet/signet-theme.sh ${STAGEDIR}${EXAMPLESDIR}/signet
 	${INSTALL_DATA} ${WRKSRC}/examples/signet/scribe-roles.csv \

@@ -765,6 +765,8 @@ commit is in the service's log, as `api: <action> <slug>: ...`:
   (`mail.mailgun`: domain, region, API key file) sends through
   Mailgun's API instead, and reads its event log for bounces and
   complaints (`scribe-members(8)`, MAILGUN).
+  `examples/mail/mail-check <domain>` checks the domain's mail
+  records (MX, SPF, DKIM, DMARC, reverse DNS) for the administrator.
 - **To 0.28.0 (one site, the members' pages under `/members/`):** the
   site is no longer written once per level.  Every page for members is
   at `/members/<slug>.html` (`membership: dir`), whatever its levels,

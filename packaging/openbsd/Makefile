@@ -147,7 +147,8 @@ do-install:
 	${INSTALL_DATA} ${WRKSRC}/sbom.spdx.json ${DOCDIR}/sbom.spdx.json
 	# Examples: for the administrator to copy, if they want one.  None is
 	# installed into a site or a configuration.
-	${INSTALL_DATA_DIR} ${EXDIR} ${EXDIR}/hooks ${EXDIR}/signet ${EXDIR}/web-servers
+	${INSTALL_DATA_DIR} ${EXDIR} ${EXDIR}/hooks ${EXDIR}/signet ${EXDIR}/web-servers \
+	    ${EXDIR}/mail
 	${INSTALL_DATA} ${WRKSRC}/examples/web-servers/Caddyfile ${EXDIR}/web-servers/Caddyfile
 	${INSTALL_DATA} ${WRKSRC}/examples/web-servers/Caddyfile-levels ${EXDIR}/web-servers/Caddyfile-levels
 	${INSTALL_DATA} ${WRKSRC}/examples/web-servers/nginx-levels.conf ${EXDIR}/web-servers/nginx-levels.conf
@@ -162,6 +163,8 @@ do-install:
 	    pre-publish-check pre-publish-image-sizes post-publish-notify \
 	    post-build-search-index post-build-pagefind ${EXDIR}/hooks/
 	${INSTALL_DATA} ${WRKSRC}/examples/hooks/site-search.js ${EXDIR}/hooks/
+	${INSTALL_SCRIPT} ${WRKSRC}/examples/mail/mail-check ${EXDIR}/mail/
+	${INSTALL_DATA} ${WRKSRC}/examples/mail/README ${EXDIR}/mail/
 	${INSTALL_SCRIPT} ${WRKSRC}/examples/signet/signet-claims-roles.sh \
 	    ${WRKSRC}/examples/signet/signet-theme.sh ${EXDIR}/signet/
 	${INSTALL_DATA} ${WRKSRC}/examples/signet/scribe-roles.csv \

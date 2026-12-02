@@ -38,7 +38,7 @@ RUN sh scripts/sample-members-config.sh 0.0.0.0:9095 /srv/scribe/content /srv/sc
 RUN sh scripts/sample-config.sh 0.0.0.0:8080 /srv/scribe/content /srv/scribe/public/site > /out/scribe.yaml
 RUN mkdir -p /out/doc /out/examples /out/man/man1 /out/man/man5 /out/man/man7 /out/man/man8 && \
 	cp LICENSE THIRD-PARTY-NOTICES sbom.spdx.json README.md docs/AGENTS-content.md /out/doc/ && \
-	cp -r examples/themes examples/hooks examples/signet examples/web-servers examples/membership \
+	cp -r examples/themes examples/hooks examples/signet examples/web-servers examples/membership examples/mail \
 		packaging/docker/compose.yaml packaging/docker/Caddyfile.compose /out/examples/ && \
 	cp /out/scribe.yaml /out/members.yaml /out/examples/ && \
 	cp man/*.1 /out/man/man1/ && cp man/*.5 /out/man/man5/ && cp man/*.7 /out/man/man7/ && \

@@ -43,6 +43,9 @@ share/examples/scribe/scribe.yaml
 @owner
 @group
 @mode
+share/examples/scribe/mail/
+share/examples/scribe/mail/README
+share/examples/scribe/mail/mail-check
 share/examples/scribe/membership/
 share/examples/scribe/members.yaml
 @owner root

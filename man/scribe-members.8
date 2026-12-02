@@ -605,6 +605,27 @@ need smtpd to listen on the network and the
 to be
 .Cm from any ;
 the pattern keeps it from accepting anything else.
+.Ss Checking a domain
+.Pa examples/mail/mail-check
+is a shell script for the administrator, apart from
+.Nm :
+.Ql mail-check [-p sendmail|mailgun] [-s selector] [-i address] domain
+reads the sender's domain's DNS with
+.Xr dig 1
+and says, one line a check, what is
+.Ql ok ,
+worth a look
+.Pq Ql warn
+or likely to keep mail from arriving
+.Pq Ql FAIL :
+MX, SPF (one record, its
+.Ql all ,
+Mailgun's include or the sending address), DKIM at a selector, DMARC
+(its policy, its reports, its alignment; a subdomain's from its
+parent), the sending address's reverse DNS and that it points back,
+MTA-STS and TLS-RPT.
+It sends nothing and changes nothing; its exit status is 1 when a
+check failed.
 .Sh MAILGUN
 With
 .Cm mail.provider: mailgun
