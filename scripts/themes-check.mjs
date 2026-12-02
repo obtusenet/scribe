@@ -15,9 +15,12 @@
 //   - a request goes anywhere but the site;
 //   - text or links are below 4.5:1 contrast with the background;
 //   - the colour scheme toggle does not switch, or is not remembered;
-//   - with JavaScript off, the page is empty or the toggle shows;
+//   - with JavaScript off, the page is empty or the toggle shows, or a
+//     membership page lacks the theme's links to signet and the site;
 //   - on a site with levels, a membership page is not filled, or does not
-//     send the member service what it should (the service is stubbed).
+//     send the member service what it should (the service is stubbed);
+//     sign in, sign out and subscribe are scribe's own pages there, the
+//     account and the license the examples'.
 //
 // SHOTS, when given, receives a screenshot of each page at each width
 // and scheme, to be looked at.
@@ -193,7 +196,7 @@ for (const theme of fs.readdirSync(sites).sort()) {
         await page.goto(`${origin}/${p}`)
         const where = `${theme} ${p} ${width}px ${scheme}`
         if (levels && MEMBER_PAGES.includes(p)) {
-          await page.locator('#membership:not([hidden])').waitFor({ timeout: 3000 })
+          await page.locator('#membership[data-filled]').waitFor({ timeout: 3000 })
             .catch(() => fail(`${where}: the membership box is not filled`))
         }
         const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
@@ -324,10 +327,16 @@ for (const theme of fs.readdirSync(sites).sort()) {
     const want = (cond, msg) => { if (!cond) fail(`${theme}: membership: ${msg}`) }
     // A step that throws is a failure, and the next step still runs.
     const step = (name, fn) => fn().catch((e) => fail(`${theme}: membership: ${name}: ${e.message.split('\n')[0]}`))
+    // A membership page, once the script has put what the reader can do
+    // in place of the theme's links.
+    const open = async (u) => {
+      await page.goto(u)
+      await page.locator('#membership[data-filled]').waitFor({ timeout: 3000 })
+    }
 
     // Becoming a member: the form, the license, then on to the page.
     await step('becoming a member', async () => {
-      await page.goto(`${origin}/signin.html?referrer=${encodeURIComponent('/' + survey)}`)
+      await open(`${origin}/signin.html?referrer=${encodeURIComponent('/' + survey)}`)
       await page.fill('#membership-name', 'Ann Example')
       await page.click('#membership .membership-button.primary')
       want(!posted('signup'), 'signed up without accepting the license')
@@ -344,22 +353,25 @@ for (const theme of fs.readdirSync(sites).sort()) {
     // Signed out: sign in at signet, coming back to finish.
     await step('signing in', async () => {
       state = 'out'
-      await page.goto(`${origin}/signin.html?referrer=%2Fbasic%2F`)
+      await open(`${origin}/signin.html?referrer=%2Fbasic%2F`)
       const signIn = await page.locator('#membership a', { hasText: 'Sign in' }).getAttribute('href')
       want(signIn === '/account/login?referrer=' + encodeURIComponent('/signin.html?referrer=%2Fbasic%2F'), `the sign-in link is ${signIn}`)
+      const create = await page.locator('#membership a', { hasText: 'Create an account' }).getAttribute('href')
+      want(create === '/account/register', `the account link is ${create}`)
+      want((await box.locator('a', { hasText: 'Sign in' }).count()) === 1, 'the theme\'s links are still there beside the script\'s')
     })
     // A referrer to another site is never followed.
     await step('referrers', async () => {
       state = 'member'
       for (const bad of ['//evil.test/x', 'https://evil.test/', '/\\evil.test']) {
-        await page.goto(`${origin}/signin.html?referrer=${encodeURIComponent(bad)}`)
+        await open(`${origin}/signin.html?referrer=${encodeURIComponent(bad)}`)
         const on = await page.locator('#membership a').first().getAttribute('href')
         want(on === '/account.html', `referrer ${bad} gave the link ${on}`)
       }
     })
     // The account page: mail, then leaving.
     await step('the account page', async () => {
-      await page.goto(`${origin}/account.html`)
+      await open(`${origin}/account.html`)
       want((await box.innerText()).includes('Ann Example'), 'the account page does not name the member')
       await page.check('#membership-mail')
       await page.locator('#membership .membership-status', { hasText: 'mailed' }).waitFor({ timeout: 3000 }).catch(() => {})
@@ -373,7 +385,7 @@ for (const theme of fs.readdirSync(sites).sort()) {
     // The add-ons' sections: drawn from their data, each change sent.
     await step('the add-ons', async () => {
       state = 'member'
-      await page.goto(`${origin}/account.html`)
+      await open(`${origin}/account.html`)
       const sec = page.locator('#membership-addons section')
       await sec.first().locator('input[type=checkbox]').waitFor()
       want((await sec.count()) === 2, `${await sec.count()} add-on sections, want 2 (one is not for this member)`)
@@ -392,7 +404,7 @@ for (const theme of fs.readdirSync(sites).sort()) {
     // The license, changed: accept it.
     await step('the license', async () => {
       state = 'relicense'
-      await page.goto(`${origin}/license.html`)
+      await open(`${origin}/license.html`)
       await page.click('#membership button:has-text("I accept")')
       await box.locator('text=You have accepted').waitFor({ timeout: 3000 }).catch(() => {})
       const li = posted('license')
@@ -401,7 +413,7 @@ for (const theme of fs.readdirSync(sites).sort()) {
     // Signing out, at signet.
     await step('signing out', async () => {
       state = 'member'
-      await page.goto(`${origin}/signout.html`)
+      await open(`${origin}/signout.html`)
       await page.click('#membership button:has-text("Sign out")')
       await box.locator('text=You are signed out').waitFor({ timeout: 3000 }).catch(() => {})
       want(posts.some((x) => x.what === 'logout' && x.method === 'POST'), 'signing out did not POST to signet')
@@ -415,21 +427,39 @@ for (const theme of fs.readdirSync(sites).sort()) {
     await dp.goto(`${origin}/account.html`)
     await dp.locator('#membership', { hasText: 'not answering' }).waitFor({ timeout: 3000 })
       .catch(() => fail(`${theme}: membership: the service down, and the page does not say`))
+    if (!(await dp.locator('#membership a', { hasText: 'Change your password' }).count())) {
+      fail(`${theme}: membership: the service down, and the theme's links are gone`)
+    }
     await down.close()
   }
 
-  // JavaScript off: the page reads, and nothing that needs a script shows.
+  // JavaScript off: the page reads, and nothing that needs a script
+  // shows.  The membership pages give the theme's links, which work, and
+  // say that the rest needs JavaScript.
+  const NOSCRIPT_LINKS = {
+    'signin.html': { 'Sign in': '/account/login?referrer=%2Fsignin.html', 'Create an account': '/account/register' },
+    'signout.html': { 'Sign out': '/account/logout' },
+    'account.html': { 'Sign in': '/account/login?referrer=%2Fsignin.html', 'Change your password': '/account/account', 'Sign out': '/signout.html' },
+    'subscribe.html': { 'Sign in': '/account/login?referrer=%2Fsignin.html', 'Become a member': '/signin.html' },
+  }
   {
     const ctx = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 360, height: 740 } })
     const page = await ctx.newPage()
-    for (const p of ['index.html', survey, ...(levels ? ['signin.html'] : [])]) {
+    for (const p of ['index.html', survey, ...(levels ? [...Object.keys(NOSCRIPT_LINKS), 'license.html'] : [])]) {
       await page.goto(`${origin}/${p}`)
       const text = await page.evaluate(() => document.body.innerText.length)
       if (text < 100) fail(`${theme} ${p}: almost empty without JavaScript`)
-      if (p === 'signin.html' && !(await page.locator('.membership-noscript').isVisible())) {
-        fail(`${theme} ${p}: without JavaScript, nothing says the form needs it`)
+      const member = levels && MEMBER_PAGES.includes(p)
+      if (member && !(await page.locator('.membership-noscript').isVisible())) {
+        fail(`${theme} ${p}: without JavaScript, nothing says the rest needs it`)
       }
-      for (const sel of ['[data-theme-toggle]', '[data-search]', '[data-toc]', '#membership']) {
+      const links = NOSCRIPT_LINKS[p]
+      if (member && links) {
+        if (!(await page.locator('#membership').isVisible())) fail(`${theme} ${p}: without JavaScript, the links do not show`)
+        const got = Object.fromEntries(await page.locator('#membership a').evaluateAll((as) => as.map((a) => [a.textContent, a.getAttribute('href')])))
+        if (JSON.stringify(got) !== JSON.stringify(links)) fail(`${theme} ${p}: without JavaScript, the links are ${JSON.stringify(got)}`)
+      }
+      for (const sel of ['[data-theme-toggle]', '[data-search]', '[data-toc]', ...(member && links ? [] : ['#membership'])]) {
         if ((await page.locator(sel).count()) && (await page.locator(sel).first().isVisible())) {
           fail(`${theme} ${p}: ${sel} shows without JavaScript`)
         }

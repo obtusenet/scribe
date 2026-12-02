@@ -16,12 +16,21 @@
 {{/* With membership on, the script that fills the membership pages,
      told where everything is (scribe-membership(7)). */}}
 {{define "membership-script"}}{{with .Membership}}
-<script src="/site-members.js" defer data-service="{{.Service}}" data-signet="{{.Signet}}" data-signin="{{.Signin}}" data-signout="{{.Signout}}" data-manage="{{.Manage}}" data-subscribe="{{.Subscribe}}" data-license="{{.License}}"></script>{{end}}{{end}}
+<script src="/site-members.js" defer data-service="{{.Service}}" data-signet="{{.Signet}}" data-signin="{{.Signin}}" data-signout="{{.Signout}}" data-manage="{{.Manage}}" data-subscribe="{{.Subscribe}}" data-license="{{.License}}" data-register="{{.Register}}"></script>{{end}}{{end}}
 
-{{/* Where the membership pages' script writes, after the page's text. */}}
-{{define "membership-box"}}{{with .Membership}}<div class="membership" id="membership" hidden></div>
+{{/* Where the membership pages' script writes, after the page's text,
+     on a membership page only.  Its links work without JavaScript; the
+     script puts in their place what the reader can do (signed in or
+     not, a member or not).  The license page has no links: answering
+     it needs the script. */}}
+{{define "membership-box"}}{{with .Membership}}{{if .Page}}<div class="membership" id="membership"{{if eq .Page "license"}} hidden{{end}}>
+{{- if eq .Page "signin"}}<p class="membership-actions"><a href="{{.Login}}">Sign in</a>{{with .Register}} <a href="{{.}}">Create an account</a>{{end}}</p>
+{{- else if eq .Page "signout"}}<p class="membership-actions"><a href="{{.Logout}}">Sign out</a></p>
+{{- else if eq .Page "manage"}}<p class="membership-actions"><a href="{{.Login}}">Sign in</a> <a href="{{.Account}}">Change your password</a> <a href="{{.Signout}}">Sign out</a></p>
+{{- else if eq .Page "subscribe"}}<p class="membership-actions"><a href="{{.Login}}">Sign in</a> <a href="{{.Signin}}">Become a member</a></p>
+{{- end}}</div>
 <noscript><p class="membership-noscript">The rest of this page needs JavaScript.</p></noscript>
-{{end}}{{end}}
+{{end}}{{end}}{{end}}
 
 {{/* A story's name: its headline, or its slug when it has none. */}}
 {{define "name"}}{{if .Title}}{{.Title}}{{else}}{{.Slug}}{{end}}{{end}}

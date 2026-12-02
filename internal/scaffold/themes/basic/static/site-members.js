@@ -13,8 +13,14 @@
 //   <script src="/site-members.js" defer data-service="/membership"
 //     data-signet="/account" data-signin="/signin.html" ...></script>
 //
-// and puts <div class="membership" id="membership" hidden></div> after
-// a page's text, which this fills.  It speaks only to the site's own
+// and puts <div class="membership" id="membership"> after a membership
+// page's text, which this fills: what is in it (the theme's links, for a
+// reader without JavaScript) is replaced once the member service
+// answers (the box is then marked data-filled), and kept when it does
+// not.  data-register is signet's page
+// for creating an account, or empty when readers may not (site.yaml's
+// membership: register); a theme that does not give it offers signet's
+// /register.  It speaks only to the site's own
 // host, and writes no HTML it is given: every word on the page is set
 // as text.
 //
@@ -26,6 +32,7 @@
   var cfg = me.dataset
   var api = (cfg.service || '/membership').replace(/\/$/, '') + '/api/'
   var signet = (cfg.signet || '/account').replace(/\/$/, '')
+  var register = cfg.register === undefined ? signet + '/register' : cfg.register
 
   // A page address of this site, or ''.  A referrer from the query is
   // only ever followed when it is one.
@@ -126,12 +133,20 @@
   // member.
   function signinPage(box, info) {
     if (!info.signed_in) {
+      if (!register) {
+        box.append(
+          p('Members sign in with their email address and password.'),
+          el('p', { class: 'membership-actions' }, [link('Sign in', signInURL(backToSignin()))]),
+          p('Accounts are made by the site’s administrator: ask for one. Then sign in, and come back here to choose your membership.')
+        )
+        return
+      }
       box.append(
         p('Members sign in with their email address and password.'),
         el('p', { class: 'membership-actions' }, [
           link('Sign in', signInURL(backToSignin())),
           ' ',
-          link('Create an account', signet + '/register'),
+          link('Create an account', register),
         ]),
         p('A new account is sent a link by mail to finish it. Then sign in, and come back here to choose your membership.')
       )
@@ -500,7 +515,9 @@
     get('me')
       .then(function (info) {
         box.hidden = false
+        box.replaceChildren()
         page(box, info)
+        box.dataset.filled = ''
       })
       .catch(function () {
         box.hidden = false

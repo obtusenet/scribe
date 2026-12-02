@@ -78,6 +78,7 @@ share/examples/scribe/themes/blog/static/site-video.js
 share/examples/scribe/themes/blog/templates/
 share/examples/scribe/themes/blog/templates/feed.xml.tmpl
 share/examples/scribe/themes/blog/templates/index.html
+share/examples/scribe/themes/blog/templates/membership.html
 share/examples/scribe/themes/blog/templates/page.html
 share/examples/scribe/themes/blog/templates/parts.html
 share/examples/scribe/themes/blog/templates/plain.html
@@ -95,6 +96,7 @@ share/examples/scribe/themes/docs/static/site-video.js
 share/examples/scribe/themes/docs/templates/
 share/examples/scribe/themes/docs/templates/feed.xml.tmpl
 share/examples/scribe/themes/docs/templates/index.html
+share/examples/scribe/themes/docs/templates/membership.html
 share/examples/scribe/themes/docs/templates/landing.html
 share/examples/scribe/themes/docs/templates/page.html
 share/examples/scribe/themes/docs/templates/parts.html
@@ -114,6 +116,7 @@ share/examples/scribe/themes/news/templates/brief.html
 share/examples/scribe/themes/news/templates/feature.html
 share/examples/scribe/themes/news/templates/feed.xml.tmpl
 share/examples/scribe/themes/news/templates/index.html
+share/examples/scribe/themes/news/templates/membership.html
 share/examples/scribe/themes/news/templates/page.html
 share/examples/scribe/themes/news/templates/parts.html
 share/examples/scribe/themes/news/templates/sitemap.xml.tmpl

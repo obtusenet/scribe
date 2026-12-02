@@ -701,21 +701,40 @@ which every shipped theme carries in
 .Pa static .
 A theme loads it, told where everything is, only when
 .Cm .Membership
-is set, and gives it a place after the page's text:
+is set, and gives it a place after the text of a membership page
+.Pq Cm .Membership.Page
+set), with the links that work without the script:
 .Bd -literal -offset indent
 {{with .Membership}}<script src="/site-members.js" defer
   data-service="{{.Service}}" data-signet="{{.Signet}}"
   data-signin="{{.Signin}}" data-signout="{{.Signout}}"
   data-manage="{{.Manage}}" data-subscribe="{{.Subscribe}}"
-  data-license="{{.License}}"></script>{{end}}
+  data-license="{{.License}}"
+  data-register="{{.Register}}"></script>{{end}}
 
-{{with .Membership}}<div class="membership" id="membership" hidden></div>
+{{with .Membership}}{{if .Page}}<div class="membership"
+  id="membership"{{if eq .Page "license"}} hidden{{end}}>
+{{if eq .Page "signin"}}<p class="membership-actions">
+  <a href="{{.Login}}">Sign in</a>{{with .Register}}
+  <a href="{{.}}">Create an account</a>{{end}}</p>
+{{else if eq .Page "signout"}}...{{end}}</div>
 <noscript><p class="membership-noscript">The rest of this page
-needs JavaScript.</p></noscript>{{end}}
+needs JavaScript.</p></noscript>{{end}}{{end}}
 .Ed
 .Pp
+The shipped themes'
+.Pa parts.html
+has the whole of it, as
+.Cm membership-box .
+.Cm data-register
+empty, the script offers no account; a theme without it offers
+signet's
+.Pa /register .
 The script acts only on those pages, asks the member service who is
-signed in, and writes into the box as text, never as HTML.
+signed in, and writes into the box as text, never as HTML: what the
+box held is replaced, and the box is marked
+.Cm data-filled ;
+when the service does not answer, the links stay and a line says so.
 What it writes has the classes
 .Cm membership-form ,
 .Cm membership-button

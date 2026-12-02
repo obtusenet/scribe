@@ -1,0 +1,26 @@
+{{- /* Copyright (c) 2026 Obtuse Networking LLC. SPDX-License-Identifier: MIT */ -}}
+{{/* The membership pages: sign in, sign out, the account, subscribe and
+     the license (scribe-themes(5)).  Not a page type: the builder uses
+     it for those pages only, whether their words are the site's page or
+     scribe's own (.Page.Builtin). */ -}}
+<!DOCTYPE html>
+<html lang="{{.Site.Language}}">
+<head>
+{{template "head" .}}
+<title>{{template "name" .Page}} – {{.Site.Title}}</title>
+{{with .Page.Description}}<meta name="description" content="{{.}}">
+{{end}}</head>
+<body class="type-landing">
+{{template "topbar" .}}
+<main id="main" class="landing">
+<article class="doc membership-page">
+{{template "dochead" .}}
+<div class="doc-body">
+{{.Page.Content}}
+{{template "membership-box" .}}
+</div>
+</article>
+</main>
+{{template "footer" .}}
+</body>
+</html>

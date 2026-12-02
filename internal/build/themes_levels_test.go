@@ -25,18 +25,16 @@ func levelsSampleSite(t *testing.T, name, src string) string {
 	if err := os.WriteFile(filepath.Join(dir, "site.yaml"), site, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	// The pages membership names: the examples' (scribe-membership(7)).
+	// The pages membership names: the license and the account page are
+	// the examples' (scribe-membership(7)); sign in, sign out and
+	// subscribe are scribe's own.
 	examples := filepath.Join("..", "..", "examples", "membership", "pages")
-	files, err := os.ReadDir(examples)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, f := range files {
-		b, err := os.ReadFile(filepath.Join(examples, f.Name()))
+	for _, name := range []string{"license.md", "account.md"} {
+		b, err := os.ReadFile(filepath.Join(examples, name))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(filepath.Join(dir, "pages", f.Name()), b, 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, "pages", name), b, 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -65,6 +63,9 @@ func brokenLinks(t *testing.T, out string) []string {
 		}
 		b, _ := os.ReadFile(p)
 		for _, m := range localRef.FindAllStringSubmatch(string(b), -1) {
+			if strings.HasPrefix(m[1], "/account/") {
+				continue // the members' signet, not the site
+			}
 			target := filepath.Join(out, filepath.FromSlash(m[1]))
 			if strings.HasSuffix(m[1], "/") {
 				target = filepath.Join(target, "index.html")
@@ -134,18 +135,36 @@ func TestExampleThemesWithLevels(t *testing.T) {
 					t.Errorf("the public search box does not load the public index")
 				}
 			}
-			// The membership pages carry the script, told where things
-			// are, and the box it fills; every page links the account.
-			for _, f := range []string{"signin.html", "signout.html", "account.html", "subscribe.html", "license.html"} {
+			// The membership pages, written by the theme's
+			// membership.html whether their words are the site's or
+			// scribe's, carry the script, told where things are, and the
+			// box it fills, with the links that work without it; every
+			// page links the account.
+			boxes := map[string]string{
+				"signin.html":    `<div class="membership" id="membership"><p class="membership-actions"><a href="/account/login?referrer=%2Fsignin.html">Sign in</a> <a href="/account/register">Create an account</a></p></div>`,
+				"signout.html":   `<div class="membership" id="membership"><p class="membership-actions"><a href="/account/logout">Sign out</a></p></div>`,
+				"account.html":   `<div class="membership" id="membership"><p class="membership-actions"><a href="/account/login?referrer=%2Fsignin.html">Sign in</a> <a href="/account/account">Change your password</a> <a href="/signout.html">Sign out</a></p></div>`,
+				"subscribe.html": `<div class="membership" id="membership"><p class="membership-actions"><a href="/account/login?referrer=%2Fsignin.html">Sign in</a> <a href="/signin.html">Become a member</a></p></div>`,
+				"license.html":   `<div class="membership" id="membership" hidden></div>`,
+			}
+			for f, box := range boxes {
 				body := read(t, out, f)
 				for _, want := range []string{
-					`<script src="/site-members.js" defer data-service="/membership" data-signet="/account" data-signin="/signin.html" data-signout="/signout.html" data-manage="/account.html" data-subscribe="/subscribe.html" data-license="/license.html"></script>`,
-					`<div class="membership" id="membership" hidden></div>`,
+					`<script src="/site-members.js" defer data-service="/membership" data-signet="/account" data-signin="/signin.html" data-signout="/signout.html" data-manage="/account.html" data-subscribe="/subscribe.html" data-license="/license.html" data-register="/account/register"></script>`,
+					box,
+					`class="membership-noscript"`,
+					`membership-page`,
 					`href="/account.html"`,
 				} {
 					if !strings.Contains(body, want) {
 						t.Errorf("%s lacks %s", f, want)
 					}
+				}
+			}
+			// Other pages have no box.
+			for _, f := range []string{"index.html", "about.html", "basic/harbour-survey.html"} {
+				if strings.Contains(read(t, out, f), `id="membership"`) {
+					t.Errorf("%s has the membership box", f)
 				}
 			}
 			if !strings.Contains(page, `href="/account.html"`) {
@@ -174,6 +193,41 @@ func TestExampleThemesLinks(t *testing.T) {
 			}
 			if broken := brokenLinks(t, out); len(broken) > 0 {
 				t.Errorf("links to nothing:\n%s", strings.Join(broken, "\n"))
+			}
+		})
+	}
+}
+
+// With register: false, no theme offers to create an account: not in
+// the sign-in page's links, and not to the script.
+func TestExampleThemesNoRegister(t *testing.T) {
+	for name, src := range themeDirs {
+		t.Run(name, func(t *testing.T) {
+			dir := levelsSampleSite(t, name, src)
+			p := filepath.Join(dir, "site.yaml")
+			site, err := os.ReadFile(p)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(p, append(site, "  register: false\n"...), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			out := filepath.Join(t.TempDir(), "site")
+			if err := Run(dir, out); err != nil {
+				t.Fatal(err)
+			}
+			body := read(t, out, "signin.html")
+			for _, want := range []string{
+				`data-register=""`,
+				`<p class="membership-actions"><a href="/account/login?referrer=%2Fsignin.html">Sign in</a></p>`,
+				`Accounts are made by the site`,
+			} {
+				if !strings.Contains(body, want) {
+					t.Errorf("signin.html lacks %s", want)
+				}
+			}
+			if strings.Contains(body, "/account/register") {
+				t.Errorf("signin.html offers to create an account")
 			}
 		})
 	}
