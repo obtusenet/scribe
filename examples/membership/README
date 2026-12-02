@@ -9,14 +9,20 @@ members.yaml  scribe-members(8)'s configuration, to copy to
 pages/        the pages site.yaml's membership section names, with the
               default slugs: signin, signout, account (manage),
               subscribe, and license (only when membership names one).
-              Copy them into the content repository's pages/ and publish
-              them; change the words to the site's.
+              Scribe writes the first four with these same words when
+              the site has no page of the slug; copy one into the
+              content repository's pages/ and publish it only to change
+              its words.  The license is always the site's: copy it,
+              write the agreement, and publish it.
 
-The theme's site-members.js fills each page with what it is for: the
-sign-in and sign-up form, the sign-out button, the member's settings,
-why a page did not open, and the answer to the license.  Without
-JavaScript a page shows its own text, and the theme says the rest needs
-JavaScript.
+The theme's membership.html puts links to signet after each page's
+text, which work without JavaScript, and its site-members.js puts in
+their place what the page is for: the sign-in and sign-up form, the
+sign-out button, the member's settings, why a page did not open, and
+the answer to the license.  Without JavaScript a page shows its text
+and the links, and the theme says the rest needs JavaScript.  With
+register: false in the membership section, nothing offers to create an
+account.
 
 A site.yaml with membership on:
 

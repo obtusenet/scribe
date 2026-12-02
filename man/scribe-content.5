@@ -304,6 +304,11 @@ and
 .Cm subscribe .
 .It Cm license
 The agreement a member accepts; none when not given.
+.It Cm register
+Whether readers may create their own account at the members' signet:
+.Cm true ,
+the default, or
+.Cm false .
 .It Cm addons
 The add-ons whose settings the member's page shows:
 .Cm name ,
@@ -312,8 +317,11 @@ The add-ons whose settings the member's page shows:
 .Pq Xr scribe-membership 7 .
 .El
 .Pp
-While membership is on, each of these pages must be published and
-public, or the build stops.
+While membership is on, the build writes each of these pages: from the
+site's page of the slug, published, when there is one, and with
+scribe's own words otherwise; the license must be a published page of
+the site.
+A page of the site among them must be public, or the build stops.
 A page that is renamed takes its line with it.
 Needed when
 .Cm access
@@ -490,8 +498,8 @@ The subscribe page is the page named by
 .Cm membership: subscribe
 in
 .Pa site.yaml ,
-and like the other pages membership names it is the site's own, and
-must be published and public: one that is missing, unpublished or for
+and like the other pages membership names it is written by scribe when
+the site has no page of that slug published; a page of the site for
 members stops the build.
 .Pp
 Who may open a level's directory is the web server's to decide, not

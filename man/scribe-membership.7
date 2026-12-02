@@ -58,12 +58,13 @@ with it,
 .Ql signet client-add scribe-members ,
 and keep the key it prints in a file only scribe's user can read.
 .It
-The pages members are sent to, written and published in the editor
+The license, if the site has one, written and published in the editor;
+with membership on, the build stops while it is missing.
+Scribe writes the other pages members are sent to with words of its
+own, until the site publishes its own
 .Pq Sx THE PAGES ;
 .Pa examples/membership/pages
 has one of each.
-Publish them first: with membership on, the build stops while one is
-missing.
 .It
 The levels and the
 .Cm membership
@@ -146,6 +147,7 @@ membership:
   manage: account
   subscribe: subscribe
   license: terms
+  register: true
   addons:
     - name: comments
       label: Comments
@@ -238,6 +240,19 @@ Defaults to
 .It Cm license
 The agreement a member accepts, and accepts again each time it changes.
 Not given: there is none.
+.It Cm register
+Whether readers may create their own account in the members' signet
+(its
+.Cm self_registration ) :
+.Cm true ,
+the default, or
+.Cm false .
+Scribe cannot ask signet, so it is said here: with
+.Cm false
+neither the theme nor the pages' script offers to create an account,
+and the sign-in page says to ask the site's administrator for one.
+Becoming a member of the site, once signed in, is open to any account
+either way.
 .It Cm addons
 The add-ons whose settings a member manages on the
 .Cm manage
@@ -258,33 +273,57 @@ where the add-on answers, a path on the site's host with the rules of
 .Cm subscribe
 and
 .Cm license
-are slugs of pages of the site.
-While membership is on, each page must be published and public: the
-build stops on one that is missing, unpublished, or for members, and
-the editor refuses to unpublish or delete one, or to publish one with a
-level.
+are slugs, and each page is written at
+.Pa /<slug>.html .
+While membership is on, the build always writes the first four
+.Pq Sx THE PAGES :
+from the site's page of that slug when it has one, published, and
+with scribe's own words otherwise.
+The license has no words but the site's: its page must be published,
+and the build stops without it.
+Any of them that is a page of the site must be public: the build stops
+on one for members, and the editor refuses to publish one with a
+level, and to unpublish or delete the license page.
 A page that is renamed takes its line with it.
 One page may serve more than one of them.
 .Pp
 Before scribe 0.26.0 the subscribe page was a top-level
 .Cm subscribe
-key, and the builder wrote a page of its own when the site had none.
-The key is now an error that names its new place, and the site writes
-its subscribe page.
+key.
+The key is now an error that names its new place.
+In 0.26.0 the site had to have each page; from 0.27.0 scribe writes
+the ones it lacks.
 .Sh THE PAGES
-The pages above are written in the editor like any other, and say what
-they are for in the site's words;
-.Pa examples/membership/pages
-has one of each to start from.
+Sign in, sign out, the account and subscribe are scribe's own pages
+until the site writes one: a published page of the slug gives the
+title, description and text, in the site's words, and unpublishing or
+deleting it brings scribe's back.
+Scribe's words are those of
+.Pa examples/membership/pages ,
+which has one of each to start from, and a license to write.
+Scribe's pages are in no list of pages, the feed, the sitemap or the
+search index; a page of the site is listed as any other.
+.Pp
+The theme's
+.Pa templates/membership.html ,
+when it has one, writes all five, whosever the words; without it, they
+are written with the theme's page template
+.Pq Xr scribe-themes 5 .
+After the text the theme puts links that work without JavaScript:
+signing in at signet, creating an account (unless
+.Cm register
+is false), signing out, changing the password, becoming a member.
 The theme's
 .Pa site-members.js
 .Pq Xr scribe-themes 5
-adds to each, after its text, what it is for, from what the member
+puts in their place what each page is for, from what the member
 service says of the reader:
 .Bl -tag -width Ds
 .It Cm signin
 Signed out: a link to sign in at signet, coming back here, and one to
-create an account (signet mails a link to finish it).
+create an account (signet mails a link to finish it), or, with
+.Cm register
+false, to ask the administrator for one.
 Signed in and not a member: the form to become one, with a name, a
 level, the license to accept, and mail on or off; then on to the page
 the reader was sent from, or the
@@ -308,8 +347,10 @@ For a member, buttons to accept or decline it as it is now.
 A page the reader was sent from comes in its
 .Ql ?referrer= ,
 and is followed only when it is an address of the site itself.
-Without JavaScript a page shows its own text, and the theme says the
-rest needs JavaScript.
+Without JavaScript a page shows its text and the theme's links, and
+the theme says the rest needs JavaScript.
+When the member service does not answer, the links stay and the page
+says so.
 .Pp
 Signet's own pages (sign in, create an account, the account) can be
 given the site's name and colours with
@@ -440,11 +481,18 @@ the addresses of the pages above
 .Cm .Service
 and
 .Cm .Signet ,
+signet's pages
+.Pq Cm .Login , .Register , .Logout , .Account ,
+and which of the pages this is
+.Pq Cm .Page ,
 or nothing when membership is off.
+.Cm .Page.Builtin
+is true on a page whose words are scribe's.
 .Cm .Subscribe
 is the subscribe page's address as before, empty when membership is
-off
-.Pq Xr scribe-themes 5 .
+off.
+.Xr scribe-themes 5
+describes each.
 .Sh THE WEB SERVER
 Scribe does not serve the site.
 The web server serves the public pages to everyone, and each level's

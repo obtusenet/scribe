@@ -207,6 +207,12 @@ the tags stripped and a comment left behind. If a page needs something the
 Markdown does not have, it needs a **template** that produces it, not HTML in
 the body.
 
+**A page body is never a template either.** `{{.Membership.Login}}`,
+`{{.Site.Title}}` or any other `{{...}}` in a page is printed as it is
+written: the body is Markdown only. A link that depends on `site.yaml`
+(the sign-in page's link to signet, say) belongs in the theme's
+template, which has the data; the page holds words.
+
 **What does work:**
 
 ```markdown
@@ -272,21 +278,26 @@ nav:
 | `video` | no | The providers whose videos a page may show: `[youtube, vimeo]` when not given; `[]` for none. |
 | `images.sizes` | no | How wide the theme shows an image, as an HTML `sizes` attribute (`"(max-width: 760px) 100vw, 760px"`); the browser reads it to pick one of an image's sizes. Defaults to `100vw`. |
 | `access` | no | The membership levels, each with `name`, and optionally `label`, `dir`, `includes` and `paid`. Needs `membership`. |
-| `membership` | with `access` | `enabled: true` builds the pages for members; `false` builds them nowhere. Also names, by slug, the pages members are sent to: `signin`, `signout`, `manage` (default `account`), `subscribe`, and an optional `license`; and where the members' signet is (`signet`, default `/account`), and
+| `membership` | with `access` | `enabled: true` builds the pages for members; `false` builds them nowhere. Also names, by slug, the pages members are sent to: `signin`, `signout`, `manage` (default `account`), `subscribe`, and an optional `license`; whether readers may create their own account at signet (`register`, default `true`); where the members' signet is (`signet`, default `/account`), and
 the add-ons whose settings the member's page shows (`addons`: `name`,
 `label`, `settings`). See `man/scribe-membership(7)`. |
 
-**The `membership` pages must exist.** While membership is on, each page
-it names must be in `pages/`, published, and without `access`, or the
-build fails:
+**The `membership` pages are built in, except the license.** While
+membership is on, scribe writes the sign-in, sign-out, account and
+subscribe pages itself, with its own words, unless `pages/` has a
+published page of that slug: then that page gives the title,
+description and text. A page there must have no `access`. The license
+has no built-in words: when `license` is set, its page must be in
+`pages/`, published, or the build fails:
 
 ```
-build: site.yaml membership: signin names "signin", which has no page: write it, or name another
+build: site.yaml membership: license names "terms", which has no page: write it, or name another (scribe-membership(7))
 ```
 
-Write them as ordinary pages, short: the theme's script adds the forms
-and buttons after their text. `examples/membership/pages` has one of
-each to start from. Never put a top-level `subscribe:` key in
+Write them as ordinary pages, short, and only to change the words: the
+theme's `membership.html` adds the links to signet, and its script the
+forms and buttons, after their text. `examples/membership/pages` has
+one of each to start from. Never put a top-level `subscribe:` key in
 `site.yaml`: since scribe 0.26.0 it is `membership: subscribe:`, and the
 old key is an error.
 
@@ -323,7 +334,8 @@ themes that ship are `basic` (from `scribe init`), and `blog`, `news` and
 themes/<name>/
 ├── theme.yaml       its name and its page types
 ├── templates/       page.html, index.html, feed.xml.tmpl, sitemap.xml.tmpl
-│                    (required), tags.html (optional), one file per other
+│                    (required), tags.html and membership.html
+│                    (optional), one file per other
 │                    page type, and files of shared {{define}} pieces
 └── static/          css, js, images: copied to the root of the site
 ```
@@ -334,6 +346,7 @@ themes/<name>/
 | `templates/page.html` | HTML, renders a page | yes |
 | `templates/index.html` | HTML, lists the pages | yes |
 | `templates/tags.html` | HTML, one page per tag | no — without it, no tag pages are written |
+| `templates/membership.html` | HTML, the membership pages (sign in, sign out, account, subscribe, license) | no — without it, they use the page's type; it gets `.Membership.Page`, `.Login`, `.Register`, `.Logout`, `.Account` and `.Page.Builtin` |
 | `templates/feed.xml.tmpl` | text, the RSS feed | yes |
 | `templates/sitemap.xml.tmpl` | text, the sitemap | yes |
 

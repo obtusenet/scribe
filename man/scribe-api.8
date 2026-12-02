@@ -83,9 +83,13 @@ with the pages it names
 .Bd -literal -offset indent
 {"levels": [{"name", "label", "dir", "includes", "paid"}],
  "subscribe",
- "membership": {"enabled", "pages": [{"role", "slug"}]},
+ "membership": {"enabled", "pages": [{"role", "slug", "builtin"}]},
  "video"}
 .Ed
+.Pp
+.Cm builtin
+is true for a page the site has not published, which the build writes
+with scribe's own words; always false for the license, which has none.
 .Pp
 .Cm video
 is the video providers the site allows, which the editor's
@@ -165,12 +169,13 @@ fill the history with commits.
 .It DELETE Pa /api/pages/<slug>
 Remove a page and its assets.
 A page that was on the site is taken off it: the site is rebuilt.
-A page
+The license page
 .Pa site.yaml Ns 's
 .Cm membership
 names, while membership is on, is refused with
 .Dq 409 Conflict ,
 since the build needs it; the same for unpublishing it.
+The other pages it names may go: scribe writes its own in their place.
 The answer is
 .Cm {"ok": true} ,
 with a

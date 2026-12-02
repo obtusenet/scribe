@@ -207,6 +207,7 @@ and `--config` names the file.  `scribe init` writes a
 | `membership.manage` | `account` | The member's own page: level, mail, add-ons' settings |
 | `membership.subscribe` | `subscribe` | The page the web server sends a reader without the level to |
 | `membership.license` | none | The agreement a member accepts; none when not given |
+| `membership.register` | `true` | Whether readers may create their own account at the members' signet; `false` and nothing offers it |
 | `membership.addons` | none | Add-ons whose settings the member's page shows, a section each: `name`, `label`, `settings` (a path on the site's host) |
 | `video` | `[youtube, vimeo]` | The providers whose videos a page may show.  `[]` turns videos off |
 
@@ -214,10 +215,13 @@ A key `site.yaml` does not have, at the top or inside a level, is
 ignored, and every build says so: `scribe build` on its standard error,
 `scribe serve` in its log, when it starts and on every build.
 
-The `membership` pages are slugs of the site's own pages.  While
-membership is on, each must be published and public: the build stops
-on one that is missing, and the editor refuses to unpublish or delete
-one.  Renaming one changes its line in `site.yaml`.
+The `membership` pages are slugs.  While membership is on, the build
+writes the sign-in, sign-out, account and subscribe pages from the
+site's page of the slug, published, or with scribe's own words when
+there is none; the license must be a published page of the site, and
+the editor refuses to unpublish or delete it.  A page of the site
+among them must be public.  Renaming one changes its line in
+`site.yaml`.
 
 ### The editor under a path
 
@@ -511,12 +515,16 @@ mail's unsubscribe link needs no sign-in.  It runs as scribe's user and
 builds with `make members` (it needs cgo, for SQLite; scribe itself does
 not).  Its packages come in a later release.
 
-**The membership pages** are the site's own, and the shipped themes'
-`site-members.js` fills each with what it is for: signing in and
-becoming a member, signing out, the member's settings and leaving, why a
-page did not open, and the license.  `examples/membership/pages` has one
-of each to copy and reword, and `examples/signet/signet-theme.sh` gives
-signet's own pages the site's name and colours.
+**The membership pages** are scribe's own until the site publishes a
+page of the slug to give its words (the license is always the site's).
+The theme's `membership.html` writes them, with links to signet that
+work without JavaScript, and the shipped themes' `site-members.js`
+puts in their place what each is for: signing in and becoming a
+member, signing out, the member's settings and leaving, why a page did
+not open, and the license.  Scribe's pages are in no list, feed or
+sitemap.  `examples/membership/pages` has one of each to copy and
+reword, and `examples/signet/signet-theme.sh` gives signet's own pages
+the site's name and colours.
 
 **Add-ons** (a comment service, say) build on the member service rather
 than keeping members of their own: signet says who the reader is,
@@ -730,6 +738,15 @@ commit is in the service's log, as `api: <action> <slug>: ...`:
 
 ## Upgrading
 
+- **To 0.27.0 (built-in membership pages):** nothing needed.  The
+  site's sign-in, sign-out, account and subscribe pages keep working,
+  and may now be unpublished or deleted to use scribe's own words; the
+  license is still the site's page.  A theme of one's own may add
+  `templates/membership.html` and the links of the shipped themes'
+  `membership-box` (`scribe-themes(5)`, MEMBERSHIP), and give
+  `site-members.js` `data-register`; `membership` is no longer a name
+  a theme may declare as a page type.  A site whose readers cannot
+  create their own account sets `membership: register: false`.
 - **To 0.26.0 (membership):** a site with `access` levels needs a
   `membership` section, and the top-level `subscribe` key moves into it;
   both are errors naming the fix until then.  Add

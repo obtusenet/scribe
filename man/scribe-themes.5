@@ -45,6 +45,7 @@ themes/<name>/
 │   ├── feed.xml.tmpl   required: the RSS feed
 │   ├── sitemap.xml.tmpl  required
 │   ├── tags.html       optional: one page per tag
+│   ├── membership.html optional: the membership pages
 │   ├── <type>.html     one for each other page type in theme.yaml
 │   └── <other>.html    pieces the templates share
 └── static/             stylesheets, scripts, images and fonts,
@@ -107,6 +108,11 @@ a template of that name is there, and the editor shows the type as
 missing so the author can see why.
 Changing themes therefore means giving each page a type the new theme
 has, or declaring the old names in the new theme.
+.Cm index ,
+.Cm tags
+and
+.Cm membership
+are not types: a theme that declares one does not load.
 .Ss Shared pieces
 Every
 .Pa .html
@@ -335,11 +341,29 @@ names, as
 .Va .Subscribe ,
 and
 .Va .License
-(empty when there is none); and
+(empty when there is none);
 .Va .Service ,
 where a script finds the member service, and
 .Va .Signet ,
-where the members' signet is.
+where the members' signet is; signet's own pages:
+.Va .Login ,
+signing in and coming back to the sign-in page
+.Pq Pa /account/login?referrer=%2Fsignin.html ,
+.Va .Register ,
+creating an account (empty with
+.Cm register: false ) ,
+.Va .Logout
+and
+.Va .Account ,
+the password and second factor; and
+.Va .Page ,
+which membership page is being written:
+.Cm signin ,
+.Cm signout ,
+.Cm manage ,
+.Cm subscribe ,
+.Cm license ,
+or empty on every other page.
 Nil when membership is off, so
 .Ql {{with .Membership}}<a href="{{.Signin}}">Sign in</a>{{end}}
 shows the link only on a site with members.
@@ -379,6 +403,9 @@ Which of these a template receives depends on the template:
 .Sq .Site .Page .Nav .Tags .Level .Levels .Subscribe .Membership
 .It Cm tags
 .Sq .Site .Tag .Pages .Tags .Nav .Level .Levels .Subscribe .Membership
+.It Cm membership
+as
+.Cm page
 .It Cm feed.xml.tmpl
 .Sq .Site .Items
 .It Cm sitemap.xml.tmpl
@@ -429,6 +456,14 @@ The membership levels the page is for, as its front matter says them;
 empty for a public page.
 .It Va .Content
 The body of the page, rendered from Markdown to HTML.
+It is never a template: a
+.Ql {{...}}
+in a page is text.
+.It Va .Builtin
+True on a membership page whose words are scribe's, the site having no
+page of its own
+.Pq Xr scribe-membership 7 ,
+so a theme may write its own words instead.
 .El
 .Ss Actions
 The actions of a Go template are written between double braces.
@@ -758,6 +793,19 @@ page from their header, as
 A theme of one's own copies the script, the two pieces above and the
 .Cm .membership
 rules of a shipped theme's stylesheet.
+.Pp
+.Pa templates/membership.html ,
+when the theme has one, writes the membership pages: sign in, sign
+out, the account, subscribe and the license, whether their words are
+the site's page or scribe's own
+.Pq Va .Page.Builtin .
+It receives what a page does, with
+.Va .Membership.Page
+naming the page.
+Without it, those pages are written with the page's type, as any
+other.
+The shipped themes' is their plainest page: the title, the text and
+the box, with no date, byline or tags.
 .Sh THE THEMES THAT COME WITH SCRIBE
 .Bl -tag -width Ds
 .It Cm basic
