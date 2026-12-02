@@ -62,6 +62,7 @@ share/examples/scribe/membership/pages/license.md
 share/examples/scribe/membership/pages/signin.md
 share/examples/scribe/membership/pages/signout.md
 share/examples/scribe/membership/pages/subscribe.md
+share/examples/scribe/membership/smtpd-bounces.conf
 share/examples/scribe/signet/
 share/examples/scribe/signet/scribe-roles.csv
 share/examples/scribe/signet/signet-claims-roles.sh

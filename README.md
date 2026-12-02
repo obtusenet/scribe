@@ -757,7 +757,11 @@ commit is in the service's log, as `api: <action> <slug>: ...`:
   queues the messages and sends them; `scribe-members serve` sends what
   is left, and sends again what failed for a reason that may pass.
   New in `members.yaml`: `mail.provider` (`sendmail`) and
-  `mail.bounces`.
+  `mail.bounces`, which sends each message from an address of its own;
+  the mail service hands the bounces to `scribe-members bounce`
+  (`examples/membership/smtpd-bounces.conf` for OpenBSD's smtpd), and
+  an address that bounced, or whose member complained, is mailed no
+  more until the member turns mail on again.
 - **To 0.28.0 (one site, the members' pages under `/members/`):** the
   site is no longer written once per level.  Every page for members is
   at `/members/<slug>.html` (`membership: dir`), whatever its levels,

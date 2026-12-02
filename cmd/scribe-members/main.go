@@ -12,7 +12,9 @@ import (
 	"encoding/hex"
 	"flag"
 	"fmt"
+	"errors"
 	"log"
+	"log/syslog"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -37,6 +39,8 @@ commands:
   check [--config FILE]   read the configuration, site.yaml and the database, and say what is wrong
   mail-publish [--config FILE]
                           mail the members about the page a post-publish hook is told of
+  bounce --rcpt ADDRESS [--config FILE]
+                          record the bounce on the standard input (from the mail service)
   version                 print the version
 
 The configuration is %s unless --config names another
@@ -78,6 +82,12 @@ func main() {
 		path := fs.String("config", members.DefaultConfig, "the configuration file")
 		fs.Parse(os.Args[2:])
 		os.Exit(mailPublish(ctx, *path))
+	case "bounce":
+		fs := flag.NewFlagSet(os.Args[1], flag.ExitOnError)
+		path := fs.String("config", members.DefaultConfig, "the configuration file")
+		rcpt := fs.String("rcpt", "", "the address the bounce was sent to (the mail service's %{rcpt})")
+		fs.Parse(os.Args[2:])
+		os.Exit(bounce(ctx, *path, *rcpt))
 	default:
 		usage()
 	}
@@ -167,6 +177,48 @@ func mailPublish(ctx context.Context, path string) int {
 		slug, d.Queued, d.Sent, d.Retrying, d.Failed, prov.Name())
 	if d.Failed > 0 || len(d.Errors) > d.Retrying {
 		return 1
+	}
+	return 0
+}
+
+// exTempFail asks the mail service to keep the bounce and hand it over
+// again later (sysexits(3) EX_TEMPFAIL).
+const exTempFail = 75
+
+// bounce records the bounce on the standard input, sent to rcpt, as the
+// mail service hands it over (scribe-members(8), BOUNCES).  What it did
+// goes to syslog.  A bounce for an address that is no message's is
+// dropped: a bounce is never bounced.  A database that cannot be read is
+// EX_TEMPFAIL, so the mail service tries again.
+func bounce(ctx context.Context, path, rcpt string) int {
+	logger := log.New(os.Stderr, "scribe-members: ", 0)
+	if w, err := syslog.New(syslog.LOG_MAIL|syslog.LOG_INFO, "scribe-members"); err == nil {
+		logger = log.New(w, "", 0)
+		defer w.Close()
+	}
+	cfg, err := members.LoadConfig(path)
+	if err != nil {
+		logger.Printf("bounce: %v", err)
+		return exTempFail
+	}
+	store, err := members.Open(cfg.Database)
+	if err != nil {
+		logger.Printf("bounce: %v", err)
+		return exTempFail
+	}
+	defer store.Close()
+	rep, state, err := members.HandleBounce(ctx, store, rcpt, os.Stdin, time.Now())
+	switch {
+	case errors.Is(err, members.ErrNotABounceAddress):
+		logger.Printf("bounce to %s: no message sent has that address: dropped", rcpt)
+		return 0
+	case err != nil:
+		logger.Printf("bounce to %s: %v", rcpt, err)
+		return exTempFail
+	case rep.Kind == "":
+		logger.Printf("bounce to %s: no failure (%s)", rcpt, rep.Detail)
+	default:
+		logger.Printf("bounce to %s: %s (%s): the address is %s", rcpt, rep.Kind, rep.Detail, state)
 	}
 	return 0
 }

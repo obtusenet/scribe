@@ -18,6 +18,10 @@
 .Cm mail-publish
 .Op Fl -config Ar file
 .Nm
+.Cm bounce
+.Fl -rcpt Ar address
+.Op Fl -config Ar file
+.Nm
 .Cm version
 .Sh DESCRIPTION
 .Nm
@@ -59,6 +63,10 @@ hook is told of
 the sample
 .Pa post-publish-notify
 runs it.
+.It Cm bounce
+Record a bounce of the members' mail, which the mail service hands
+over on the standard input
+.Pq Sx BOUNCES .
 .It Cm version
 Print the version.
 .El
@@ -506,6 +514,69 @@ An address has a state: it works, or it
 (reported the mail as spam, taken as unsubscribing).
 Mail goes only to an address that works.
 A member who turns mail on again on their page clears the state.
+.Pp
+With the
+.Cm sendmail
+provider and
+.Cm mail.bounces
+set, each message is sent from
+.Ql local+<token>@domain ,
+its own address, and the mail service hands what comes back to it to
+.Nm
+.Cm bounce ,
+with that address as
+.Fl -rcpt
+and the bounce on the standard input.
+It reads a delivery status notification
+.Pq RFC 3464 ,
+whether in a
+.Ql multipart/report
+or, as OpenSMTPD sends it, a
+.Ql multipart/mixed :
+.Ql Action: failed
+with a 5.x.x status is a hard bounce, a 4.x.x status or a delay a soft
+one, and a notice that the message was delivered or relayed is none.
+A spam complaint
+.Pq RFC 5965 ,
+is a complaint.
+A message that is none of these is counted as a soft bounce.
+The same bounce handed over twice counts once.
+What it did goes to syslog, as
+.Ql scribe-members .
+It exits 0 when the bounce is recorded, and when the address is no
+message's (a bounce is never bounced); 75
+.Pq Dv EX_TEMPFAIL
+when the database cannot be read, so the mail service tries again.
+.Pp
+For OpenBSD's
+.Xr smtpd 8 ,
+.Pa examples/membership/smtpd-bounces.conf
+has the lines: an alias table mapping the address's local part to
+scribe's user (smtpd looks the recipient up before it delivers, without
+the
+.Ql +token ) ,
+an
+.Cm mda
+action running
+.Nm
+.Cm bounce
+with
+.Ql %{rcpt} ,
+and a
+.Cm match
+on the bounce addresses.
+smtpd compiles a
+.Cm regex
+as a basic regular expression, so the pattern avoids
+.Ql {n}
+and
+.Ql \e+ .
+Bounces from another mail server (the relay the mail went through)
+need smtpd to listen on the network and the
+.Cm match
+to be
+.Cm from any ;
+the pattern keeps it from accepting anything else.
 .Sh FILES
 .Bl -tag -width Ds -compact
 .It Pa /etc/scribe/members.yaml
