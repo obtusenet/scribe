@@ -640,9 +640,12 @@ is set, and its token as the variable
 which Mailgun gives back in its events.
 Mailgun's own unsubscribe link should stay off on the domain: the
 member's page and the message's link are the ones that count.
-A rate limit, Mailgun failing, or the key refused (which the
-administrator can fix while the message waits) is a failure that may
-pass; Mailgun's other refusals are for good.
+A rate limit, Mailgun failing, or the key refused
+.Pq Dq 401 ,
+which the administrator can fix while the message waits, is a failure
+that may pass; Mailgun's other refusals are for good, among them
+.Dq 403
+for a recipient a sandbox domain is not allowed to send to.
 .Pp
 .Cm serve
 reads Mailgun's event log every

@@ -148,8 +148,10 @@ func (p *mailgunProvider) do(ctx context.Context, method, u string, body io.Read
 
 // mailgunError is Mailgun's answer to a request it did not take: a
 // status that may pass (a rate limit, 420 or 429; its own failure, 5xx;
-// the key refused, 401 or 403, which the administrator can fix while
-// the message waits) is a TemporaryError.
+// the key refused, 401, which the administrator can fix while the
+// message waits) is a TemporaryError.  403 is Mailgun refusing this
+// message: a sandbox domain's recipient who is not authorized, a domain
+// not allowed to send; sending it again changes nothing.
 func mailgunError(what string, res *http.Response) error {
 	b, _ := io.ReadAll(io.LimitReader(res.Body, 4096))
 	var e struct {
@@ -161,7 +163,7 @@ func mailgunError(what string, res *http.Response) error {
 	}
 	err := fmt.Errorf("mailgun %s: %s: %s", what, res.Status, oneLineOf(msg))
 	switch c := res.StatusCode; {
-	case c == 420, c == 429, c >= 500, c == 401, c == 403:
+	case c == 420, c == 429, c >= 500, c == 401:
 		return TemporaryError{err}
 	}
 	return err
@@ -291,7 +293,13 @@ func (p *mailgunProvider) Events(ctx context.Context, cursor string) ([]MailEven
 		}
 		next = page.Paging.Next
 	}
-	// Never past the present: what is stored late is read next time.
+	// A read that found nothing new still moves on, to half an hour
+	// ago: the next starts half an hour before that, which catches
+	// what is stored late, without reading the same day over and over.
+	if settled := now.Add(-mailgunSettle); latest.Before(settled) {
+		latest = settled
+	}
+	// Never past the present.
 	if latest.After(now) {
 		latest = now
 	}

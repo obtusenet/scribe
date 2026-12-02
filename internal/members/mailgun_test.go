@@ -167,7 +167,7 @@ func TestMailgunOptionsAndErrors(t *testing.T) {
 	if s := f.sent[0]; s["o:testmode"] != "yes" || s["o:tracking"] != "yes" {
 		t.Errorf("fields: %v", s)
 	}
-	for status, temporary := range map[int]bool{400: false, 404: false, 401: true, 420: true, 429: true, 500: true, 503: true} {
+	for status, temporary := range map[int]bool{400: false, 403: false, 404: false, 401: true, 420: true, 429: true, 500: true, 503: true} {
 		f.status = status
 		_, err := prov.Send(ctx, Outgoing{To: "a@x.test", Message: []byte("x")})
 		if err == nil || IsTemporary(err) != temporary || !strings.Contains(err.Error(), "no thank you") {
@@ -208,8 +208,10 @@ func TestMailgunEvents(t *testing.T) {
 		evs[0].Detail != "550 bounce 5.1.1 no such user" || evs[1].Kind != BounceComplaint || evs[2].Kind != BounceComplaint {
 		t.Errorf("events: %+v", evs)
 	}
-	if next != strconv.FormatFloat(t0+180, 'f', 3, 64) {
-		t.Errorf("next cursor %s", next)
+	// The events are two hours old: the cursor moves on to half an
+	// hour ago, not to the last of them.
+	if c, _ := strconv.ParseFloat(next, 64); c < float64(time.Now().Add(-31*time.Minute).Unix()) || c > float64(time.Now().Add(-29*time.Minute).Unix()) {
+		t.Errorf("next cursor %s, want about half an hour ago", next)
 	}
 	q := f.queries[0]
 	for _, want := range []string{"begin=" + strconv.FormatInt(int64(t0)-1800, 10), "ascending=yes", "limit=300", "event=failed+OR+complained+OR+unsubscribed"} {
