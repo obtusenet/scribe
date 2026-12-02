@@ -20,7 +20,8 @@
 #
 # A site with membership (scribe-membership(7), $SCRIBE_MEMBERSHIP set)
 # does not use PUBLISH_NOTIFY: only members get mail, those who turned
-# it on and whose level can read the page.  With membership on,
+# it on and whose level can read the page, and only about a page whose
+# type site.yaml's membership: mail: types names.  With membership on,
 # scribe-members(8) mails them ("scribe-members mail-publish", each
 # message with its own unsubscribe link), run as MEMBERS_COMMAND
 # (scribe-members on the PATH by default) with MEMBERS_CONFIG as its

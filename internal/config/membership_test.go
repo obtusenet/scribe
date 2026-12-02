@@ -242,3 +242,41 @@ func TestMembershipBuiltinPagesAreTheExamples(t *testing.T) {
 		}
 	}
 }
+
+// membership: mail: types: the page types whose first publish is
+// mailed; none given, nothing is.
+func TestMembershipMailTypes(t *testing.T) {
+	s, err := Load(writeSite(t, oneLevel+"membership:\n  enabled: true\n  mail:\n    types: [page, brief]\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for typ, want := range map[string]bool{"page": true, "": true, "brief": true, "static": false} {
+		if got := s.MailsType(typ); got != want {
+			t.Errorf("MailsType(%q) = %v", typ, got)
+		}
+	}
+	for name, yaml := range map[string]string{
+		"no mail section": "membership:\n  enabled: true\n",
+		"no types":        "membership:\n  enabled: true\n  mail: {}\n",
+		"empty types":     "membership:\n  enabled: true\n  mail:\n    types: []\n",
+		"membership off":  "membership:\n  enabled: false\n  mail:\n    types: [page]\n",
+	} {
+		s, err := Load(writeSite(t, oneLevel+yaml))
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if s.MailsType("page") {
+			t.Errorf("%s: a page is mailed", name)
+		}
+	}
+	for name, c := range map[string]struct{ yaml, want string }{
+		"a label":   {"    types: [My Posts]\n", "is not a page type name"},
+		"twice":     {"    types: [page, page]\n", "named twice"},
+		"a mapping": {"    types: {page: yes}\n", "cannot unmarshal"},
+	} {
+		_, err := Load(writeSite(t, oneLevel+"membership:\n  enabled: true\n  mail:\n"+c.yaml))
+		if err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: %v, want %q", name, err, c.want)
+		}
+	}
+}

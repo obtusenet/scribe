@@ -280,7 +280,10 @@ nav:
 | `access` | no | The membership levels, each with `name`, and optionally `label`, `includes` and `paid`. A level has no `dir` (an error since 0.28.0): every page for members is in one directory, `membership: dir`, `members` by default. Needs `membership`. |
 | `membership` | with `access` | `enabled: true` builds the pages for members; `false` builds them nowhere. Also names, by slug, the pages members are sent to: `signin`, `signout`, `manage` (default `account`), `subscribe`, and an optional `license`; whether readers may create their own account at signet (`register`, default `true`); where the members' signet is (`signet`, default `/account`), and
 the add-ons whose settings the member's page shows (`addons`: `name`,
-`label`, `settings`). See `man/scribe-membership(7)`. |
+`label`, `settings`), and which page types are mailed to the members
+when first published (`mail: types: [page]`, by the type's name in
+`theme.yaml`, not its label; none: nothing is mailed; a page with the
+flag `nomail` is not). See `man/scribe-membership(7)`. |
 
 **The `membership` pages are built in, except the license.** While
 membership is on, scribe writes the sign-in, sign-out, account and

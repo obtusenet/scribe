@@ -173,11 +173,25 @@ administrator who is not signed in is sent.
 The sender of mail on publish: an address, or
 .Ql Name <address> .
 Needed to send.
+.It Cm mail.provider
+Who delivers it:
+.Cm sendmail ,
+the default, the system's mail service.
 .It Cm mail.sendmail
 The mail system's
-.Xr sendmail 8 .
+.Xr sendmail 8 ,
+for the
+.Cm sendmail
+provider.
 Defaults to
 .Pa /usr/sbin/sendmail .
+.It Cm mail.bounces
+An address,
+.Ql local@domain ,
+for bounces: each message is sent from
+.Ql local+<token>@domain ,
+its own, so a bounce says which message it was, and to whom.
+Not given: the sender's address, and bounces are not read.
 .El
 .Sh ACCESS
 The pages for members are in one directory of the site,
@@ -431,28 +445,67 @@ hook's environment
 .Ev SCRIBE_DESCRIPTION ,
 .Ev SCRIBE_URL
 and
-.Ev SCRIBE_REACH .
-It mails each member who is active, has mail on, has accepted the
-license as it is now (on a site with one), and whose level can read
-the page: any level for a public page, else one of
+.Ev SCRIBE_REACH ,
+and the page itself from the content repository.
+It mails only a page whose type
+.Pa site.yaml Ns 's
+.Cm membership: mail: types
+names and that has no
+.Cm nomail
+flag
+.Pq Xr scribe-membership 7 ;
+with no types, nothing is mailed.
+It mails each member who is active, has mail on, whose address works
+.Pq Sx BOUNCES ,
+has accepted the license as it is now (on a site with one), and whose
+level can read the page: any level for a public page, else one of
 .Ev SCRIBE_REACH .
 With membership off it mails nobody.
 .Pp
-Each member gets a message of their own, handed to
-.Cm mail.sendmail
-as
-.Ql sendmail -i -f <from> -- <member> ,
-in UTF-8, with the page's title as its subject, the description and the
-address, and a link that stops the mail with no sign-in;
+Each member gets a message of their own, in UTF-8, with the page's
+title as its subject, the description and the address, and a link that
+stops the mail with no sign-in;
 .Ql List-Unsubscribe
 and
 .Ql List-Unsubscribe-Post: List-Unsubscribe=One-Click
 .Pq RFC 8058
 let a mail program offer the same in one click.
-It prints how many it mailed; a message
-.Xr sendmail 8
-refused is told on the standard error, the others are still sent, and
-the exit status is 1.
+Its
+.Ql Message-ID
+is
+.Ql <token@domain> ,
+the message's token and the sender's domain.
+.Pp
+The messages are queued in the database, one for each member, and the
+publish is known by the page and its published text: a hook run twice
+queues nothing the second time.
+.Cm mail-publish
+sends them through
+.Cm mail.provider
+at once, and
+.Cm serve
+sends what is due every 30 seconds.
+A message the provider could not take for a reason that may pass
+.Po
+.Xr sendmail 8 Ns 's
+exit status 75
+.Pc
+is sent again after 1, 5 and 30 minutes, 2 and 6 hours, and given up
+after a day; one it refused for good is not sent again.
+A member who stops getting mail between the queue and the sending is
+not sent it.
+.Cm mail-publish
+prints how many it queued, sent, left to send again and failed; a
+message that failed is told on the standard error, and the exit status
+is 1.
+.Sh BOUNCES
+An address has a state: it works, or it
+.Em bounced
+(one hard bounce, or three soft ones within 30 days), or its member
+.Em complained
+(reported the mail as spam, taken as unsubscribing).
+Mail goes only to an address that works.
+A member who turns mail on again on their page clears the state.
 .Sh FILES
 .Bl -tag -width Ds -compact
 .It Pa /etc/scribe/members.yaml

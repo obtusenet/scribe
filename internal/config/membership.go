@@ -60,6 +60,39 @@ type Membership struct {
 	// Addons are the add-ons (comments, ...) whose settings the member's
 	// manage page shows, a section each, in this order.
 	Addons []Addon `yaml:"addons,omitempty" json:"addons,omitempty"`
+	// Mail is which pages are mailed to the members when first
+	// published; nil, or no types: none.
+	Mail *MembershipMail `yaml:"mail,omitempty" json:"mail,omitempty"`
+}
+
+// MembershipMail says which pages the members are mailed about
+// (scribe-membership(7), MAIL).
+type MembershipMail struct {
+	// Types are the theme's page type names (not their labels) whose
+	// first publish is mailed; a page with the flag nomail is not.
+	// None: nothing is mailed.
+	Types []string `yaml:"types,omitempty" json:"types"`
+}
+
+// NoMailFlag is the flag that keeps a page of a mailed type from being
+// mailed.
+const NoMailFlag = "nomail"
+
+// MailsType reports whether the first publish of a page of type typ
+// ("" is page) is mailed to the members.
+func (s Site) MailsType(typ string) bool {
+	if !s.MembershipOn() || s.Membership.Mail == nil {
+		return false
+	}
+	if typ == "" {
+		typ = "page"
+	}
+	for _, t := range s.Membership.Mail.Types {
+		if t == typ {
+			return true
+		}
+	}
+	return false
 }
 
 // Addon is an add-on whose settings a member manages on the manage
@@ -203,6 +236,18 @@ func (s *Site) checkMembership() error {
 	}
 	if strings.Trim(m.Signet, "/") == strings.Trim(m.Service, "/") {
 		return fmt.Errorf("membership: signet and service are both %s", m.Service)
+	}
+	if mm := m.Mail; mm != nil {
+		named := map[string]bool{}
+		for _, t := range mm.Types {
+			switch {
+			case !page.ValidSlug(t):
+				return fmt.Errorf("membership: mail: types: %q is not a page type name: lowercase letters, digits and dashes", t)
+			case named[t]:
+				return fmt.Errorf("membership: mail: types: %q is named twice", t)
+			}
+			named[t] = true
+		}
 	}
 	seen := map[string]bool{}
 	for i := range m.Addons {

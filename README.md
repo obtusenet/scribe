@@ -208,6 +208,7 @@ and `--config` names the file.  `scribe init` writes a
 | `membership.subscribe` | `subscribe` | The page the web server sends a reader without the level to |
 | `membership.license` | none | The agreement a member accepts; none when not given |
 | `membership.register` | `true` | Whether readers may create their own account at the members' signet; `false` and nothing offers it |
+| `membership.mail.types` | none | The page types, by name (not the editor's label), whose first publish is mailed to the members; a page with the flag `nomail` is not.  None: nothing is mailed |
 | `membership.addons` | none | Add-ons whose settings the member's page shows, a section each: `name`, `label`, `settings` (a path on the site's host) |
 | `video` | `[youtube, vimeo]` | The providers whose videos a page may show.  `[]` turns videos off |
 
@@ -745,6 +746,18 @@ commit is in the service's log, as `api: <action> <slug>: ...`:
 
 ## Upgrading
 
+- **To 0.29.0 (mail providers):** mail on publish is opt-in: only a
+  page whose type `membership: mail: types:` names is mailed (by the
+  type's name in the theme, not its label), on its first publish, and
+  not one with the flag `nomail`.  A site that mailed every new page
+  adds `mail: types: [...]` to its `membership` section; without it,
+  nobody is mailed.  The member database moves to schema 2 when
+  `scribe-members` first opens it (the address's mail state, the mail
+  queue, bounces), so 0.28.0 cannot open it after.  `mail-publish`
+  queues the messages and sends them; `scribe-members serve` sends what
+  is left, and sends again what failed for a reason that may pass.
+  New in `members.yaml`: `mail.provider` (`sendmail`) and
+  `mail.bounces`.
 - **To 0.28.0 (one site, the members' pages under `/members/`):** the
   site is no longer written once per level.  Every page for members is
   at `/members/<slug>.html` (`membership: dir`), whatever its levels,

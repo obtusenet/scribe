@@ -152,6 +152,8 @@ membership:
   subscribe: subscribe
   license: terms
   register: true
+  mail:
+    types: [page]
   addons:
     - name: comments
       label: Comments
@@ -283,6 +285,15 @@ the section's heading, the name when not given; and
 .Cm settings ,
 where the add-on answers, a path on the site's host with the rules of
 .Cm service .
+.It Cm mail
+Which pages the members are mailed about
+.Pq Sx MAIL :
+.Cm types ,
+the page types, by their names in the theme's
+.Pa theme.yaml
+(not the labels the editor shows), whose first publish is mailed.
+Not given, or empty: nothing is mailed.
+A name the theme does not declare stops the build.
 .El
 .Pp
 .Cm signin ,
@@ -501,15 +512,33 @@ The add-on refuses a change from another origin, as
 does.
 .El
 .Sh MAIL
-Only members get mail when the site publishes: those who turned it on,
-when the page is one their level can read.
+Only members get mail when the site publishes, and only about a page
+whose type
+.Cm mail: types
+names, the first time it is published: a page republished, or of
+another type, is mailed to nobody, and neither is one with the flag
+.Cm nomail
+.Pq Xr scribe-content 5 .
+In the news theme that comes with scribe, for one, the type the editor
+calls
+.Dq Story
+is named
+.Cm page ,
+so
+.Ql types: [page, feature]
+mails the stories and the features, and not the briefs.
+A member gets it when they turned mail on, their address works (it has
+not bounced), and the page is one their level can read.
 The sample
 .Pa post-publish-notify
 hook has
 .Xr scribe-members 8
 send it, one message to each, with a link that stops it without signing
-in.
+in, through the system's mail service or a provider
+.Pq Cm mail.provider No in Xr scribe-members 8 .
 With membership off, nobody is mailed.
+Before scribe 0.29.0 every first publish was mailed; a site that wants
+that now names its types.
 .Sh THE TEMPLATES
 A template gets
 .Cm .Membership :

@@ -11,7 +11,6 @@ import (
 	"mime"
 	"net/mail"
 	"net/url"
-	"os/exec"
 	"strings"
 	"time"
 
@@ -19,19 +18,70 @@ import (
 )
 
 // Mail on publish (scribe-membership(7)): when membership is on, only
-// members get mail about a new page, those who turned it on, and only
-// about a page they can read.  Each gets a message of their own, with
-// an unsubscribe link that needs no sign-in and the one-click headers
-// of RFC 8058, handed to the system's sendmail(8).
+// members get mail about a new page, those who turned it on, whose
+// address works, and only about a page they can read.  Each gets a
+// message of their own, with an unsubscribe link that needs no sign-in
+// and the one-click headers of RFC 8058.  The messages are queued
+// (queue.go) and handed to the configured provider (provider.go).
 
 // Mail is how scribe-members sends mail.
 type Mail struct {
 	// From is the sender, an address or "Name <address>".  Required to
 	// send.
 	From string `yaml:"from,omitempty"`
+	// Provider is the provider that delivers it (provider.go);
+	// "sendmail" when not given.
+	Provider string `yaml:"provider,omitempty"`
 	// Sendmail is the mail system's sendmail program; /usr/sbin/sendmail
 	// when not given.
 	Sendmail string `yaml:"sendmail,omitempty"`
+	// Bounces is the address bounces go to, as local@domain: each
+	// message is sent from local+<token>@domain (VERP), so a bounce
+	// says which message, and whose, it was.  Empty: the sender's
+	// address, and bounces are not read.
+	Bounces string `yaml:"bounces,omitempty"`
+}
+
+// ProviderName is the provider the configuration names.
+func (m Mail) ProviderName() string {
+	if m.Provider == "" {
+		return "sendmail"
+	}
+	return m.Provider
+}
+
+// Envelope is the envelope sender of the message of token: the bounce
+// address with the token, or the sender's address.
+func (m Mail) Envelope(token string) (string, error) {
+	if m.Bounces == "" {
+		a, err := mail.ParseAddress(m.From)
+		if err != nil {
+			return "", fmt.Errorf("mail.from %q: %w", m.From, err)
+		}
+		return a.Address, nil
+	}
+	local, domain, _ := strings.Cut(m.Bounces, "@")
+	return local + "+" + token + "@" + domain, nil
+}
+
+// check validates the mail section.
+func (m Mail) check() error {
+	if m.From != "" {
+		if _, err := mail.ParseAddress(m.From); err != nil {
+			return fmt.Errorf("mail.from %q: %w", m.From, err)
+		}
+	}
+	if m.Bounces != "" {
+		a, err := mail.ParseAddress(m.Bounces)
+		local, domain, ok := strings.Cut(m.Bounces, "@")
+		if err != nil || a.Address != m.Bounces || !ok || local == "" || domain == "" || strings.Contains(local, "+") {
+			return fmt.Errorf("mail.bounces %q: one address, local@domain, with no + in it", m.Bounces)
+		}
+	}
+	if _, ok := providers[m.ProviderName()]; !ok {
+		return fmt.Errorf("mail.provider: %q is not one of %s", m.Provider, strings.Join(ProviderNames(), ", "))
+	}
+	return nil
 }
 
 // SendmailPath is the sendmail program to run.
@@ -65,8 +115,10 @@ func oneLine(name, v string) error {
 	return nil
 }
 
-// Compose writes the message to one member about a page.
-func Compose(site config.Site, from string, m Member, p Published, now time.Time) ([]byte, error) {
+// Compose writes the message to one member about a page.  token, when
+// not empty, makes its Message-ID, <token@the sender's domain>, by
+// which a provider's reports and a bounce name it.
+func Compose(site config.Site, from string, m Member, p Published, now time.Time, token string) ([]byte, error) {
 	sender, err := mail.ParseAddress(from)
 	if err != nil {
 		return nil, fmt.Errorf("members: mail.from %q: %w", from, err)
@@ -94,6 +146,10 @@ func Compose(site config.Site, from string, m Member, p Published, now time.Time
 	h("To", to.String())
 	h("Subject", mime.QEncoding.Encode("utf-8", title))
 	h("Date", now.Format(time.RFC1123Z))
+	if token != "" {
+		_, domain, _ := strings.Cut(sender.Address, "@")
+		h("Message-ID", "<"+token+"@"+domain+">")
+	}
 	h("MIME-Version", "1.0")
 	h("Content-Type", "text/plain; charset=utf-8")
 	h("Content-Transfer-Encoding", "8bit")
@@ -119,38 +175,32 @@ func Compose(site config.Site, from string, m Member, p Published, now time.Time
 	return b.Bytes(), nil
 }
 
-// Send hands a message to sendmail for one recipient.
-func Send(ctx context.Context, sendmail, from, to string, msg []byte) error {
-	sender, err := mail.ParseAddress(from)
-	if err != nil {
-		return fmt.Errorf("members: mail.from %q: %w", from, err)
-	}
-	// -i: a line of a single dot does not end the message; -f: the
-	// envelope sender, where bounces go; "--" before the recipient.
-	cmd := exec.CommandContext(ctx, sendmail, "-i", "-f", sender.Address, "--", to)
-	cmd.Stdin = bytes.NewReader(msg)
-	if out, err := cmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("members: %s to %s: %v: %s", sendmail, to, err, strings.TrimSpace(string(out)))
-	}
-	return nil
+// Delivery is what a run of the queue did.
+type Delivery struct {
+	Queued   int // messages queued for the publish
+	Sent     int
+	Retrying int // to be sent again later
+	Failed   int
+	Errors   []error
 }
 
-// MailPublished mails the members who should hear of a page: of every
-// level when it is public, else of the levels it reaches.  It answers
-// how many were mailed, and the failures; one that fails does not stop
-// the others.
-func MailPublished(ctx context.Context, store *Store, contentDir string, site config.Site, m Mail, p Published, now time.Time) (int, []error) {
+// MailPublished queues the publish of key for the members who should
+// hear of the page (of every level when it is public, else of the levels
+// it reaches) and sends what the queue has due.  A publish queued
+// already queues nothing.  One message that fails does not stop the
+// others.
+func MailPublished(ctx context.Context, store *Store, contentDir string, site config.Site, m Mail, prov Provider, key string, p Published, now time.Time) Delivery {
 	if !site.MembershipOn() {
-		return 0, nil
+		return Delivery{}
 	}
 	if m.From == "" {
-		return 0, []error{errors.New("members: mail.from is not set in the configuration: nobody mailed")}
+		return Delivery{Errors: []error{errors.New("members: mail.from is not set in the configuration: nobody mailed")}}
 	}
 	license := ""
 	if site.Membership.License != "" {
 		v, err := LicenseVersion(contentDir, site)
 		if err != nil {
-			return 0, []error{fmt.Errorf("members: the license page: %w", err)}
+			return Delivery{Errors: []error{fmt.Errorf("members: the license page: %w", err)}}
 		}
 		license = v
 	}
@@ -160,20 +210,77 @@ func MailPublished(ctx context.Context, store *Store, contentDir string, site co
 	}
 	list, err := store.Recipients(ctx, levels, license)
 	if err != nil {
-		return 0, []error{err}
+		return Delivery{Errors: []error{err}}
 	}
-	sent := 0
-	var errs []error
-	for _, r := range list {
-		msg, err := Compose(site, m.From, r, p, now)
-		if err == nil {
-			err = Send(ctx, m.SendmailPath(), m.From, r.Email, msg)
-		}
+	n, err := store.Enqueue(ctx, key, p, list, now)
+	if err != nil {
+		return Delivery{Errors: []error{err}}
+	}
+	d := Deliver(ctx, store, site, m, prov, now)
+	d.Queued = n
+	return d
+}
+
+// deliverBatch is how many messages one run of the queue claims.
+const deliverBatch = 100
+
+// Deliver sends what the queue has due, through prov.  A member who no
+// longer gets mail (unsubscribed, bounced, left) since the message was
+// queued is not sent it.
+func Deliver(ctx context.Context, store *Store, site config.Site, m Mail, prov Provider, now time.Time) Delivery {
+	var d Delivery
+	for {
+		batch, err := store.Claim(ctx, now, deliverBatch)
 		if err != nil {
-			errs = append(errs, err)
-			continue
+			d.Errors = append(d.Errors, err)
+			return d
 		}
-		sent++
+		for _, q := range batch {
+			id, sendErr := deliverOne(ctx, store, site, m, prov, q, now)
+			state, err := store.Finish(ctx, q, prov.Name(), id, sendErr, now)
+			if err != nil {
+				d.Errors = append(d.Errors, err)
+				continue
+			}
+			switch state {
+			case "sent":
+				d.Sent++
+			case "queued":
+				d.Retrying++
+				d.Errors = append(d.Errors, fmt.Errorf("members: %s, to be sent again: %w", q.Email, sendErr))
+			default:
+				d.Failed++
+				d.Errors = append(d.Errors, fmt.Errorf("members: %s: %w", q.Email, sendErr))
+			}
+		}
+		if len(batch) < deliverBatch {
+			return d
+		}
 	}
-	return sent, errs
+}
+
+// errNoLongerMailed is a queued message whose member no longer gets
+// mail.
+var errNoLongerMailed = errors.New("the member no longer gets mail")
+
+func deliverOne(ctx context.Context, store *Store, site config.Site, m Mail, prov Provider, q Queued, now time.Time) (string, error) {
+	mem, err := store.Get(ctx, q.Email)
+	if errors.Is(err, ErrNoMember) {
+		return "", errNoLongerMailed
+	}
+	if err != nil {
+		return "", TemporaryError{err}
+	}
+	if mem.State != StateActive || !mem.MailPosts || mem.MailState != MailOK {
+		return "", errNoLongerMailed
+	}
+	msg, err := Compose(site, m.From, mem, q.Page, now, q.Token)
+	if err != nil {
+		return "", err
+	}
+	env, err := m.Envelope(q.Token)
+	if err != nil {
+		return "", err
+	}
+	return prov.Send(ctx, Outgoing{To: mem.Email, Envelope: env, Token: q.Token, Message: msg})
 }

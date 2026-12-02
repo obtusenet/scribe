@@ -136,6 +136,9 @@ func (c *Config) validate() error {
 	if c.Signet.Cache != nil && *c.Signet.Cache < 0 {
 		return errors.New("signet.cache cannot be negative")
 	}
+	if err := c.Mail.check(); err != nil {
+		return err
+	}
 	if a := c.Admin; a != nil {
 		switch {
 		case a.ValidateURL == "":

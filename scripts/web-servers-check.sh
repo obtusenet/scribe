@@ -462,6 +462,8 @@ access:
     includes: [basic]
 membership:
   enabled: true
+  mail:
+    types: [page]
 YAML
 	start_members "$s"
 	publish club Club basic

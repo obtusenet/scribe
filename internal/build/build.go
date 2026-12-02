@@ -139,6 +139,9 @@ func Run(contentDir, outDir string) error {
 	if err != nil {
 		return fmt.Errorf("build: %w", err)
 	}
+	if err := checkMailTypes(site, th); err != nil {
+		return err
+	}
 
 	pages, err := loadPages(contentDir)
 	if err != nil {
@@ -279,6 +282,26 @@ func Run(contentDir, outDir string) error {
 	}
 
 	return swap(outDir, tmp)
+}
+
+// checkMailTypes refuses a page type in membership: mail: types that
+// the theme does not declare: a type's name, not its label, is what is
+// written there, and a wrong one would mail nothing without a word.
+func checkMailTypes(site config.Site, th *theme.Theme) error {
+	if site.Membership == nil || site.Membership.Mail == nil {
+		return nil
+	}
+	for _, t := range site.Membership.Mail.Types {
+		if th.HasType(t) {
+			continue
+		}
+		names := make([]string, len(th.Types))
+		for i, ty := range th.Types {
+			names[i] = ty.Name
+		}
+		return fmt.Errorf("build: site.yaml membership: mail: types: %q is not a page type of the theme %s (%s); the names, not the labels the editor shows", t, th.Dir, strings.Join(names, ", "))
+	}
+	return nil
 }
 
 // checkIDs refuses two live pages with one ID: an add-on keyed on it

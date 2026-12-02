@@ -63,7 +63,22 @@ type Member struct {
 	// PaidThrough is the date a paid level is paid until; zero for
 	// none.  Not acted on until scribe takes payments.
 	PaidThrough time.Time
+	// MailState is what the mail system says of the address: MailOK,
+	// MailBounced or MailComplained.  Mail goes only to MailOK.
+	MailState   string
+	MailStateAt time.Time // zero for never
 }
+
+// The states of a member's address.
+const (
+	MailOK = "ok"
+	// MailBounced: a hard bounce, or soft ones (SoftBounces within
+	// SoftBounceWindow).
+	MailBounced = "bounced"
+	// MailComplained: the member reported the mail as spam, which is
+	// taken as an unsubscribe.
+	MailComplained = "complained"
+)
 
 const schema = `
 CREATE TABLE IF NOT EXISTS members (
@@ -90,9 +105,62 @@ CREATE TABLE IF NOT EXISTS members (
 CREATE TABLE IF NOT EXISTS members_schema (version INTEGER NOT NULL);
 `
 
+// migrations bring a database of schema version i+1 to i+2: migrations[0]
+// is from 1 to 2.  Each runs in one transaction with the version's
+// change.
+var migrations = []string{
+	// 2 (0.29.0): mail providers.  A member's address has a state; a
+	// published page is mailed through a queue; bounces and complaints
+	// are kept; a provider's events are read from a cursor.
+	`ALTER TABLE members ADD COLUMN mail_state TEXT NOT NULL DEFAULT 'ok'
+		CHECK (mail_state IN ('ok', 'bounced', 'complained'));
+	ALTER TABLE members ADD COLUMN mail_state_at TEXT;
+	CREATE TABLE mail_publishes (
+		id          INTEGER PRIMARY KEY,
+		key         TEXT NOT NULL UNIQUE,
+		slug        TEXT NOT NULL,
+		title       TEXT NOT NULL DEFAULT '',
+		description TEXT NOT NULL DEFAULT '',
+		url         TEXT NOT NULL DEFAULT '',
+		created_at  TEXT NOT NULL
+	);
+	CREATE TABLE mail_queue (
+		id          INTEGER PRIMARY KEY,
+		publish_id  INTEGER NOT NULL REFERENCES mail_publishes (id),
+		email       TEXT NOT NULL,
+		token       TEXT NOT NULL UNIQUE,
+		state       TEXT NOT NULL DEFAULT 'queued'
+		            CHECK (state IN ('queued', 'sending', 'sent', 'failed')),
+		attempts    INTEGER NOT NULL DEFAULT 0,
+		next_at     TEXT NOT NULL,
+		claimed_at  TEXT,
+		provider    TEXT NOT NULL DEFAULT '',
+		provider_id TEXT NOT NULL DEFAULT '',
+		error       TEXT NOT NULL DEFAULT '',
+		sent_at     TEXT,
+		UNIQUE (publish_id, email)
+	);
+	CREATE INDEX mail_queue_due ON mail_queue (state, next_at);
+	CREATE TABLE mail_bounces (
+		id       INTEGER PRIMARY KEY,
+		email    TEXT NOT NULL,
+		at       TEXT NOT NULL,
+		kind     TEXT NOT NULL CHECK (kind IN ('hard', 'soft', 'complaint')),
+		source   TEXT NOT NULL,
+		detail   TEXT NOT NULL DEFAULT '',
+		event_id TEXT UNIQUE,
+		queue_id INTEGER
+	);
+	CREATE INDEX mail_bounces_email ON mail_bounces (email, at);
+	CREATE TABLE mail_cursor (
+		provider TEXT PRIMARY KEY,
+		cursor   TEXT NOT NULL
+	);`,
+}
+
 // schemaVersion is the version this program writes; a database of a
 // later one is refused rather than misread.
-const schemaVersion = 1
+const schemaVersion = 2
 
 // Store is the member database.
 type Store struct {
@@ -160,10 +228,13 @@ func Open(path string) (*Store, error) {
 	err = db.QueryRow(`SELECT version FROM members_schema`).Scan(&v)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
-		if _, err := db.Exec(`INSERT INTO members_schema (version) VALUES (?)`, schemaVersion); err != nil {
+		// A new database: the first version's tables are there; the
+		// migrations bring it the rest.
+		if _, err := db.Exec(`INSERT INTO members_schema (version) VALUES (1)`); err != nil {
 			db.Close()
 			return nil, fmt.Errorf("members: %w", err)
 		}
+		v = 1
 	case err != nil:
 		db.Close()
 		return nil, fmt.Errorf("members: %w", err)
@@ -171,7 +242,34 @@ func Open(path string) (*Store, error) {
 		db.Close()
 		return nil, fmt.Errorf("members: %s is of a later scribe-members (schema %d, this one knows %d)", path, v, schemaVersion)
 	}
+	if err := migrate(db, v); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("members: %s: %w", path, err)
+	}
 	return &Store{db: db}, nil
+}
+
+// migrate brings the database from version v to schemaVersion, one
+// version a transaction.
+func migrate(db *sql.DB, v int) error {
+	for ; v < schemaVersion; v++ {
+		tx, err := db.Begin()
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Exec(migrations[v-1]); err != nil {
+			tx.Rollback()
+			return fmt.Errorf("schema %d to %d: %w", v, v+1, err)
+		}
+		if _, err := tx.Exec(`UPDATE members_schema SET version = ?`, v+1); err != nil {
+			tx.Rollback()
+			return err
+		}
+		if err := tx.Commit(); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Close closes the database.
@@ -182,13 +280,15 @@ func NormalizeEmail(e string) string { return strings.ToLower(strings.TrimSpace(
 
 const cols = `id, email, name, level, state, license_version, license_answer, mail_posts,
 	COALESCE(unsubscribe_key, ''), created_at, COALESCE(last_seen_at, ''),
-	COALESCE(license_answered_at, ''), COALESCE(delete_requested_at, ''), COALESCE(paid_through, '')`
+	COALESCE(license_answered_at, ''), COALESCE(delete_requested_at, ''), COALESCE(paid_through, ''),
+	mail_state, COALESCE(mail_state_at, '')`
 
 func scan(row interface{ Scan(...any) error }) (Member, error) {
 	var m Member
-	var created, seen, licensed, deleted, paid string
+	var created, seen, licensed, deleted, paid, mailAt string
 	err := row.Scan(&m.ID, &m.Email, &m.Name, &m.Level, &m.State, &m.LicenseVersion, &m.LicenseAnswer,
-		&m.MailPosts, &m.UnsubscribeKey, &created, &seen, &licensed, &deleted, &paid)
+		&m.MailPosts, &m.UnsubscribeKey, &created, &seen, &licensed, &deleted, &paid,
+		&m.MailState, &mailAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return m, ErrNoMember
 	}
@@ -200,6 +300,7 @@ func scan(row interface{ Scan(...any) error }) (Member, error) {
 	m.LicenseAt = parseTime(licensed)
 	m.DeleteAt = parseTime(deleted)
 	m.PaidThrough = parseTime(paid)
+	m.MailStateAt = parseTime(mailAt)
 	return m, nil
 }
 
@@ -266,7 +367,9 @@ func (s *Store) SetLicense(ctx context.Context, email, version string, accepted 
 }
 
 // SetMail turns a member's mail on publish on or off.  Turned on, they
-// get an unsubscribe key if they have none.
+// get an unsubscribe key if they have none, and their address's state
+// is cleared: a member who turns mail on again says the address works
+// (the provider's own lists are cleared by the caller).
 func (s *Store) SetMail(ctx context.Context, email string, on bool) error {
 	email = NormalizeEmail(email)
 	if !on {
@@ -276,7 +379,8 @@ func (s *Store) SetMail(ctx context.Context, email string, on bool) error {
 	if err != nil {
 		return err
 	}
-	return s.update(ctx, `UPDATE members SET mail_posts = 1, unsubscribe_key = COALESCE(unsubscribe_key, ?)
+	return s.update(ctx, `UPDATE members SET mail_posts = 1, unsubscribe_key = COALESCE(unsubscribe_key, ?),
+		mail_state = 'ok', mail_state_at = NULL
 		WHERE email = ? AND state = 'active'`, key, email)
 }
 
@@ -335,7 +439,8 @@ func newKey() (string, error) {
 // and whose level is one of levels (any level when levels is nil: a
 // public page).  Ordered by address.
 func (s *Store) Recipients(ctx context.Context, levels []string, license string) ([]Member, error) {
-	q := `SELECT ` + cols + ` FROM members WHERE state = 'active' AND mail_posts = 1 AND unsubscribe_key IS NOT NULL`
+	q := `SELECT ` + cols + ` FROM members WHERE state = 'active' AND mail_posts = 1 AND unsubscribe_key IS NOT NULL
+		AND mail_state = 'ok'`
 	var args []any
 	if license != "" {
 		q += ` AND license_answer = 'accepted' AND license_version = ?`

@@ -55,6 +55,10 @@ type Service struct {
 	Log        *log.Logger
 	// Now is the clock; time.Now when nil.
 	Now func() time.Time
+	// Mail and Provider send the mail queue (RunMail); a nil Provider
+	// sends nothing.
+	Mail     Mail
+	Provider Provider
 
 	mu      sync.Mutex
 	site    config.Site

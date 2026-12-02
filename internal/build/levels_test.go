@@ -256,6 +256,16 @@ func TestBuildLevelsLinksAndFiles(t *testing.T) {
 }
 
 // membership: dir names the members' directory.
+// A mail type the theme has builds.
+func TestBuildMailTypes(t *testing.T) {
+	dir := levelSite(t, map[string]string{
+		"site.yaml": strings.Replace(levelsSiteYAML, "enabled: true", "enabled: true\n  mail:\n    types: [page]", 1),
+	})
+	if err := Run(dir, filepath.Join(dir, "out")); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestBuildMembersDir(t *testing.T) {
 	dir := levelSite(t, map[string]string{
 		"site.yaml": strings.Replace(levelsSiteYAML, "enabled: true", "enabled: true\n  dir: club", 1),
@@ -383,6 +393,11 @@ func TestBuildLevelsRefuses(t *testing.T) {
 		"members signin page, unpublished or not": {
 			map[string]string{"pages/signin.md": levelPage("In", "[basic]", "I.\n")},
 			"signin page (site.yaml membership), so it must be public"},
+		// A type's label instead of its name is caught, not left to mail
+		// nothing.
+		"a mail type the theme lacks": {
+			map[string]string{"site.yaml": strings.Replace(levelsSiteYAML, "enabled: true", "enabled: true\n  mail:\n    types: [post]", 1)},
+			`membership: mail: types: "post" is not a page type of the theme lv (page)`},
 		"levels on a site without": {
 			map[string]string{"site.yaml": "title: T\nbase_url: https://x.test\ntheme: lv\n"},
 			"declares no levels"},
