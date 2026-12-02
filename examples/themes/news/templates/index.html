@@ -13,13 +13,13 @@
 <article class="lead">
   <div class="lead-text">
     {{template "section" $p}}
-    <h2><a href="{{url $p}}">{{template "name" $p}}</a></h2>
+    <h2><a href="{{url $p}}">{{template "name" $p}}</a>{{template "members-mark" $p}}</h2>
     {{with $p.Description}}<p class="dek">{{.}}</p>{{end}}
     {{template "byline" $p}}
   </div>
-  {{/* The story's first picture, if it has one: the story is here whole,
-       and the stylesheet shows only that picture. */}}
-  <div class="lead-picture" aria-hidden="true">{{$p.Content}}</div>
+  {{/* The story's first picture, if it has one (public, for a story
+       for members too). */}}
+  {{with $p.Picture}}<div class="lead-picture" aria-hidden="true"><p><img src="{{.}}"{{with $p.PictureSrcset}} srcset="{{.}}" sizes="(min-width: 60em) 58vw, 100vw"{{end}} alt=""></p></div>{{end}}
 </article>
 {{end}}{{else}}
 <p class="empty">No stories yet. The first story published leads this page.</p>

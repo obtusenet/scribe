@@ -2,5 +2,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 <url><loc>{{.Site.BaseURL}}/</loc></url>
-{{range .Pages}}<url><loc>{{$.Site.BaseURL}}/{{.Slug}}.html</loc>{{if not .Updated.IsZero}}<lastmod>{{date .Updated}}</lastmod>{{end}}</url>
+{{range .Pages}}<url><loc>{{$.Site.BaseURL}}{{url .}}</loc>{{if not .Updated.IsZero}}<lastmod>{{date .Updated}}</lastmod>{{end}}</url>
 {{end}}</urlset>

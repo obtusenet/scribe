@@ -7,13 +7,13 @@
 <description>{{esc .Site.Title}}</description>
 <language>{{.Site.Language}}</language>
 {{range .Items}}<item>
-<title>{{if .Title}}{{esc .Title}}{{else}}{{.Slug}}{{end}}</title>
-<link>{{$.Site.BaseURL}}/{{.Slug}}.html</link>
-<guid isPermaLink="true">{{$.Site.BaseURL}}/{{.Slug}}.html</guid>
+<title>{{if .Members}}[Members] {{end}}{{if .Title}}{{esc .Title}}{{else}}{{.Slug}}{{end}}</title>
+<link>{{$.Site.BaseURL}}{{url .}}</link>
+<guid isPermaLink="true">{{$.Site.BaseURL}}{{url .}}</guid>
 {{if not .Date.IsZero}}<pubDate>{{rfc822 .Date}}</pubDate>
 {{end}}{{with .Description}}<description>{{esc .}}</description>
 {{end}}{{range .Tags}}<category>{{esc .}}</category>
-{{end}}<content:encoded>{{cdata .Content}}</content:encoded>
-</item>
+{{end}}{{if not .Members}}<content:encoded>{{cdata .Content}}</content:encoded>
+{{end}}</item>
 {{end}}</channel>
 </rss>

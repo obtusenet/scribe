@@ -16,7 +16,6 @@ access:
   - name: basic
     label: Basic members
   - name: advanced
-    dir: adv
     includes: [basic]
   - name: vip
     label: VIP
@@ -41,16 +40,16 @@ func TestLoadLevels(t *testing.T) {
 	if len(s.Access) != 3 {
 		t.Fatalf("Access = %+v", s.Access)
 	}
-	basic, adv, vip := s.Access[0], s.Access[1], s.Access[2]
-	if basic.Label != "Basic members" || basic.Dir != "basic" {
+	basic, adv := s.Access[0], s.Access[1]
+	if basic.Label != "Basic members" {
 		t.Errorf("basic = %+v", basic)
 	}
-	// The label and the directory default to the name.
-	if adv.Label != "advanced" || adv.Dir != "adv" {
+	// The label defaults to the name.
+	if adv.Label != "advanced" {
 		t.Errorf("advanced = %+v", adv)
 	}
-	if vip.Dir != "vip" {
-		t.Errorf("vip = %+v", vip)
+	if s.Membership.Dir != DefaultMembersDir {
+		t.Errorf("membership dir = %q, want the default", s.Membership.Dir)
 	}
 	if s.SubscribeSlug() != DefaultSubscribe {
 		t.Errorf("SubscribeSlug = %q, want the default", s.SubscribeSlug())
@@ -77,14 +76,8 @@ func TestLoadLevelErrors(t *testing.T) {
 			"access:\n  - name: Basic\n", "lowercase"},
 		"twice": {
 			"access:\n  - name: a\n  - name: a\n", "declared twice"},
-		"bad dir": {
-			"access:\n  - name: a\n    dir: members/a\n", "one directory name"},
-		"reserved dir": {
-			"access:\n  - name: a\n    dir: assets\n", "builder's own"},
-		"tags dir": {
-			"access:\n  - name: tags\n", "builder's own"},
-		"same dir": {
-			"access:\n  - name: a\n    dir: m\n  - name: b\n    dir: m\n", "same dir"},
+		"a level's dir, since 0.28.0": {
+			"access:\n  - name: a\n    dir: m\n", "a level has no directory: every page for members is under membership: dir"},
 		"unknown include": {
 			"access:\n  - name: a\n    includes: [b]\n", "not a level"},
 		"includes itself": {
@@ -231,21 +224,26 @@ func TestPageURLsAndLevelsEnv(t *testing.T) {
 	if got := strings.Join(s.PageURLs("p", nil), " "); got != "https://x.test/p.html" {
 		t.Errorf("public: %q", got)
 	}
-	want := "https://x.test/basic/p.html https://x.test/adv/p.html https://x.test/vip/p.html"
-	if got := strings.Join(s.PageURLs("p", []string{"basic"}), " "); got != want {
-		t.Errorf("basic: %q", got)
+	// A page for members has one address, whatever its levels.
+	for _, access := range [][]string{{"basic"}, {"vip"}, {"advanced", "vip"}} {
+		if got := strings.Join(s.PageURLs("p", access), " "); got != "https://x.test/members/p.html" {
+			t.Errorf("%v: %q", access, got)
+		}
 	}
 	if got := s.PageURLs("p", []string{"gold"}); len(got) != 0 {
 		t.Errorf("a level the site lacks has addresses: %q", got)
 	}
-	if got := s.LevelsEnv(); got != "basic=basic advanced=adv vip=vip" {
+	if got := s.LevelsEnv(); got != "basic advanced vip" {
 		t.Errorf("LevelsEnv = %q", got)
+	}
+	if got := s.MembersDirEnv(); got != "members" {
+		t.Errorf("MembersDirEnv = %q", got)
 	}
 	if got := strings.Join(LevelNames(s.Reach([]string{"advanced"})), " "); got != "advanced vip" {
 		t.Errorf("LevelNames = %q", got)
 	}
 	var none Site
-	if none.LevelsEnv() != "" {
-		t.Error("no levels, LevelsEnv not empty")
+	if none.LevelsEnv() != "" || none.MembersDirEnv() != "" {
+		t.Error("no levels, LevelsEnv or MembersDirEnv not empty")
 	}
 }

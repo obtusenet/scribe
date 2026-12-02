@@ -88,7 +88,10 @@ a:hover { text-decoration-thickness: 2px; }
 }
 .masthead nav { grid-column: 1 / -1; }
 /* The level a members page is for, after the site's name. */
-.site-name .level { font: normal .85rem var(--sans); letter-spacing: 0; color: var(--quiet); }
+/* A page for members: marked in the lists, and its levels named on it
+ * (scribe-themes(5)). */
+.members-mark { display: inline-block; margin-left: .5em; padding: 0 .4em; border: 1px solid currentColor; border-radius: .25em; font-size: .72rem; font-weight: 600; letter-spacing: .03em; line-height: 1.5; text-transform: uppercase; vertical-align: .15em; color: var(--plum); white-space: nowrap; font-family: var(--sans); }
+.members-note { color: var(--quiet); font-size: .9em; }
 .site-name {
   font-size: 1.5rem; font-style: italic; letter-spacing: -.01em;
   color: var(--ink); text-decoration: none;

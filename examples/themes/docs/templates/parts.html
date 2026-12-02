@@ -38,13 +38,20 @@
 {{/* A page's name: its title, or its slug when it has none. */}}
 {{define "name"}}{{if .Title}}{{.Title}}{{else}}{{.Slug}}{{end}}{{end}}
 
-{{/* The front page of the tree being written: the site's, or a
-     membership level's (scribe-themes(5)). */}}
-{{define "home"}}{{with .Level}}/{{.Dir}}/{{else}}/{{end}}{{end}}
+{{/* The front page: the site's, which lists every page, the members'
+     pages among them (scribe-themes(5)). */}}
+{{define "home"}}/{{end}}
+
+{{/* A page for members, in a list: marked, so a reader knows it opens
+     to members only.  Its title, description and picture are public. */}}
+{{define "members-mark"}}{{if .Members}} <span class="members-mark">Members</span>{{end}}{{end}}
+
+{{/* On a page for members: the levels it is for. */}}
+{{define "members-note"}}{{if .Page.Members}}<p class="members-note">For members{{with levels .Page}}: {{range $i, $l := .}}{{if $i}}, {{end}}{{$l}}{{end}}{{end}}</p>{{end}}{{end}}
 
 {{define "topbar"}}<a class="skip" href="#main">Skip to the content</a>
 <header class="topbar">
-  <a class="manual" href="{{template "home" .}}">{{.Site.Title}}{{with .Level}} <span class="level">{{.Label}}</span>{{end}}</a>
+  <a class="manual" href="{{template "home" .}}">{{.Site.Title}}</a>
   {{- with .Membership}}
   <a class="account" href="{{.Manage}}">Account</a>{{end}}
   <button type="button" class="scheme" data-theme-toggle hidden>Auto</button>
@@ -110,6 +117,7 @@
 {{define "dochead"}}{{if or .Page.Title .Page.Description}}<header class="doc-head">
   {{with .Page.Title}}<h1>{{.}}</h1>{{end}}
   {{with .Page.Description}}<p class="lede">{{.}}</p>{{end}}
+  {{template "members-note" .}}
 </header>{{end}}{{end}}
 
 {{/* What is known about a page, at its foot. */}}

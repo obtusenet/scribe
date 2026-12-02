@@ -36,22 +36,27 @@
 # API.  Checked:
 #
 #   - a public page and the subscribe page open with no session;
-#   - a level sends a visitor with no session to the sign-in page, with
-#     the page as referrer, and shows nothing of it;
-#   - a basic member opens basic/, and is sent to the subscribe page
-#     from vip/, whatever query they add;
+#   - a members page (in /members/) sends a visitor with no session to
+#     the sign-in page, with the page as referrer, and shows nothing of
+#     it;
+#   - a basic member opens the basic page, and is sent to the subscribe
+#     page from the vip one, whatever query they add;
 #   - a signed-in account that is not a member is sent to the subscribe
 #     page;
-#   - a vip member opens vip/, and basic/ too;
+#   - a vip member opens both;
+#   - /members/ goes to the front page, which lists the members' pages,
+#     a page that is not there is 404, and the build's access file is
+#     never served;
 #   - the member API answers through the web server;
 #   - a page published for basic mails its members (the sample
 #     post-publish-notify hook, scribe-members mail-publish, and a
 #     sendmail that keeps the messages in a directory: nothing leaves),
 #     each message with the RFC 8058 headers and a working unsubscribe
 #     link;
-#   - a level's uploads are sandboxed and nosniff, and need the level;
-#   - with the member service down, and with signet down, no level
-#     opens.
+#   - a members page's uploads are sandboxed and nosniff, and need the
+#     level;
+#   - with the member service down, and with signet down, no members
+#     page opens.
 set -eu
 DIR=$(cd "${1:?usage: web-servers-check.sh <dir> [server ...]}" && pwd)
 shift
@@ -418,7 +423,7 @@ publish() {
 	*'"published":true'*) ok "the $3 page $1 is published" ;;
 	*) no "the $3 page $1 is published: $answer" ;;
 	esac
-	dir=$3/
+	dir=members/
 	[ "$3" = public ] && dir=
 	if [ -f "$D/$s/site-out/$dir$1.html" ]; then ok "and built into ${dir:-the site's root}"
 	else no "and built into ${dir:-the site's root} ($(cd "$D/$s/site-out" && find . -name '*.html' | tr '\n' ' '))"
@@ -465,21 +470,21 @@ YAML
 
 	is "a public page opens with no session" "$(code "$members/hello.html")" 200
 	is "the subscribe page opens with no session" "$(code "$members/subscribe.html")" 200
-	is "a level with no session sends to sign in" "$(code "$members/basic/club.html")" 302
-	case $(location "$members/basic/club.html") in
+	is "a members page with no session sends to sign in" "$(code "$members/members/club.html")" 302
+	case $(location "$members/members/club.html") in
 	*/signin.html\?referrer=*club.html*) ok "to the sign-in page, to come back" ;;
-	*) no "to the sign-in page, to come back (got $(location "$members/basic/club.html"))" ;;
+	*) no "to the sign-in page, to come back (got $(location "$members/members/club.html"))" ;;
 	esac
-	case $(body "$members/basic/club.html") in
-	*MEMBERS-club*) no "a visitor with no session sees nothing of the level" ;;
-	*) ok "a visitor with no session sees nothing of the level" ;;
+	case $(body "$members/members/club.html") in
+	*MEMBERS-club*) no "a visitor with no session sees nothing of the page" ;;
+	*) ok "a visitor with no session sees nothing of the page" ;;
 	esac
 
 	jar=$D/home/jar-$s-stranger
 	signin "$jar" stranger
-	case $(location -b "$jar" "$members/basic/club.html") in
+	case $(location -b "$jar" "$members/members/club.html") in
 	*/subscribe.html*) ok "a signed-in account that is no member is sent to the subscribe page" ;;
-	*) no "a signed-in account that is no member is sent to the subscribe page (got $(location -b "$jar" "$members/basic/club.html"))" ;;
+	*) no "a signed-in account that is no member is sent to the subscribe page (got $(location -b "$jar" "$members/members/club.html"))" ;;
 	esac
 
 	jar=$D/home/jar-$s-vip
@@ -495,20 +500,20 @@ YAML
 	*'"level":"basic"'*) ok "the member API answers through the web server" ;;
 	*) no "the member API answers through the web server: $(body -b "$jar" "$members/membership/api/me")" ;;
 	esac
-	is "a basic member opens basic/" "$(code -b "$jar" "$members/basic/club.html")" 200
-	case $(body -b "$jar" "$members/basic/club.html") in
+	is "a basic member opens the basic page" "$(code -b "$jar" "$members/members/club.html")" 200
+	case $(body -b "$jar" "$members/members/club.html") in
 	*MEMBERS-club*) ok "and reads the page" ;;
 	*) no "and reads the page" ;;
 	esac
-	is "a basic member is sent on from vip/" "$(code -b "$jar" "$members/vip/gold.html")" 302
-	case $(location -b "$jar" "$members/vip/gold.html") in
+	is "a basic member is sent on from the vip page" "$(code -b "$jar" "$members/members/gold.html")" 302
+	case $(location -b "$jar" "$members/members/gold.html") in
 	*/subscribe.html*) ok "to the subscribe page" ;;
-	*) no "to the subscribe page (got $(location -b "$jar" "$members/vip/gold.html"))" ;;
+	*) no "to the subscribe page (got $(location -b "$jar" "$members/members/gold.html"))" ;;
 	esac
 	is "the visitor's query cannot choose the check" \
-		"$(code -b "$jar" "$members/vip/gold.html?X-Forwarded-Uri=/basic/club.html")" 302
+		"$(code -b "$jar" "$members/members/gold.html?X-Forwarded-Uri=/members/club.html")" 302
 	is "nor a header of the visitor's" \
-		"$(code -b "$jar" -H 'X-Forwarded-Uri: /basic/club.html' "$members/vip/gold.html")" 302
+		"$(code -b "$jar" -H 'X-Forwarded-Uri: /members/club.html' "$members/members/gold.html")" 302
 
 	# Mail on publish: a page for basic goes to basic@ and vip@.
 	rm -f "$D/mail/"*
@@ -524,7 +529,7 @@ YAML
 	fi
 	msg=$(tr -d '\r' < "$D/mail/basic@example.com" 2>/dev/null || true)
 	case $msg in
-	*"List-Unsubscribe-Post: List-Unsubscribe=One-Click"*"/basic/news.html"*) ok "with the one-click headers and the page's address" ;;
+	*"List-Unsubscribe-Post: List-Unsubscribe=One-Click"*"/members/news.html"*) ok "with the one-click headers and the page's address" ;;
 	*) no "with the one-click headers and the page's address: $msg" ;;
 	esac
 	unsub=$(printf '%s\n' "$msg" | sed -n 's/^List-Unsubscribe: <[a-z]*:\/\/[^/]*\(\/.*\)>$/\1/p')
@@ -534,37 +539,50 @@ YAML
 	esac
 
 	jar=$D/home/jar-$s-vip
-	is "a vip member opens vip/" "$(code -b "$jar" "$members/vip/gold.html")" 200
-	is "a vip member opens basic/, which vip includes" "$(code -b "$jar" "$members/basic/club.html")" 200
-	is "and the basic page's copy in vip/" "$(code -b "$jar" "$members/vip/club.html")" 200
+	is "a vip member opens the vip page" "$(code -b "$jar" "$members/members/gold.html")" 200
+	is "a vip member opens the basic page, which vip includes" "$(code -b "$jar" "$members/members/club.html")" 200
+	is "/members/ goes to the front page" "$(code -b "$jar" "$members/members/")" 302
+	case $(location -b "$jar" "$members/members/") in
+	*://*/|/) ok "to /" ;;
+	*) no "to / (got $(location -b "$jar" "$members/members/"))" ;;
+	esac
+	is "a members page that is not there" "$(code -b "$jar" "$members/members/nothing.html")" 404
+	case $(body -b "$jar" "$members/members/.access.json") in
+	*'"club"'*) no "the build's access file is served" ;;
+	*) ok "the build's access file is not served" ;;
+	esac
+	case $(body "$members/") in
+	*/members/club.html*) ok "the front page lists the members page" ;;
+	*) no "the front page lists the members page" ;;
+	esac
 
-	install -d -m 0755 "$D/$s/site-out/basic/assets/club"
-	echo '<svg xmlns="http://www.w3.org/2000/svg"/>' > "$D/$s/site-out/basic/assets/club/x.svg"
-	echo png > "$D/$s/site-out/basic/assets/club/z.png"
-	chmod 0644 "$D/$s/site-out/basic/assets/club/"*
-	chown -R "$RUNAS" "$D/$s/site-out/basic/assets"
-	hdr=$(curl -sI -b "$jar" "$members/basic/assets/club/x.svg" | tr -d '\r')
+	install -d -m 0755 "$D/$s/site-out/members/assets/club"
+	echo '<svg xmlns="http://www.w3.org/2000/svg"/>' > "$D/$s/site-out/members/assets/club/x.svg"
+	echo png > "$D/$s/site-out/members/assets/club/z.png"
+	chmod 0644 "$D/$s/site-out/members/assets/club/"*
+	chown -R "$RUNAS" "$D/$s/site-out/members/assets"
+	hdr=$(curl -sI -b "$jar" "$members/members/assets/club/x.svg" | tr -d '\r')
 	case $hdr in
-	*" 200"*"Content-Security-Policy: sandbox;"*) ok "a level's SVG upload is sandboxed" ;;
-	*) no "a level's SVG upload is sandboxed" ;;
+	*" 200"*"Content-Security-Policy: sandbox;"*) ok "a members page's SVG upload is sandboxed" ;;
+	*) no "a members page's SVG upload is sandboxed" ;;
 	esac
-	hdr=$(curl -sI -b "$jar" "$members/basic/assets/club/z.png" | tr -d '\r')
+	hdr=$(curl -sI -b "$jar" "$members/members/assets/club/z.png" | tr -d '\r')
 	case $hdr in
-	*" 200"*"X-Content-Type-Options: nosniff"*) ok "a level's upload is nosniff" ;;
-	*) no "a level's upload is nosniff" ;;
+	*" 200"*"X-Content-Type-Options: nosniff"*) ok "a members page's upload is nosniff" ;;
+	*) no "a members page's upload is nosniff" ;;
 	esac
-	is "a level's upload needs the level too" "$(code "$members/basic/assets/club/z.png")" 302
+	is "a members page's upload needs the level too" "$(code "$members/members/assets/club/z.png")" 302
 
 	# The member service down: nothing of the levels opens.
 	kill "$(cat "$D/home/members-$s.pid")" 2>/dev/null || true
 	sleep 1
-	case $(body -b "$jar" "$members/basic/club.html") in
-	*MEMBERS-club*) no "with the member service down, a level opens" ;;
-	*) ok "with the member service down, no level opens" ;;
+	case $(body -b "$jar" "$members/members/club.html") in
+	*MEMBERS-club*) no "with the member service down, a members page opens" ;;
+	*) ok "with the member service down, no members page opens" ;;
 	esac
 	start_members "$s" >/dev/null
 	wait_for "$members/" || true
-	is "and with it back, it opens again" "$(code -b "$jar" "$members/basic/club.html")" 200
+	is "and with it back, it opens again" "$(code -b "$jar" "$members/members/club.html")" 200
 }
 
 if [ -n "$SIGNET" ]; then
@@ -581,16 +599,16 @@ for s in $SERVERS; do
 	fi
 done
 
-# Last: with signet down, no level opens.
+# Last: with signet down, no members page opens.
 if [ -n "$SIGNET" ]; then
 	kill "$(cat "$D/home/signet-http.pid")" "$(cat "$D/home/signet-fcgi.pid")" 2>/dev/null || true
 	sleep 1
 	for s in $SERVERS; do
 		p=$(levels_port "$s")
 		[ -n "$p" ] || continue
-		case $(curl -s -b "$D/home/jar-$s-vip" "http://127.0.0.1:$p/basic/club.html" || true) in
-		*MEMBERS-club*) no "$s: with signet down, a level opens" ;;
-		*) ok "$s: with signet down, no level opens" ;;
+		case $(curl -s -b "$D/home/jar-$s-vip" "http://127.0.0.1:$p/members/club.html" || true) in
+		*MEMBERS-club*) no "$s: with signet down, a members page opens" ;;
+		*) ok "$s: with signet down, no members page opens" ;;
 		esac
 	done
 fi

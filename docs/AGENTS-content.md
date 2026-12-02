@@ -277,7 +277,7 @@ nav:
 | `nav` | no | The pages shown in the navigation, in order, by slug. |
 | `video` | no | The providers whose videos a page may show: `[youtube, vimeo]` when not given; `[]` for none. |
 | `images.sizes` | no | How wide the theme shows an image, as an HTML `sizes` attribute (`"(max-width: 760px) 100vw, 760px"`); the browser reads it to pick one of an image's sizes. Defaults to `100vw`. |
-| `access` | no | The membership levels, each with `name`, and optionally `label`, `dir`, `includes` and `paid`. Needs `membership`. |
+| `access` | no | The membership levels, each with `name`, and optionally `label`, `includes` and `paid`. A level has no `dir` (an error since 0.28.0): every page for members is in one directory, `membership: dir`, `members` by default. Needs `membership`. |
 | `membership` | with `access` | `enabled: true` builds the pages for members; `false` builds them nowhere. Also names, by slug, the pages members are sent to: `signin`, `signout`, `manage` (default `account`), `subscribe`, and an optional `license`; whether readers may create their own account at signet (`register`, default `true`); where the members' signet is (`signet`, default `/account`), and
 the add-ons whose settings the member's page shows (`addons`: `name`,
 `label`, `settings`). See `man/scribe-membership(7)`. |
@@ -557,11 +557,12 @@ with these in the environment (one with no value is not set):
 | `SCRIBE_CONTENT`, `SCRIBE_OUT` | The content repository and the generated site. |
 | `SCRIBE_PAGE` | The page's file, relative: `drafts/<slug>.md`, or `pages/<slug>.md` when there is no draft. For `pre-publish`, what will go live. |
 | `SCRIBE_PAGE_ID` | The page's `id`. Not set when it has none (a `pre-publish` for a page from before IDs), nor for `post-build`. |
-| `SCRIBE_TITLE`, `SCRIBE_DESCRIPTION`, `SCRIBE_URL` | The page's title, description, and address on the site. A members page's is in the first level it reaches: `<base_url>/<dir>/<slug>.html`. |
-| `SCRIBE_URLS` | Every address the page has, separated by spaces: the public one, or one per level it reaches. |
+| `SCRIBE_TITLE`, `SCRIBE_DESCRIPTION`, `SCRIBE_URL` | The page's title, description, and address on the site. A members page's is in the members' directory: `<base_url>/members/<slug>.html`. |
+| `SCRIBE_URLS` | The same address, as a list of one. |
 | `SCRIBE_ACCESS` | A members page's levels as its `access` says them, separated by spaces. Not set for a public page. |
-| `SCRIBE_REACH` | Every level a members page is copied to (its own, and each that includes one), in `site.yaml`'s order. Not set for a public page. |
-| `SCRIBE_LEVELS` | `post-build`: the site's levels as `name=dir` pairs separated by spaces. Not set without levels, or while membership is off. |
+| `SCRIBE_REACH` | Every level whose members may read a members page (its own, and each that includes one), in `site.yaml`'s order. Not set for a public page. |
+| `SCRIBE_LEVELS` | `post-build`: the names of the site's levels, separated by spaces. Not set without levels, or while membership is off. |
+| `SCRIBE_MEMBERS` | The members' directory (`membership: dir`) under `SCRIBE_OUT`. Not set while membership is off. |
 | `SCRIBE_WAS` | Publish and unpublish: the state before — `draft` for a first publish. |
 | `SCRIBE_ASSET` | `post-asset-upload`: the uploaded file, relative. |
 
@@ -593,8 +594,8 @@ the event's name and put the hooks in `hooks/<event>.d/`. The samples, in
 `examples/hooks/` (installed in `/usr/local/share/examples/scribe/hooks/`), are a
 pre-publish check, image sizes with ImageMagick, mail on publish, a search
 index for the site with `site-search.js`, and Pagefind.  On a site with
-levels the search index is written once per tree (the public one never
-lists a members page), Pagefind indexes the public site only, and mail on
+levels the search index lists the members' pages by their title and
+description, never their text, Pagefind indexes the public pages only, and mail on
 publish, with membership on, goes to the members who can read the page,
 from the member database (`scribe-members mail-publish`); with
 membership off, to nobody. `SCRIBE_MEMBERSHIP` (`on`, `off`, or unset)

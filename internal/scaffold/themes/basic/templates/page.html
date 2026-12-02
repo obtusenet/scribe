@@ -11,6 +11,7 @@
 <main id="main">
 <article>
 {{with .Page.Title}}<h1>{{.}}</h1>{{end}}
+{{template "members-note" .}}
 {{if or (not .Page.Date.IsZero) .Page.Author}}<p class="byline">
   {{- with .Page.Author}}{{.}}{{end}}
   {{- if and .Page.Author (not .Page.Date.IsZero)}} &middot; {{end}}

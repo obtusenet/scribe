@@ -27,7 +27,7 @@ Signet authenticates; a member is the signet account of the same email
 address.
 The web server asks
 .Nm
-whether a session may open a level's directory, and the site's pages
+whether a session may open a page for members, and the site's pages
 ask it who is signed in and change what a member may change
 .Pq Xr scribe-membership 7 .
 .Pp
@@ -92,8 +92,10 @@ The content repository:
 and the license page are read from it.
 Required.
 .It Cm out
-The built site, served for a web server that cannot ask
-.Pq Sx THE LEVELS' FILES .
+The built site: its members' access file is read from it
+.Pq Sx ACCESS ,
+and its files served for a web server that cannot ask
+.Pq Sx THE MEMBERS' FILES .
 Defaults to
 .Cm output_dir
 of
@@ -178,10 +180,28 @@ Defaults to
 .Pa /usr/sbin/sendmail .
 .El
 .Sh ACCESS
-A session may open the directory of a level when signet vouches for it,
-its account is a member, active, who has accepted the current version
-of the license (on a site with one), and the member's level is that
-level or includes it.
+The pages for members are in one directory of the site,
+.Cm membership: dir
+of
+.Pa site.yaml
+.Pq Pa /members ,
+and the build writes beside them
+.Pa .access.json ,
+each page's levels
+.Pq Xr scribe-content 5 ,
+which
+.Nm
+reads from
+.Cm out ,
+again whenever the build replaces it.
+A path of the directory belongs to a page:
+.Pa /<dir>/<slug>.html ,
+and its files,
+.Pa /<dir>/assets/<slug>/ .
+A session may open it when signet vouches for it, its account is a
+member, active, who has accepted the current version of the license
+(on a site with one), and the member's level is one of the page's
+levels or includes one of them.
 A paid level is not checked yet: scribe takes no payments.
 .Sh THE WEB SERVER
 Everything is under
@@ -208,17 +228,24 @@ is no session (send the visitor to sign in),
 .Dq 403
 is a session that may not (send them to the subscribe page),
 .Dq 400
-is a path in no level's directory, a mistake in the web server's
-configuration, and
+is a path outside the members' directory, a mistake in the web
+server's configuration, and
 .Dq 503
 is signet or the database not answering.
 Anything but 200 opens nothing.
+A path of the directory that is no page's is
+.Dq 200
+when the site has no such file, so the web server answers its own
+404, and
+.Dq 403
+when it has one, or for a name the build does not write (the access
+file): nginx's auth_request takes no other answer.
 .El
-.Ss THE LEVELS' FILES
+.Ss THE MEMBERS' FILES
 OpenBSD
 .Xr httpd 8
 cannot ask another program before serving a file, so it sends the
-requests for each level's directory to
+requests for the members' directory to
 .Nm
 over FastCGI, and
 .Nm
@@ -238,7 +265,13 @@ at the end is
 Without a session the visitor is sent to the sign-in page, and without
 the level to the subscribe page, each with
 .Ql ?referrer=
-and the page they asked for.
+and the page they asked for; a path that is no page's is
+.Dq 404 ,
+and the directory itself,
+.Pa /<dir>
+or
+.Pa /<dir>/ ,
+is sent to the site's front page, which lists the pages.
 A file is sent with its type,
 .Ql Cache-Control: private, max-age=300 ,
 .Ql Vary: Cookie

@@ -94,7 +94,7 @@ func TestMailPublishedRecipients(t *testing.T) {
 
 	// A page for vip: vip members only.
 	n, errs := MailPublished(ctx, h.svc.Store, h.content, site, cfg,
-		Published{Slug: "gold", Title: "Gold", URL: "https://site.test/vip/gold.html", Reach: []string{"vip"}}, time.Now())
+		Published{Slug: "gold", Title: "Gold", URL: "https://site.test/members/gold.html", Reach: []string{"vip"}}, time.Now())
 	if got := strings.Join(sent(t, dir), " "); got != "vip@example.com" || n != 1 {
 		t.Errorf("a vip page went to %q (%d)", got, n)
 	}
@@ -142,7 +142,7 @@ func TestMailMessage(t *testing.T) {
 	cfg := Mail{From: "Harbour Notes <news@site.test>", Sendmail: prog}
 	MailPublished(context.Background(), h.svc.Store, h.content, site, cfg,
 		Published{Slug: "gold", Title: "Café notes — gold", Description: "What we found.",
-			URL: "https://site.test/vip/gold.html", Reach: []string{"vip"}}, time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC))
+			URL: "https://site.test/members/gold.html", Reach: []string{"vip"}}, time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC))
 	raw, err := os.ReadFile(filepath.Join(dir, "vip@example.com"))
 	if err != nil {
 		t.Fatal(err)
@@ -170,7 +170,7 @@ func TestMailMessage(t *testing.T) {
 		t.Errorf("Subject %q decodes to %q", msg.Header.Get("Subject"), subject)
 	}
 	body := string(raw[strings.Index(string(raw), "\r\n\r\n")+4:])
-	for _, want := range []string{"Hello Vic Vip,", "Café notes — gold", "What we found.", "https://site.test/vip/gold.html", unsub} {
+	for _, want := range []string{"Hello Vic Vip,", "Café notes — gold", "What we found.", "https://site.test/members/gold.html", unsub} {
 		if !strings.Contains(body, want) {
 			t.Errorf("the body lacks %q:\n%s", want, body)
 		}

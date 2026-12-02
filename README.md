@@ -192,14 +192,14 @@ and `--config` names the file.  `scribe init` writes a
 | `output_dir` | none | Where the site is built; relative to the content repository, so `../site-out` keeps it out of git |
 | `nav` | none | The pages in the navigation, in order, by slug.  An unpublished page is left out; a slug that names no page is an error |
 | `images.sizes` | `100vw` | The `sizes` of an image that has several sizes, like `"(max-width: 760px) 100vw, 760px"` |
-| `access` | none | The membership levels, in the order the editor offers them.  A page for a level is written into the level's directory, which the web server protects.  None: every page is public |
+| `access` | none | The membership levels, in the order the editor offers them.  A page for a level is written into the members' directory (`membership.dir`), and the member service decides, page by page, who may open it.  None: every page is public |
 | `access[].name` | none, required | What a page names: lowercase letters, digits and dashes |
 | `access[].label` | the name | What the editor shows |
-| `access[].dir` | the name | The level's directory in the site; not `tags` or `assets`, and not a name the theme's or the site's `static/` uses |
 | `access[].includes` | none | The levels whose pages this level gets as well, followed through: `vip` including `advanced` including `basic` gets the `basic` pages too |
 | `access[].paid` | `no` | Whether a member pays for the level.  Not acted on yet |
 | `membership` | none | Needed when `access` declares levels (`scribe-membership(7)`) |
 | `membership.enabled` | off | `true` builds the pages for members; `false`, or not given, builds them nowhere |
+| `membership.dir` | `members` | The directory every page for members is written into, whatever its levels; not `tags` or `assets`, and not a name the theme's or the site's `static/` uses |
 | `membership.service` | `/membership` | Where the pages' script finds the member service: a path on the site's host |
 | `membership.signet` | `/account` | Where the members' signet is on the site's host (its `base_path`): sign in, create an account, sign out |
 | `membership.signin` | `signin` | The page to sign in, or create an account |
@@ -261,8 +261,8 @@ uploads a page publishes (under `/assets/`) the way the editor does:
 an SVG with a sandbox `Content-Security-Policy`, so a script in it never
 runs when the file is opened on its own, and every upload with
 `X-Content-Type-Options: nosniff`.  An `<img>` still shows the SVG.
-A site with membership levels also needs the proxy to guard each
-level's directory, with signet; see [Members pages](#members-pages).
+A site with membership levels also needs the proxy to guard the
+members' directory, with the member service; see [Members pages](#members-pages).
 
 With Caddy 2.8 or later (`examples/web-servers/Caddyfile` is the full
 example):
@@ -507,9 +507,9 @@ lists the steps; `examples/membership/members.yaml` and
 SQLite database of its own: name, level, the license they accepted,
 mail on or off, and a request to be deleted.  Signet authenticates; a
 member is the signet account of the same address.  It answers the web
-server's question (may this session open this level's directory?) for
-Caddy and nginx, and serves the levels' files itself for OpenBSD's
-httpd, which cannot ask (`examples/web-servers/*-levels*`).  The site's pages use its API to sign up,
+server's question (may this session open this page?) for Caddy and
+nginx, and serves the members' files itself for OpenBSD's httpd, which
+cannot ask (`examples/web-servers/*-levels*`).  The site's pages use its API to sign up,
 accept the license, turn mail on or off, and ask to be deleted; a
 mail's unsubscribe link needs no sign-in.  It runs as scribe's user and
 builds with `make members` (it needs cgo, for SQLite; scribe itself does
@@ -542,36 +542,42 @@ claim `members: admin` (a third field `admin` in the roles file).  Set
 `admin:` in `members.yaml` to have it; `make members-check` tries it in
 a browser.
 
-The build writes a public page once, at the root, and a members page
-into the directory of every level that can read it, and never at the
-root:
+The build writes the site once: a public page at the root, and a page
+for members in the members' directory (`membership.dir`, `members` by
+default), whatever its levels:
 
 ```
 site-out/
-├── index.html, feed.xml, sitemap.xml, tags/   public pages only
-├── <slug>.html, assets/<slug>/                a public page
+├── index.html, feed.xml, tags/                every page, the members' marked
+├── sitemap.xml                                public pages only
+├── <slug>.html, assets/<slug>/                a public page; a members page's picture
 ├── subscribe.html, signin.html, …             the membership pages, public
-└── basic/, vip/                               one per level: its index, tags, pages and their files
+└── members/                                   the members' pages and their files,
+    └── .access.json                           and each one's levels
 ```
 
-Each copy is rendered as seen from its level: its links, images and the
-theme's lists point into that directory.  Feeds and sitemaps list public
-pages only.
+**Every list shows the members' pages** (the front page, the tag pages,
+the feed), by their title, description and picture, never their text,
+marked "Members"; a page's first image is public for that, its other
+files are not.  The sitemap leaves them out.  A reader who opens one is
+sent to sign in, or to the subscribe page; a member reads it.  Levels
+come and go in `site.yaml` without a page's address changing.
 
-**Who may open a directory is the web server's to enforce**, asking
-the member service, since scribe does not serve the site.  The examples
+**Who may open a page is the web server's to enforce**, asking the
+member service, since scribe does not serve the site.  The examples
 `Caddyfile-levels` and `nginx-levels.conf` ask `scribe-members` by
-forward-auth, and `httpd-levels.conf` hands the levels' directories to
-it over FastCGI: a visitor who is not signed in goes to the sign-in
-page and comes back, and one without the level goes to the subscribe
-page.  `scribe-serve(8)` says what the web server must do.
+forward-auth, and `httpd-levels.conf` hands the members' directory to
+it over FastCGI, one rule for every level: a visitor who is not signed
+in goes to the sign-in page and comes back, and one without the level
+goes to the subscribe page.  `scribe-members` decides from the
+`.access.json` the build writes.  `scribe-serve(8)` says what the web
+server must do.
 
-Hooks are told a page's levels and addresses; the search index sample
-writes one index per level, and mail on publish mails the members who
-turned mail on and can read the page, through `scribe-members
-mail-publish`, each message with its own unsubscribe link
-([Hooks](#hooks)).  Every copy has the
-page's `id`, so comments keyed on it span the levels.
+Hooks are told a page's levels and address; the search index sample
+lists the members' pages by title and description, and mail on publish
+mails the members who turned mail on and can read the page, through
+`scribe-members mail-publish`, each message with its own unsubscribe
+link ([Hooks](#hooks)).
 
 ### The page details
 
@@ -681,11 +687,12 @@ into a site: that is the administrator's choice.  `scribe-hooks(8)` is
 the contract.
 
 On a site with membership levels a hook is told a page's levels, the
-levels it reaches and every address it has (`SCRIBE_ACCESS`,
-`SCRIBE_REACH`, `SCRIBE_URLS`), and `post-build` the levels and their
-directories (`SCRIBE_LEVELS`); every hook is told whether membership is
-on (`SCRIBE_MEMBERSHIP`).  The search index sample writes an index for
-each level beside the public one, Pagefind indexes the public site only,
+levels it reaches and its address (`SCRIBE_ACCESS`, `SCRIBE_REACH`,
+`SCRIBE_URL`), and `post-build` the levels (`SCRIBE_LEVELS`); every hook
+is told whether membership is on (`SCRIBE_MEMBERSHIP`) and the members'
+directory (`SCRIBE_MEMBERS`).  The search index sample lists the
+members' pages by title and description, Pagefind indexes the public
+pages only,
 and mail on publish, with membership on, mails the members through
 `scribe-members mail-publish`, and with it off mails nobody.
 
@@ -738,6 +745,21 @@ commit is in the service's log, as `api: <action> <slug>: ...`:
 
 ## Upgrading
 
+- **To 0.28.0 (one site, the members' pages under `/members/`):** the
+  site is no longer written once per level.  Every page for members is
+  at `/members/<slug>.html` (`membership: dir`), whatever its levels,
+  and every list shows it, marked, without its text.  Remove `dir:`
+  from each level in `site.yaml` (it is an error until then).  Replace
+  the web server's rule per level with the one for `/members/` of the
+  new `Caddyfile-levels`, `nginx-levels.conf` or `httpd-levels.conf`.
+  A theme of one's own: its `{{with .Level}}` code does nothing now
+  (`.Level` is always empty, and its home link is `/`); mark the
+  members' pages in its lists with `.Members` (the shipped themes'
+  `members-mark`, `members-note` and their CSS), take a list's picture
+  from `.Picture`, which is public for a members page too, and write
+  the feed's links with `url`.  Hooks get `SCRIBE_MEMBERS`;
+  `SCRIBE_LEVELS` is the names only, and `SCRIBE_URLS` one address.
+  The old addresses (`/basic/<slug>.html`) are gone.
 - **To 0.27.0 (built-in membership pages):** nothing needed.  The
   site's sign-in, sign-out, account and subscribe pages keep working,
   and may now be unpublished or deleted to use scribe's own words; the

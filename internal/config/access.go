@@ -11,22 +11,24 @@ import (
 )
 
 // reservedDirs are the directories the builder writes at the root of the
-// site for itself, which a level's directory may not take.
+// site for itself, which the members' directory may not take.
 var reservedDirs = map[string]bool{"tags": true, "assets": true}
 
 // Level is a membership level of the site (site.yaml access).  A page
-// that names a level is copied into the level's directory, and into the
-// directory of every level that includes it; the web server decides who
-// may open each directory.
+// that names a level is written into the members' directory
+// (membership: dir), with every other page for members; the member
+// service decides, page by page, who may open it.  A level is not a
+// directory, so levels come and go without the site's addresses
+// changing.
 type Level struct {
 	// Name is what a page's access names: lowercase letters, digits
 	// and dashes.
 	Name string `yaml:"name" json:"name"`
 	// Label is what the editor shows.  The name when not given.
 	Label string `yaml:"label,omitempty" json:"label"`
-	// Dir is the level's directory in the site, one path segment.  The
-	// name when not given.
-	Dir string `yaml:"dir,omitempty" json:"dir"`
+	// Dir was the level's directory in the site before scribe 0.28.0.
+	// Read only to say where it went: given, it is an error.
+	Dir string `yaml:"dir,omitempty" json:"-"`
 	// Includes names the levels whose pages this level gets as well:
 	// vip includes advanced, so a page for advanced is also in vip.
 	Includes []string `yaml:"includes,omitempty" json:"includes,omitempty"`
@@ -42,7 +44,6 @@ type Level struct {
 // the editor shows why.
 func (s *Site) checkAccess() error {
 	byName := make(map[string]bool, len(s.Access))
-	byDir := make(map[string]string, len(s.Access))
 	for i := range s.Access {
 		l := &s.Access[i]
 		if l.Name == "" {
@@ -58,19 +59,9 @@ func (s *Site) checkAccess() error {
 		if l.Label == "" {
 			l.Label = l.Name
 		}
-		if l.Dir == "" {
-			l.Dir = l.Name
+		if l.Dir != "" {
+			return fmt.Errorf("access: level %q: dir: since scribe 0.28.0 a level has no directory: every page for members is under membership: dir (/%s/ by default); remove the line (scribe-membership(7))", l.Name, DefaultMembersDir)
 		}
-		if !page.ValidSlug(l.Dir) {
-			return fmt.Errorf("access: level %q: dir %q must be one directory name: lowercase letters, digits and dashes", l.Name, l.Dir)
-		}
-		if reservedDirs[l.Dir] {
-			return fmt.Errorf("access: level %q: dir %q is the builder's own", l.Name, l.Dir)
-		}
-		if other, ok := byDir[l.Dir]; ok {
-			return fmt.Errorf("access: levels %q and %q have the same dir %q", other, l.Name, l.Dir)
-		}
-		byDir[l.Dir] = l.Name
 	}
 	for _, l := range s.Access {
 		seen := make(map[string]bool, len(l.Includes))
@@ -202,23 +193,20 @@ func (s Site) CheckAccess(names []string) error {
 	return nil
 }
 
-// PageURLs answers every address a page with this access has on the
-// site: the public one for a public page, else one in each level it
-// reaches, in site.yaml's order, so the first is in the first of them.
+// PageURLs answers the addresses a page with this access has on the
+// site: the public one for a public page, else the one in the members'
+// directory.  A list, as hooks are told (SCRIBE_URLS), with one entry.
 //
-// With membership off a page for members is not built, and has none.
+// With membership off a page for members is not built, and has none;
+// nor has a page whose levels are none of the site's.
 func (s Site) PageURLs(slug string, access []string) []string {
 	if access == nil {
 		return []string{s.BaseURL + "/" + slug + ".html"}
 	}
-	if !s.MembershipOn() {
+	if !s.MembershipOn() || len(s.Reach(access)) == 0 {
 		return nil
 	}
-	var out []string
-	for _, l := range s.Reach(access) {
-		out = append(out, s.BaseURL+"/"+l.Dir+"/"+slug+".html")
-	}
-	return out
+	return []string{s.BaseURL + "/" + s.Membership.Dir + "/" + slug + ".html"}
 }
 
 // LevelNames answers the names of levels, in their order.
@@ -230,18 +218,21 @@ func LevelNames(levels []Level) []string {
 	return out
 }
 
-// LevelsEnv answers the site's levels as name=dir pairs separated by
-// spaces, for a hook (scribe-hooks(8), SCRIBE_LEVELS); empty when the
-// site has none.
-//
-// Empty too when membership is off: no level's directory is built.
+// LevelsEnv answers the names of the site's levels separated by spaces,
+// for a hook (scribe-hooks(8), SCRIBE_LEVELS); empty when the site has
+// none, or membership is off.
 func (s Site) LevelsEnv() string {
 	if !s.MembershipOn() {
 		return ""
 	}
-	pairs := make([]string, len(s.Access))
-	for i, l := range s.Access {
-		pairs[i] = l.Name + "=" + l.Dir
+	return strings.Join(LevelNames(s.Access), " ")
+}
+
+// MembersDirEnv answers the members' directory, for a hook
+// (scribe-hooks(8), SCRIBE_MEMBERS); empty when membership is off.
+func (s Site) MembersDirEnv() string {
+	if !s.MembershipOn() {
+		return ""
 	}
-	return strings.Join(pairs, " ")
+	return s.Membership.Dir
 }

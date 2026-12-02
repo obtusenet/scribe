@@ -29,6 +29,10 @@ type Membership struct {
 	// pages' script finds the member service.  DefaultService when not
 	// given.
 	Service string `yaml:"service,omitempty" json:"service"`
+	// Dir is the directory every page for members is written into, one
+	// path segment: /<dir>/<slug>.html, whatever the page's levels.
+	// DefaultMembersDir when not given.
+	Dir string `yaml:"dir,omitempty" json:"dir"`
 	// Signet is where the members' signet is on the site's host (its
 	// base_path): the pages send a reader to <signet>/login,
 	// <signet>/register and <signet>/account, and sign out at
@@ -74,6 +78,8 @@ type Addon struct {
 // The pages membership names when site.yaml does not.
 const (
 	DefaultService = "/membership"
+	// DefaultMembersDir is the members' directory.
+	DefaultMembersDir = "members"
 	DefaultSignet  = "/account"
 	DefaultSignin  = "signin"
 	DefaultSignout = "signout"
@@ -174,6 +180,15 @@ func (s *Site) checkMembership() error {
 			return fmt.Errorf("membership: %s: %q is not a page slug", f.key, *f.v)
 		}
 	}
+	if m.Dir == "" {
+		m.Dir = DefaultMembersDir
+	}
+	switch {
+	case !page.ValidSlug(m.Dir):
+		return fmt.Errorf("membership: dir: %q must be one directory name: lowercase letters, digits and dashes", m.Dir)
+	case reservedDirs[m.Dir]:
+		return fmt.Errorf("membership: dir: %q is the builder's own", m.Dir)
+	}
 	if m.Service == "" {
 		m.Service = DefaultService
 	}
@@ -215,7 +230,7 @@ func (s *Site) checkMembership() error {
 // checkService checks the address of the service or of signet: a path
 // on the site's own host, so the member's cookie goes with the
 // script's requests, whose first directory is not one the builder
-// writes.
+// writes (the members' directory among them).
 func (s Site) checkService(p string) error {
 	if !strings.HasPrefix(p, "/") || strings.HasPrefix(p, "//") {
 		return fmt.Errorf("%q must be a path on the site's host, starting with /", p)
@@ -229,10 +244,8 @@ func (s Site) checkService(p string) error {
 	if reservedDirs[first] {
 		return fmt.Errorf("%q is under /%s/, which the builder writes", p, first)
 	}
-	for _, l := range s.Access {
-		if l.Dir == first {
-			return fmt.Errorf("%q is under /%s/, the directory of the level %q", p, first, l.Name)
-		}
+	if m := s.Membership; m != nil && m.Dir == first {
+		return fmt.Errorf("%q is under /%s/, the members' directory (membership: dir)", p, first)
 	}
 	return nil
 }

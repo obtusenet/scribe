@@ -54,6 +54,9 @@ func main() {
 			if v := site.MembershipEnv(); v != "" {
 				ev.Env["SCRIBE_MEMBERSHIP"] = v
 			}
+			if v := site.MembersDirEnv(); v != "" {
+				ev.Env["SCRIBE_MEMBERS"] = v
+			}
 		}
 		if w := hooks.New(*content, resolved, log.Default()).Fire(ev); w != "" {
 			// The site is built: a hook that failed is told, not fatal.

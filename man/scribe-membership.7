@@ -28,12 +28,13 @@ The member service: knows who is a member, at which level, and what
 they have agreed to and asked for (mail, the license), in a SQLite
 database of its own; a member is tied to their signet account by its
 email address.
-The web server asks it whether a session may open a level's directory,
+The web server asks it whether a session may open a page for members,
 and the pages ask it who is signed in.
 .It Xr scribe 1
-Builds the site: the public pages at its root, the pages for members in
-the levels' directories, and the pages members are sent to, which are
-ordinary pages of the site written in the editor.
+Builds the site, once: the public pages at its root, the pages for
+members in the members' directory, every page in the lists (a members
+page without its text, and marked), and the pages members are sent
+to.
 .El
 .Sh SETTING UP
 In order; each step names where it is told in full.
@@ -89,7 +90,9 @@ The web server, from
 or
 .Pa httpd-levels.conf
 .Pq Sx THE WEB SERVER :
-one rule per level's directory, and
+one rule for the members' directory,
+.Pa /members/ ,
+and
 .Pa /membership/
 and
 .Pa /account/
@@ -140,6 +143,7 @@ access:
     paid: yes
 membership:
   enabled: true
+  dir: members
   service: /membership
   signet: /account
   signin: signin
@@ -178,17 +182,31 @@ Needed when
 .Cm access
 declares levels: a site with levels and no
 .Cm membership
-section does not build, so that the levels' pages never go anywhere
+section does not build, so that the members' pages never go anywhere
 without being meant to.
 .Bl -tag -width Ds
 .It Cm enabled
 The switch.
 .Cm true
-builds the pages for members into the levels' directories.
+builds the pages for members into the members' directory.
 .Cm false ,
 or not given (with a warning), leaves them off the site altogether:
-they are built nowhere, no level has a directory, the hooks are told of
-no levels, and the pages below are not needed.
+they are built nowhere, there is no members' directory, the hooks are
+told of no levels, and the pages below are not needed.
+.It Cm dir
+The members' directory: every page for members is written into it,
+.Pa /<dir>/<slug>.html ,
+whatever its levels, so that levels come and go without an address
+changing.
+One directory name, not
+.Pa assets
+or
+.Pa tags .
+Defaults to
+.Pa members .
+A level had a directory of its own before scribe 0.28.0; its
+.Cm dir
+is now an error.
 A page may still name a level, and the editor says it is not put on the
 site.
 With
@@ -201,7 +219,7 @@ own host, so a member's session goes with its requests.
 Lowercase letters, digits and dashes between the slashes, and not under
 .Pa /assets ,
 .Pa /tags
-or a level's directory.
+or the members' directory.
 Defaults to
 .Pa /membership .
 .It Cm signet
@@ -293,6 +311,26 @@ key.
 The key is now an error that names its new place.
 In 0.26.0 the site had to have each page; from 0.27.0 scribe writes
 the ones it lacks.
+.Sh PAGES FOR MEMBERS
+A page whose
+.Cm access
+names a level is for members.
+It is written once, at
+.Pa /<dir>/<slug>.html
+.Pq Cm membership: dir ,
+and listed with every other page: on the front page, the tag pages and
+in the feed, by its title, description and picture, never its text,
+and marked as for members.
+A reader who opens it is sent to sign in, or to the subscribe page
+when their level does not reach it; a member reads it.
+Its first image is public, for the lists; its other files are with it
+in the members' directory.
+The sitemap leaves it out.
+.Xr scribe-content 5
+has the layout, and
+.Xr scribe-themes 5
+what a template gets
+.Pq Va .Members , .Picture , No and Cm levels .
 .Sh THE PAGES
 Sign in, sign out, the account and subscribe are scribe's own pages
 until the site writes one: a published page of the slug gives the
@@ -380,18 +418,17 @@ A member is the signet account of the same address.
 says, so the add-on never repeats the levels, the license or the
 member's state: it asks
 .Pa <service>/check
-with the reader's cookie and the page's path in a level's directory in
+with the reader's cookie and the page's path in the members' directory
+in
 .Ql X-Forwarded-Uri ,
 as a web server does: 200, 401 or 403.
 A public page is everyone's.
-A page has the same
+A page has its
 .Cm id
-in every level's copy
 .Pq Xr scribe-content 5 ,
 and templates have it as
 .Cm .Page.ID ,
-so what an add-on keeps for a page (its comments) is keyed on it and
-shows in every copy.
+so what an add-on keeps for a page (its comments) is keyed on it.
 .It The database
 The member database is one SQLite file, shared: an add-on keeps its own
 tables in it, named after it
@@ -495,17 +532,20 @@ off.
 describes each.
 .Sh THE WEB SERVER
 Scribe does not serve the site.
-The web server serves the public pages to everyone, and each level's
-directory only when
+The web server serves the public pages to everyone, and a page of the
+members' directory only when
 .Xr scribe-members 8
 says the session may: a reader with no session is sent to sign in, and
-one whose level does not reach it to the subscribe page.
+one whose level does not reach the page to the subscribe page.
 Caddy and nginx ask it by forward-auth,
 .Pa <service>/check ;
 OpenBSD
 .Xr httpd 8 ,
-which cannot ask, sends the levels' directories to it over FastCGI, and
+which cannot ask, sends the members' directory to it over FastCGI, and
 it serves the files itself.
+One rule covers every level: which levels a page opens to is the
+build's to say, in the directory's
+.Pa .access.json .
 It also answers the pages under
 .Pa <service> ,
 so the web server sends that path to it too.
@@ -521,6 +561,7 @@ Before 0.26.0 the examples asked signet for a
 .Cm tier
 claim; the member service replaces that, and the claims hook that gave
 it.
+Before 0.28.0 they had one rule per level's directory.
 .Sh SEE ALSO
 .Xr scribe 1 ,
 .Xr scribe-content 5 ,

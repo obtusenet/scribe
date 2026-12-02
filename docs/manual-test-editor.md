@@ -45,7 +45,7 @@ Open http://127.0.0.1:18080/ .
 | 25 | On a site whose `site.yaml` declares levels, open a page | The page details show Access, a box per level with its label, none ticked, and "Public: anyone can read this page." |
 | 26 | Tick a level that another level includes | The line under the boxes names the levels that also read it ("Also readable by: VIP."); Save writes `access:` with the ticked level only |
 | 27 | Reload the editor | The page list shows a lock beside the page, naming who it is for; the filters offer the levels, and Public |
-| 28 | Publish the page | It is in the level's directory of the site, and each including level's, and not at the root |
+| 28 | Publish the page | It is in the site's `members/` directory, not at the root; the front page lists it, marked "Members", without its text |
 | 29 | Untick every box and save | The file has no `access:` line: the page is public again from its next publish |
 | 30 | Give the page a level `site.yaml` lacks (by hand or the API), and open it | The level shows ticked, in red, with why; the details' header shows `!` when they are hidden; Publish is refused, naming the level |
 

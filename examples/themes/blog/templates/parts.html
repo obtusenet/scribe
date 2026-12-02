@@ -35,13 +35,20 @@
 {{/* A page's name: its title, or its slug when it has none. */}}
 {{define "name"}}{{if .Title}}{{.Title}}{{else}}{{.Slug}}{{end}}{{end}}
 
-{{/* The front page of the tree being written: the site's, or a
-     membership level's (scribe-themes(5)). */}}
-{{define "home"}}{{with .Level}}/{{.Dir}}/{{else}}/{{end}}{{end}}
+{{/* The front page: the site's, which lists every page, the members'
+     pages among them (scribe-themes(5)). */}}
+{{define "home"}}/{{end}}
+
+{{/* A page for members, in a list: marked, so a reader knows it opens
+     to members only.  Its title, description and picture are public. */}}
+{{define "members-mark"}}{{if .Members}} <span class="members-mark">Members</span>{{end}}{{end}}
+
+{{/* On a page for members: the levels it is for. */}}
+{{define "members-note"}}{{if .Page.Members}}<p class="members-note">For members{{with levels .Page}}: {{range $i, $l := .}}{{if $i}}, {{end}}{{$l}}{{end}}{{end}}</p>{{end}}{{end}}
 
 {{define "masthead"}}<a class="skip" href="#main">Skip to the content</a>
 <header class="masthead">
-  <a class="site-name" href="{{template "home" .}}">{{.Site.Title}}{{with .Level}} <span class="level">{{.Label}}</span>{{end}}</a>
+  <a class="site-name" href="{{template "home" .}}">{{.Site.Title}}</a>
   <button type="button" class="scheme" data-theme-toggle hidden>Auto</button>
   {{if or .Nav .Membership}}<nav aria-label="Site">
     {{range .Nav}}<a href="{{url .}}">{{template "name" .}}</a>
@@ -68,7 +75,7 @@
 <li class="year"><h2>{{if $y}}{{$y}}{{else}}Undated{{end}}</h2></li>
 {{- end}}
 <li class="entry">
-  <a href="{{url .}}">{{template "name" .}}</a>
+  <a href="{{url .}}">{{template "name" .}}</a>{{template "members-mark" .}}
   {{- if not .Date.IsZero}} <time datetime="{{date .Date}}">{{.Date.Format "2 Jan"}}</time>{{end}}
   {{- with .Description}}<p>{{.}}</p>{{end}}
 </li>
@@ -92,6 +99,7 @@
     {{- with .Page.Author}}
     <p class="byline">{{.}}</p>
     {{- end}}
+    {{template "members-note" .}}
   </header>
   <div class="prose">
 {{.Page.Content}}

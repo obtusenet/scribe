@@ -237,9 +237,9 @@ done
 pass "git history records every action"
 
 # --- members pages -----------------------------------------------------------
-# Two levels, vip including basic, and membership on.  A page follows its
-# access: into each level that can read it, out of the levels that no
-# longer can, and to the root once public.  Of the pages membership
+# Two levels, vip including basic, and membership on.  A page for
+# members is in members/, whatever its levels, listed for everyone
+# without its text, and at the root once public.  Of the pages membership
 # names, the site has its own subscribe page; scribe writes the others.
 curl -sf -X POST -H "$UH" -H "$JH" -d '{"title":"Join us"}' "$API/pages" >/dev/null ||
 	fail "creating the subscribe page"
@@ -277,25 +277,29 @@ publish_members() {
 }
 save_access '["basic"]'
 publish_members
-[ -f "$OUT/basic/members-e2e.html" ] || fail "a basic page is not in basic/"
-[ -f "$OUT/vip/members-e2e.html" ] || fail "a basic page is not in vip/, which includes basic"
+[ -f "$OUT/members/members-e2e.html" ] || fail "a basic page is not in members/"
 [ ! -f "$OUT/members-e2e.html" ] || fail "a basic page is on the public site"
-! grep -q members-e2e "$OUT/feed.xml" "$OUT/sitemap.xml" "$OUT/index.html" || fail "the public lists name a members page"
+[ ! -e "$OUT/basic" ] && [ ! -e "$OUT/vip" ] || fail "a level has a directory: $(ls "$OUT")"
+grep -q '"members-e2e":\["basic"\]' "$OUT/members/.access.json" || fail "the access file: $(cat "$OUT/members/.access.json")"
+grep -q '/members/members-e2e.html' "$OUT/index.html" && grep -q '/members/members-e2e.html' "$OUT/feed.xml" ||
+	fail "the public index and feed do not list the members page"
+! grep -q 'members-e2e' "$OUT/sitemap.xml" || fail "the sitemap names a members page"
+! grep -q 'Members only text' "$OUT/index.html" "$OUT/feed.xml" || fail "a list has a members page's text"
 [ -f "$OUT/subscribe.html" ] || fail "no subscribe page"
 grep -q '<title>Join us' "$OUT/subscribe.html" || fail "the site's subscribe page is not the one written"
 grep -q '<title>Sign in' "$OUT/signin.html" || fail "the sign-in page is not scribe's own"
 [ -f "$OUT/signout.html" ] && [ -f "$OUT/account.html" ] || fail "scribe did not write the pages the site lacks"
 ! grep -q 'signin.html' "$OUT/sitemap.xml" "$OUT/feed.xml" || fail "the feed or sitemap names a built-in page"
-pass "a members page is in each level that can read it, and nowhere public; scribe writes the membership pages the site lacks"
+pass "a members page is in members/, listed without its text, out of the sitemap; scribe writes the membership pages the site lacks"
 save_access '["vip"]'
 publish_members
-[ -f "$OUT/vip/members-e2e.html" ] || fail "a vip page is not in vip/"
-[ ! -f "$OUT/basic/members-e2e.html" ] || fail "moved to vip, the page is still in basic/"
-pass "moved to another level, the old copies are gone"
+[ -f "$OUT/members/members-e2e.html" ] || fail "a vip page is not in members/"
+grep -q '"members-e2e":\["vip"\]' "$OUT/members/.access.json" || fail "the access file did not follow"
+pass "moved to another level, its address stays and the access file follows"
 save_access null
 publish_members
 [ -f "$OUT/members-e2e.html" ] || fail "made public, the page is not at the root"
-[ ! -f "$OUT/vip/members-e2e.html" ] || fail "made public, the page is still in vip/"
+[ ! -f "$OUT/members/members-e2e.html" ] || fail "made public, the page is still in members/"
 pass "made public, it is at the root only"
 save_access '["gold"]'
 code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "$UH" "$API/pages/members-e2e/publish")
@@ -314,7 +318,7 @@ pass "the site's subscribe page unpublished, scribe writes its own"
 save_access '["basic"]'
 sed -i.bak 's/^  enabled: true$/  enabled: false/' "$CONTENT/site.yaml" && rm -f "$CONTENT/site.yaml.bak"
 publish_members
-[ ! -e "$OUT/basic" ] && [ ! -e "$OUT/vip" ] && [ ! -f "$OUT/members-e2e.html" ] ||
+[ ! -e "$OUT/members" ] && [ ! -f "$OUT/members-e2e.html" ] ||
 	fail "membership off, and the site has a page for members: $(ls "$OUT")"
 pass "membership off: a page for members is built nowhere"
 save_access null

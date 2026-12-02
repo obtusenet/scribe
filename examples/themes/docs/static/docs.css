@@ -71,7 +71,10 @@ a { color: var(--ochre); text-underline-offset: .15em; }
 }
 .manual { font-weight: 700; font-size: 1.1rem; color: var(--ink); text-decoration: none; }
 /* The level a members page is for, after the manual's name. */
-.manual .level { font-weight: 400; font-size: .9rem; color: var(--quiet); }
+/* A page for members: marked in the lists, and its levels named on it
+ * (scribe-themes(5)). */
+.members-mark { display: inline-block; margin-left: .5em; padding: 0 .4em; border: 1px solid currentColor; border-radius: .25em; font-size: .72rem; font-weight: 600; letter-spacing: .03em; line-height: 1.5; text-transform: uppercase; vertical-align: .15em; color: var(--ochre); white-space: nowrap; }
+.members-note { color: var(--quiet); font-size: .9em; }
 /* The colour scheme button: an icon and the scheme's name.  It is
  * hidden until the script has filled it, so [hidden] must win over the
  * display below. */

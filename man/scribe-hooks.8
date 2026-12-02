@@ -142,19 +142,17 @@ The page's title and description, when it has them.
 The page's address on the site:
 .Cm base_url
 and
-.Pa /<slug>.html .
-A members page has no public address: it is the address in the first
-of the levels it reaches,
-.Pa /<dir>/<slug>.html ,
-which is the one to give a reader, since the web server lets every
-higher level in to it.
+.Pa /<slug>.html ,
+or for a members page
+.Pa /<members>/<slug>.html
+.Pq Ev SCRIBE_MEMBERS ,
+whatever its levels.
 Not set for a members page whose levels the site does not have, or
 while membership is off, when it is not built
 .Pq Xr scribe-membership 7 .
 .It Ev SCRIBE_URLS
-Every address the page has, separated by spaces: the public one, or
-one in each level it reaches, in the order of
-.Pa site.yaml .
+The same, as a list: a page has one address since scribe 0.28.0,
+when the site stopped being written once per level.
 .It Ev SCRIBE_ACCESS
 A members page's levels, as its
 .Cm access
@@ -162,8 +160,8 @@ says them, separated by spaces
 .Pq Xr scribe-content 5 .
 Not set for a public page.
 .It Ev SCRIBE_REACH
-Every level a members page is copied to, separated by spaces, in the
-order of
+Every level whose members may read a members page, separated by
+spaces, in the order of
 .Pa site.yaml :
 its own, and each that includes one of them.
 A page for
@@ -176,14 +174,19 @@ Not set for a public page, or while membership is off.
 .It Ev SCRIBE_LEVELS
 For
 .Pa post-build ,
-the site's levels as
-.Ar name Ns = Ns Ar dir
-pairs separated by spaces, so that a hook can find each level's
-directory under
-.Ev SCRIBE_OUT
-without reading
-.Pa site.yaml .
+the names of the site's levels, separated by spaces.
 Not set for a site with none, or while membership is off.
+Before scribe 0.28.0 it gave
+.Ar name Ns = Ns Ar dir
+pairs.
+.It Ev SCRIBE_MEMBERS
+The members' directory,
+.Cm membership: dir
+of
+.Pa site.yaml ,
+where the build writes the pages for members, under
+.Ev SCRIBE_OUT .
+Not set while membership is off, or for a site without it.
 .It Ev SCRIBE_MEMBERSHIP
 .Li on
 or
@@ -281,18 +284,16 @@ Writes
 at the root of the site, which
 .Pa site-search.js
 searches in the browser.
-A site with levels gets one in each level's directory as well, with
-the public pages and the level's own; the public index has no members
-page.
-A page is in a tree's index when the build wrote it into that tree.
-The search box names the index it loads
-.Pq Cm data-site-search-index ,
-so a theme points each tree at its own
+A page is in the index when the build wrote it.
+A members page is in it by its title and description, never its text,
+with
+.Ql members: true ,
+so a search finds it and the script marks it
 .Pq Xr scribe-themes 5 .
 .It Pa post-build-pagefind
 Indexes the site with Pagefind, for a host that has it.
-With levels it indexes the public site alone: the pages at the root
-and the tag pages.
+With members it indexes the public pages alone: the pages at the
+root and the tag pages, not the members' directory.
 .El
 .Sh EXAMPLES
 A check before a publish:

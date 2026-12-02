@@ -61,6 +61,14 @@
 			a.href = e.url;
 			a.textContent = e.title || e.url;
 			li.appendChild(a);
+			// A page for members: marked, as the theme's lists mark it.
+			if (e.members) {
+				var m = document.createElement("span");
+				m.className = "members-mark";
+				m.textContent = "Members";
+				li.appendChild(document.createTextNode(" "));
+				li.appendChild(m);
+			}
 			list.appendChild(li);
 		});
 	}

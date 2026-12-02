@@ -107,6 +107,9 @@ func (s *Server) hookEvent(r *http.Request, name, slug string, env map[string]st
 	if v := site.MembershipEnv(); siteErr == nil && v != "" {
 		e.Env["SCRIBE_MEMBERSHIP"] = v
 	}
+	if v := site.MembersDirEnv(); siteErr == nil && v != "" {
+		e.Env["SCRIBE_MEMBERS"] = v
+	}
 	if name == "post-build" && siteErr == nil {
 		e.Env["SCRIBE_LEVELS"] = site.LevelsEnv()
 	}
@@ -592,6 +595,7 @@ func (s *Server) handleSite(w http.ResponseWriter, r *http.Request) {
 		"subscribe": site.SubscribeSlug(),
 		"membership": map[string]any{
 			"enabled": site.MembershipOn(),
+			"dir":     site.MembersDirEnv(),
 			"pages":   pages,
 		},
 		"video": site.Videos(),

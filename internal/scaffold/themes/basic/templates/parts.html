@@ -28,13 +28,20 @@
 <noscript><p class="membership-noscript">The rest of this page needs JavaScript.</p></noscript>
 {{end}}{{end}}{{end}}
 
-{{/* The front page of the tree being written: the site's, or a
-     membership level's (scribe-themes(5)). */}}
-{{define "home"}}{{with .Level}}/{{.Dir}}/{{else}}/{{end}}{{end}}
+{{/* The front page: the site's, which lists every page, the members'
+     pages among them (scribe-themes(5)). */}}
+{{define "home"}}/{{end}}
+
+{{/* A page for members, in a list: marked, so a reader knows it opens
+     to members only.  Its title, description and picture are public. */}}
+{{define "members-mark"}}{{if .Members}} <span class="members-mark">Members</span>{{end}}{{end}}
+
+{{/* On a page for members: the levels it is for. */}}
+{{define "members-note"}}{{if .Page.Members}}<p class="members-note">For members{{with levels .Page}}: {{range $i, $l := .}}{{if $i}}, {{end}}{{$l}}{{end}}{{end}}</p>{{end}}{{end}}
 
 {{define "header"}}<a class="skip" href="#main">Skip to the content</a>
 <header class="site">
-  <a class="brand" href="{{template "home" .}}">{{.Site.Title}}{{with .Level}} <span class="level">{{.Label}}</span>{{end}}</a>
+  <a class="brand" href="{{template "home" .}}">{{.Site.Title}}</a>
   {{if or .Nav .Membership}}<nav aria-label="Site">
     {{range .Nav}}<a href="{{url .}}">{{if .Title}}{{.Title}}{{else}}{{.Slug}}{{end}}</a>
     {{end}}{{with .Membership}}<a href="{{.Manage}}">Account</a>
@@ -47,7 +54,7 @@
 
 {{define "list"}}<ul class="pages">
 {{range .}}<li>
-  <a href="{{url .}}">{{if .Title}}{{.Title}}{{else}}{{.Slug}}{{end}}</a>
+  <a href="{{url .}}">{{if .Title}}{{.Title}}{{else}}{{.Slug}}{{end}}</a>{{template "members-mark" .}}
   {{if not .Date.IsZero}}<time datetime="{{date .Date}}">{{date .Date}}</time>{{end}}
   {{with .Description}}<p>{{.}}</p>{{end}}
 </li>

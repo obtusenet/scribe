@@ -20,7 +20,6 @@ access:
   - name: basic
     label: Basic members
   - name: advanced
-    dir: adv
     includes: [basic]
   - name: vip
     label: VIP
@@ -29,21 +28,22 @@ membership:
   enabled: true
 `
 
-// The level theme uses what 26.4 gives a template: url, tagurl, .Level,
-// .Subscribe, and prints the page's id so the copies can be compared.
+// The level theme uses what a template gets of members' pages: url,
+// tagurl, .Members, levels, .Picture, .Subscribe, and prints the
+// page's id and text.
 var levelsTheme = map[string]string{
 	"theme.yaml": "name: Levels\ntypes:\n  - name: page\n    label: Page\n",
 	"templates/index.html": `<title>{{with .Level}}{{.Label}}{{else}}Public{{end}}</title>
-{{range .Pages}}<a href="{{url .}}">{{.Slug}}</a>
+{{range .Pages}}<a href="{{url .}}">{{.Slug}}</a>{{if .Members}}<lock>{{range levels .}}<lv>{{.}}</lv>{{end}}</lock>{{end}}{{with .Picture}}<pic src="{{.}}">{{end}}<c>{{.Content}}</c>
 {{end}}{{range .Tags}}<a class="tag" href="{{tagurl .}}">{{.}}</a>
 {{end}}<a class="sub" href="{{.Subscribe}}">join</a>
 {{with .Membership}}<m service="{{.Service}}" signin="{{.Signin}}" signout="{{.Signout}}" manage="{{.Manage}}" license="{{.License}}"></m>{{else}}<m>off</m>{{end}}
 `,
-	"templates/page.html": `<title>{{.Page.Title}}</title><level>{{with .Level}}{{.Name}}{{end}}</level><id>{{.Page.ID}}</id>
+	"templates/page.html": `<title>{{.Page.Title}}</title><level>{{with .Level}}{{.Name}}{{end}}</level><id>{{.Page.ID}}</id><members>{{.Page.Members}}</members><pic>{{.Page.Picture}}</pic>
 {{.Page.Content}}`,
-	"templates/tags.html": `<h1>{{.Tag}}</h1>{{range .Pages}}<a href="{{url .}}">{{.Slug}}</a>
+	"templates/tags.html": `<h1>{{.Tag}}</h1>{{range .Pages}}<a href="{{url .}}">{{.Slug}}</a><c>{{.Content}}</c>
 {{end}}`,
-	"templates/feed.xml.tmpl":    `{{range .Items}}<item>{{.Slug}}</item>{{end}}`,
+	"templates/feed.xml.tmpl":    `{{range .Items}}<item>{{.Slug}}{{if .Members}} [Members]{{end}}<c>{{.Content}}</c></item>{{end}}`,
 	"templates/sitemap.xml.tmpl": `{{range .Pages}}<url>{{.Slug}}</url>{{end}}`,
 }
 
@@ -72,16 +72,18 @@ func levelSite(t *testing.T, extra map[string]string) string {
 		"pages/pub.md": levelPage("Public", "",
 			"To [b1](/b1.html), [its part](/b1.html#part), [a ghost](/ghost.html), and [away](https://example.org/b1.html).\n"),
 		"pages/b1.md": levelPage("Basic one", "[basic]",
-			"![cat](/assets/b1/ab12-cat.png)\n\n[the pdf](/assets/b1/ab12-notes.pdf), [a1](/a1.html), [pub](/pub.html), [v1](/v1.html)\n"),
-		"pages/a1.md":               levelPage("Advanced one", "[advanced]", "A1.\n"),
-		"pages/v1.md":               levelPage("VIP one", "[vip]", "V1.\n"),
-		"pages/signin.md":           memberPage("Sign in"),
-		"pages/signout.md":          memberPage("Sign out"),
-		"pages/account.md":          memberPage("Your account"),
-		"pages/subscribe.md":        memberPage("Join us"),
-		"assets/b1/ab12-cat.png":    "png",
-		"assets/b1/ab12-notes.pdf":  "pdf",
-		"assets/b1/ab12-unused.png": "a draft's upload",
+			"![cat](/assets/b1/ab12-cat.png)\n\n![dog](/assets/b1/ab12-dog.png)\n\n[the pdf](/assets/b1/ab12-notes.pdf), [a1](/a1.html), [pub](/pub.html), [v1](/v1.html)\n"),
+		"pages/a1.md":                 levelPage("Advanced one", "[advanced]", "A1.\n"),
+		"pages/v1.md":                 levelPage("VIP one", "[vip]", "V1.\n"),
+		"pages/signin.md":             memberPage("Sign in"),
+		"pages/signout.md":            memberPage("Sign out"),
+		"pages/account.md":            memberPage("Your account"),
+		"pages/subscribe.md":          memberPage("Join us"),
+		"assets/b1/ab12-cat.png":      "png",
+		"assets/b1/ab12-cat-200w.png": "png 200",
+		"assets/b1/ab12-dog.png":      "png dog",
+		"assets/b1/ab12-notes.pdf":    "pdf",
+		"assets/b1/ab12-unused.png":   "a draft's upload",
 	}
 	for name, body := range levelsTheme {
 		files["themes/lv/"+name] = body
@@ -132,99 +134,83 @@ func TestBuildLevelsTree(t *testing.T) {
 	got := strings.Join(listTree(t, out), "\n")
 	want := strings.Join([]string{
 		"account.html",
-		"adv/a1.html",
-		"adv/assets/b1/ab12-cat.png",
-		"adv/assets/b1/ab12-notes.pdf",
-		"adv/b1.html",
-		"adv/index.html",
-		"adv/tags/news.html",
-		"basic/assets/b1/ab12-cat.png",
-		"basic/assets/b1/ab12-notes.pdf",
-		"basic/b1.html",
-		"basic/index.html",
-		"basic/tags/news.html",
+		// b1's picture, and its size, public for the lists.
+		"assets/b1/ab12-cat-200w.png",
+		"assets/b1/ab12-cat.png",
 		"feed.xml",
 		"index.html",
+		"members/.access.json",
+		"members/a1.html",
+		"members/assets/b1/ab12-cat-200w.png",
+		"members/assets/b1/ab12-cat.png",
+		"members/assets/b1/ab12-dog.png",
+		"members/assets/b1/ab12-notes.pdf",
+		"members/b1.html",
+		"members/v1.html",
 		"pub.html",
 		"signin.html",
 		"signout.html",
 		"sitemap.xml",
 		"subscribe.html",
 		"tags/news.html",
-		"vip/a1.html",
-		"vip/assets/b1/ab12-cat.png",
-		"vip/assets/b1/ab12-notes.pdf",
-		"vip/b1.html",
-		"vip/index.html",
-		"vip/tags/news.html",
-		"vip/v1.html",
 	}, "\n")
 	if got != want {
 		t.Errorf("the site:\n%s\n\nwant:\n%s", got, want)
 	}
+	// Each members page's levels, as its front matter names them.
+	if a := read(t, out, "members/.access.json"); a != `{"a1":["advanced"],"b1":["basic"],"v1":["vip"]}`+"\n" {
+		t.Errorf("members/.access.json = %s", a)
+	}
 }
 
-// The public site lists the public pages only: its index, tag pages,
-// feed and sitemap never name a members page.
-func TestBuildLevelsPublicListsNoMembersPage(t *testing.T) {
+// The lists name every page, the members' pages marked, with their
+// levels' labels and picture, but never their text; the feed too.  The
+// sitemap leaves them out.
+func TestBuildLevelsLists(t *testing.T) {
 	dir := levelSite(t, nil)
 	out := filepath.Join(dir, "out")
 	if err := Run(dir, out); err != nil {
 		t.Fatal(err)
 	}
-	for _, f := range []string{"index.html", "tags/news.html", "feed.xml", "sitemap.xml"} {
-		body := read(t, out, f)
-		for _, slug := range []string{">b1<", ">a1<", ">v1<"} {
-			if strings.Contains(body, slug) {
-				t.Errorf("%s lists %s:\n%s", f, slug, body)
-			}
-		}
-		if !strings.Contains(body, "pub") {
-			t.Errorf("%s does not list pub:\n%s", f, body)
-		}
-	}
-}
-
-// A level's index and tag pages list the public pages and its own, each
-// at its address from the level, and its tags in its own directory.
-func TestBuildLevelsIndex(t *testing.T) {
-	dir := levelSite(t, nil)
-	out := filepath.Join(dir, "out")
-	if err := Run(dir, out); err != nil {
-		t.Fatal(err)
-	}
-	basic := read(t, out, "basic/index.html")
+	idx := read(t, out, "index.html")
 	for _, want := range []string{
-		"<title>Basic members</title>",
-		`<a href="/pub.html">pub</a>`,
-		`<a href="/basic/b1.html">b1</a>`,
-		`<a class="tag" href="/basic/tags/news.html">news</a>`,
+		"<title>Public</title>",
+		`<a href="/pub.html">pub</a><c>`,
+		`<a href="/members/b1.html">b1</a><lock><lv>Basic members</lv></lock><pic src="/assets/b1/ab12-cat.png"><c></c>`,
+		`<a href="/members/a1.html">a1</a><lock><lv>advanced</lv></lock><c></c>`,
+		`<a href="/members/v1.html">v1</a><lock><lv>VIP</lv></lock><c></c>`,
+		`<a class="tag" href="/tags/news.html">news</a>`,
 		`<a class="sub" href="/subscribe.html">join</a>`,
 	} {
-		if !strings.Contains(basic, want) {
-			t.Errorf("basic/index.html lacks %s:\n%s", want, basic)
+		if !strings.Contains(idx, want) {
+			t.Errorf("index.html lacks %s:\n%s", want, idx)
 		}
 	}
-	if strings.Contains(basic, ">a1<") || strings.Contains(basic, ">v1<") {
-		t.Errorf("basic/index.html lists a higher level's page:\n%s", basic)
+	// A public page's text is in the list, as before.
+	if !strings.Contains(idx, `To <a href="/members/b1.html">b1</a>`) {
+		t.Errorf("index.html: no public text:\n%s", idx)
 	}
-	vip := read(t, out, "vip/index.html")
-	for _, want := range []string{`href="/vip/b1.html"`, `href="/vip/a1.html"`, `href="/vip/v1.html"`, `href="/pub.html"`} {
-		if !strings.Contains(vip, want) {
-			t.Errorf("vip/index.html lacks %s:\n%s", want, vip)
+	for _, f := range []string{"index.html", "tags/news.html", "feed.xml"} {
+		body := read(t, out, f)
+		if strings.Contains(body, "A1.") || strings.Contains(body, "V1.") || strings.Contains(body, "the pdf") {
+			t.Errorf("%s has a members page's text:\n%s", f, body)
+		}
+		if !strings.Contains(body, "b1") || !strings.Contains(body, "pub") {
+			t.Errorf("%s does not list b1 and pub:\n%s", f, body)
 		}
 	}
-	if tags := read(t, out, "adv/tags/news.html"); !strings.Contains(tags, `href="/adv/a1.html"`) || !strings.Contains(tags, `href="/pub.html"`) {
-		t.Errorf("adv/tags/news.html:\n%s", tags)
+	if feed := read(t, out, "feed.xml"); !strings.Contains(feed, "<item>b1 [Members]<c></c></item>") {
+		t.Errorf("feed.xml:\n%s", feed)
 	}
-	if pub := read(t, out, "index.html"); !strings.Contains(pub, "<title>Public</title>") || !strings.Contains(pub, `href="/tags/news.html"`) {
-		t.Errorf("index.html:\n%s", pub)
+	sm := read(t, out, "sitemap.xml")
+	if strings.Contains(sm, "b1") || strings.Contains(sm, "a1") || !strings.Contains(sm, "<url>pub</url>") {
+		t.Errorf("sitemap.xml:\n%s", sm)
 	}
 }
 
-// Links in the text go to the page's address as seen from the copy;
-// the page's own files are in the copy's level.  The Markdown is not
-// touched.
+// Links in the text go to the page's address; a members page's files
+// are in the members' directory, and only its picture is public.  The
+// Markdown is not touched.
 func TestBuildLevelsLinksAndFiles(t *testing.T) {
 	dir := levelSite(t, nil)
 	out := filepath.Join(dir, "out")
@@ -233,29 +219,21 @@ func TestBuildLevelsLinksAndFiles(t *testing.T) {
 	}
 	cases := map[string][]string{
 		"pub.html": {
-			`<a href="/basic/b1.html">b1</a>`,
-			`<a href="/basic/b1.html#part">its part</a>`,
+			`<a href="/members/b1.html">b1</a>`,
+			`<a href="/members/b1.html#part">its part</a>`,
 			`<a href="/ghost.html">a ghost</a>`,
 			`<a href="https://example.org/b1.html">away</a>`,
+			"<members>false</members>",
 		},
-		"basic/b1.html": {
-			`<img src="/basic/assets/b1/ab12-cat.png" alt="cat">`,
-			`<a href="/basic/assets/b1/ab12-notes.pdf">the pdf</a>`,
-			// basic lacks a1: it goes to a1's first level, and the web
-			// server sends a basic member to the subscribe page.
-			`<a href="/adv/a1.html">a1</a>`,
+		"members/b1.html": {
+			`<img src="/members/assets/b1/ab12-cat.png" alt="cat" srcset="/members/assets/b1/ab12-cat-200w.png 200w"`,
+			`<img src="/members/assets/b1/ab12-dog.png" alt="dog">`,
+			`<a href="/members/assets/b1/ab12-notes.pdf">the pdf</a>`,
+			`<a href="/members/a1.html">a1</a>`,
 			`<a href="/pub.html">pub</a>`,
-			`<a href="/vip/v1.html">v1</a>`,
-		},
-		"adv/b1.html": {
-			`<img src="/adv/assets/b1/ab12-cat.png" alt="cat">`,
-			`<a href="/adv/a1.html">a1</a>`,
-		},
-		"vip/b1.html": {
-			`<img src="/vip/assets/b1/ab12-cat.png" alt="cat">`,
-			`<a href="/vip/assets/b1/ab12-notes.pdf">the pdf</a>`,
-			`<a href="/vip/a1.html">a1</a>`,
-			`<a href="/vip/v1.html">v1</a>`,
+			`<a href="/members/v1.html">v1</a>`,
+			"<level></level>",
+			"<members>true</members><pic>/assets/b1/ab12-cat.png</pic>",
 		},
 	}
 	for file, wants := range cases {
@@ -270,22 +248,32 @@ func TestBuildLevelsLinksAndFiles(t *testing.T) {
 	if !strings.Contains(string(md), "(/a1.html)") || !strings.Contains(string(md), "(/assets/b1/ab12-cat.png)") {
 		t.Errorf("the Markdown changed:\n%s", md)
 	}
+	for _, f := range []string{"assets/b1/ab12-dog.png", "assets/b1/ab12-notes.pdf", "b1.html"} {
+		if _, err := os.Stat(filepath.Join(out, f)); !os.IsNotExist(err) {
+			t.Errorf("%s is public", f)
+		}
+	}
 }
 
-// Every copy of a page carries its id, so an add-on keyed on it (the
-// comments) shows the same thing in every level.
-func TestBuildLevelsCopiesShareTheID(t *testing.T) {
-	const id = "0b8f5f8e-3c1a-4d2e-9f00-1a2b3c4d5e6f"
-	b1 := strings.Replace(levelPage("Basic one", "[basic]", "B1.\n"), "tags:", "id: "+id+"\ntags:", 1)
-	dir := levelSite(t, map[string]string{"pages/b1.md": b1})
+// membership: dir names the members' directory.
+func TestBuildMembersDir(t *testing.T) {
+	dir := levelSite(t, map[string]string{
+		"site.yaml": strings.Replace(levelsSiteYAML, "enabled: true", "enabled: true\n  dir: club", 1),
+	})
 	out := filepath.Join(dir, "out")
 	if err := Run(dir, out); err != nil {
 		t.Fatal(err)
 	}
-	for _, f := range []string{"basic/b1.html", "adv/b1.html", "vip/b1.html"} {
-		if !strings.Contains(read(t, out, f), "<id>"+id+"</id>") {
-			t.Errorf("%s lacks the id", f)
+	for _, f := range []string{"club/b1.html", "club/.access.json", "club/assets/b1/ab12-notes.pdf"} {
+		if _, err := os.Stat(filepath.Join(out, f)); err != nil {
+			t.Errorf("%s: %v", f, err)
 		}
+	}
+	if idx := read(t, out, "index.html"); !strings.Contains(idx, `href="/club/b1.html"`) {
+		t.Errorf("index.html:\n%s", idx)
+	}
+	if _, err := os.Stat(filepath.Join(out, "members")); !os.IsNotExist(err) {
+		t.Errorf("members/ is there: %v", err)
 	}
 }
 
@@ -302,10 +290,8 @@ func TestBuildMemberPages(t *testing.T) {
 		t.Errorf("subscribe.html:\n%s", s)
 	}
 	m := `<m service="/membership" signin="/signin.html" signout="/signout.html" manage="/account.html" license=""></m>`
-	for _, f := range []string{"index.html", "basic/index.html"} {
-		if s := read(t, out, f); !strings.Contains(s, m) || !strings.Contains(s, `<a class="sub" href="/subscribe.html">`) {
-			t.Errorf("%s lacks the membership addresses:\n%s", f, s)
-		}
+	if s := read(t, out, "index.html"); !strings.Contains(s, m) || !strings.Contains(s, `<a class="sub" href="/subscribe.html">`) {
+		t.Errorf("index.html lacks the membership addresses:\n%s", s)
 	}
 
 	dir = levelSite(t, map[string]string{
@@ -319,10 +305,10 @@ func TestBuildMemberPages(t *testing.T) {
 	if err := Run(dir, out); err != nil {
 		t.Fatal(err)
 	}
-	s := read(t, out, "basic/index.html")
+	s := read(t, out, "index.html")
 	for _, want := range []string{`href="/join.html"`, `service="/members-api"`, `manage="/me.html"`, `license="/terms.html"`} {
 		if !strings.Contains(s, want) {
-			t.Errorf("basic/index.html lacks %s:\n%s", want, s)
+			t.Errorf("index.html lacks %s:\n%s", want, s)
 		}
 	}
 
@@ -336,9 +322,9 @@ func TestBuildMemberPages(t *testing.T) {
 	}
 }
 
-// Membership off: the pages for members are built nowhere, no level has
-// a directory, the pages membership names are not needed, and the
-// templates are told there is no membership.
+// Membership off: the pages for members are built nowhere, there is no
+// members' directory, the pages membership names are not needed, and
+// the templates are told there is no membership.
 func TestBuildMembershipOff(t *testing.T) {
 	var warned []string
 	old := Warn
@@ -357,13 +343,12 @@ func TestBuildMembershipOff(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, f := range listTree(t, out) {
-		if strings.HasPrefix(f, "basic/") || strings.HasPrefix(f, "adv/") || strings.HasPrefix(f, "vip/") ||
-			strings.Contains(f, "b1") || strings.Contains(f, "a1") || strings.Contains(f, "v1") {
+		if strings.HasPrefix(f, "members/") || strings.Contains(f, "b1") || strings.Contains(f, "a1") || strings.Contains(f, "v1") {
 			t.Errorf("membership is off, and the site has %s", f)
 		}
 	}
 	idx := read(t, out, "index.html")
-	if !strings.Contains(idx, "<m>off</m>") || !strings.Contains(idx, `<a class="sub" href="">`) {
+	if !strings.Contains(idx, "<m>off</m>") || !strings.Contains(idx, `<a class="sub" href="">`) || strings.Contains(idx, "<lock>") {
 		t.Errorf("index.html:\n%s", idx)
 	}
 	// pub's link to b1 has nowhere to go: left as written.
@@ -411,8 +396,8 @@ func TestBuildLevelsRefuses(t *testing.T) {
 	}
 }
 
-// A page whose levels change leaves no copy behind: the site is built
-// whole and swapped in.
+// A page whose levels change keeps its address; made public, it moves to
+// the root and leaves nothing in the members' directory.
 func TestBuildLevelsChangeLeavesNoCopy(t *testing.T) {
 	dir := levelSite(t, nil)
 	out := filepath.Join(dir, "out")
@@ -425,30 +410,33 @@ func TestBuildLevelsChangeLeavesNoCopy(t *testing.T) {
 	if err := Run(dir, out); err != nil {
 		t.Fatal(err)
 	}
-	for _, gone := range []string{"basic/b1.html", "adv/b1.html", "basic/assets/b1/ab12-cat.png"} {
-		if _, err := os.Stat(filepath.Join(out, gone)); !os.IsNotExist(err) {
-			t.Errorf("%s is still there", gone)
-		}
+	if _, err := os.Stat(filepath.Join(out, "members", "b1.html")); err != nil {
+		t.Errorf("members/b1.html: %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(out, "vip", "b1.html")); err != nil {
-		t.Errorf("vip/b1.html: %v", err)
+	if _, err := os.Stat(filepath.Join(out, "members", "assets", "b1", "ab12-cat.png")); !os.IsNotExist(err) {
+		t.Errorf("a file the page no longer has is still there")
+	}
+	if a := read(t, out, "members/.access.json"); !strings.Contains(a, `"b1":["vip"]`) {
+		t.Errorf(".access.json = %s", a)
 	}
 
-	// Made public, it is at the root and in no level.
+	// Made public, it is at the root, and not in the members' directory.
 	if err := os.WriteFile(filepath.Join(dir, "pages", "b1.md"), []byte(levelPage("Basic one", "", "![cat](/assets/b1/ab12-cat.png)\n")), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := Run(dir, out); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(out, "b1.html")); err != nil {
-		t.Errorf("b1.html: %v", err)
+	for _, f := range []string{"b1.html", "assets/b1/ab12-cat.png"} {
+		if _, err := os.Stat(filepath.Join(out, f)); err != nil {
+			t.Errorf("%s: %v", f, err)
+		}
 	}
-	if _, err := os.Stat(filepath.Join(out, "assets", "b1", "ab12-cat.png")); err != nil {
-		t.Errorf("assets/b1/ab12-cat.png: %v", err)
+	if _, err := os.Stat(filepath.Join(out, "members", "b1.html")); !os.IsNotExist(err) {
+		t.Errorf("members/b1.html is still there")
 	}
-	if _, err := os.Stat(filepath.Join(out, "vip", "b1.html")); !os.IsNotExist(err) {
-		t.Errorf("vip/b1.html is still there")
+	if a := read(t, out, "members/.access.json"); strings.Contains(a, "b1") {
+		t.Errorf(".access.json = %s", a)
 	}
 }
 
@@ -485,10 +473,10 @@ func TestBuildMembershipBuiltinPages(t *testing.T) {
 			t.Errorf("%s leaves out the site's signout page:\n%s", f, body)
 		}
 	}
-	// Only in the public tree.
+	// Only at the root.
 	for _, f := range listTree(t, out) {
 		if strings.Contains(f, "/signin.html") || strings.Contains(f, "/account.html") {
-			t.Errorf("a level has %s", f)
+			t.Errorf("the site has %s", f)
 		}
 	}
 }
@@ -522,7 +510,7 @@ func TestBuildMembershipTemplate(t *testing.T) {
 	if pub := read(t, out, "pub.html"); !strings.Contains(pub, "<kind>page</kind><mpage></mpage>") {
 		t.Errorf("pub.html:\n%s", pub)
 	}
-	if b1 := read(t, out, "basic/b1.html"); !strings.Contains(b1, "<kind>page</kind><mpage></mpage>") {
-		t.Errorf("basic/b1.html:\n%s", b1)
+	if b1 := read(t, out, "members/b1.html"); !strings.Contains(b1, "<kind>page</kind><mpage></mpage>") {
+		t.Errorf("members/b1.html:\n%s", b1)
 	}
 }

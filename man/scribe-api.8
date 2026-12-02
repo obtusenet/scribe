@@ -81,15 +81,22 @@ slug (empty when membership is off), and whether membership is on,
 with the pages it names
 .Pq Xr scribe-membership 7 :
 .Bd -literal -offset indent
-{"levels": [{"name", "label", "dir", "includes", "paid"}],
+{"levels": [{"name", "label", "includes", "paid"}],
  "subscribe",
- "membership": {"enabled", "pages": [{"role", "slug", "builtin"}]},
+ "membership": {"enabled", "dir",
+                "pages": [{"role", "slug", "builtin"}]},
  "video"}
 .Ed
 .Pp
 .Cm builtin
 is true for a page the site has not published, which the build writes
 with scribe's own words; always false for the license, which has none.
+.Cm dir
+is the members' directory, where a page with
+.Cm access
+is written, empty when membership is off; a level has had no
+.Cm dir
+since 0.28.0.
 .Pp
 .Cm video
 is the video providers the site allows, which the editor's

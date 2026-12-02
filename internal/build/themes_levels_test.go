@@ -80,10 +80,9 @@ func brokenLinks(t *testing.T, out string) []string {
 	return broken
 }
 
-// Every theme that ships writes a members page as seen from its level:
-// the level's name in the masthead, the home link to the level's front
-// page, the page's image and tags in the level's directory; and nothing
-// on the public site names the page.
+// Every theme that ships writes a members page once, in the members'
+// directory, with its files there; the public lists name it, with its
+// picture public, but never its text; the sitemap leaves it out.
 func TestExampleThemesWithLevels(t *testing.T) {
 	for name, src := range themeDirs {
 		t.Run(name, func(t *testing.T) {
@@ -96,43 +95,45 @@ func TestExampleThemesWithLevels(t *testing.T) {
 			if err := Run(dir, out); err != nil {
 				t.Fatal(err)
 			}
-			for _, f := range []string{"harbour-survey.html", "assets/harbour-survey/1a2b3c4d-quay.png"} {
-				if _, err := os.Stat(filepath.Join(out, f)); !os.IsNotExist(err) {
-					t.Errorf("%s is on the public site", f)
+			if _, err := os.Stat(filepath.Join(out, "harbour-survey.html")); !os.IsNotExist(err) {
+				t.Errorf("harbour-survey.html is on the public site")
+			}
+			for _, f := range []string{"members/harbour-survey.html", "members/assets/harbour-survey/1a2b3c4d-quay.png",
+				"members/.access.json", "assets/harbour-survey/1a2b3c4d-quay.png"} {
+				if _, err := os.Stat(filepath.Join(out, f)); err != nil {
+					t.Errorf("%s: %v", f, err)
 				}
 			}
-			for _, f := range []string{"index.html", "about.html", "feed.xml", "sitemap.xml"} {
-				if strings.Contains(read(t, out, f), "harbour-survey") {
-					t.Errorf("the public %s names the members page", f)
+			if strings.Contains(read(t, out, "sitemap.xml"), "harbour-survey") {
+				t.Errorf("the sitemap names the members page")
+			}
+			for _, f := range []string{"index.html", "feed.xml"} {
+				if !strings.Contains(read(t, out, f), "/members/harbour-survey.html") {
+					t.Errorf("%s does not list the members page", f)
 				}
 			}
-			page := read(t, out, "basic/harbour-survey.html")
+			page := read(t, out, "members/harbour-survey.html")
 			for _, want := range []string{
-				`<span class="level">Basic members</span>`,
-				`href="/basic/"`,
-				`src="/basic/assets/harbour-survey/1a2b3c4d-quay.png"`,
+				`src="/members/assets/harbour-survey/1a2b3c4d-quay.png"`,
+				`href="/"`,
 			} {
 				if !strings.Contains(page, want) {
-					t.Errorf("basic/harbour-survey.html lacks %s", want)
+					t.Errorf("members/harbour-survey.html lacks %s", want)
 				}
 			}
-			if strings.Contains(page, `href="/tags/`) {
-				t.Errorf("basic/harbour-survey.html links to the public tags")
+			// Marked in the list, its levels named on it.
+			if idx := read(t, out, "index.html"); !strings.Contains(idx, `<span class="members-mark">Members</span>`) {
+				t.Errorf("index.html does not mark the members page")
 			}
-			if !strings.Contains(read(t, out, "vip/harbour-survey.html"), `<span class="level">VIP</span>`) {
-				t.Errorf("vip/harbour-survey.html lacks its level's name")
+			if !strings.Contains(page, `<p class="members-note">For members: Basic members</p>`) {
+				t.Errorf("members/harbour-survey.html does not name its level")
 			}
-			// The level's front page lists the survey where the level has it.
-			if idx := read(t, out, "basic/index.html"); !strings.Contains(idx, `href="/basic/harbour-survey.html"`) {
-				t.Errorf("basic/index.html does not link the survey in the level")
+			if strings.Contains(read(t, out, "about.html"), "members-note") {
+				t.Errorf("a public page has the members note")
 			}
-			// A search box searches its own tree's index.
-			if strings.Contains(page, "data-site-search ") {
-				if !strings.Contains(page, `data-site-search-index="/basic/search-index.json"`) {
-					t.Errorf("basic/harbour-survey.html's search box does not load the level's index")
-				}
-				if !strings.Contains(read(t, out, "index.html"), `data-site-search-index="/search-index.json"`) {
-					t.Errorf("the public search box does not load the public index")
+			for _, gone := range []string{"basic", "vip"} {
+				if _, err := os.Stat(filepath.Join(out, gone)); !os.IsNotExist(err) {
+					t.Errorf("the site has a level's directory %s/", gone)
 				}
 			}
 			// The membership pages, written by the theme's
@@ -162,13 +163,13 @@ func TestExampleThemesWithLevels(t *testing.T) {
 				}
 			}
 			// Other pages have no box.
-			for _, f := range []string{"index.html", "about.html", "basic/harbour-survey.html"} {
+			for _, f := range []string{"index.html", "about.html", "members/harbour-survey.html"} {
 				if strings.Contains(read(t, out, f), `id="membership"`) {
 					t.Errorf("%s has the membership box", f)
 				}
 			}
 			if !strings.Contains(page, `href="/account.html"`) {
-				t.Errorf("basic/harbour-survey.html does not link the account page")
+				t.Errorf("members/harbour-survey.html does not link the account page")
 			}
 			if broken := brokenLinks(t, out); len(broken) > 0 {
 				t.Errorf("links to nothing:\n%s", strings.Join(broken, "\n"))

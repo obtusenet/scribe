@@ -127,26 +127,27 @@ case $idx in
 '[{"url":"/live.html","title":"Live \"one\"","text":"Some text ."},{"url":"/quote.html","title":"It'"'"'s","text":"x"}]') ;;
 *) no "search index: $idx" ;;
 esac
-# With levels: the public index keeps the members page out, and each
-# level's has the public pages and its own.
-printf -- '---\ntitle: Gold\npublished: true\naccess: [vip]\n---\ngold\n' > pages/gold.md
-printf -- '---\ntitle: Club\npublished: true\naccess: [basic]\n---\nclub\n' > pages/club.md
-mkdir -p "$T/out/members" "$T/out/vip"
-: > "$T/out/members/club.html"; : > "$T/out/vip/club.html"; : > "$T/out/vip/gold.html"
-SCRIBE_LEVELS="basic=members vip=vip" SCRIBE_EVENT=post-build sh "$H/post-build-search-index" >/dev/null || no "search index with levels failed"
-urls() { grep -o '"url":"[^"]*"' "$1" | sed 's/"url":"//; s/"$//' | tr '\n' ' '; }
-[ "$(urls "$T/out/search-index.json")" = "/live.html /quote.html " ] || no "public index with levels: $(urls "$T/out/search-index.json")"
-[ "$(urls "$T/out/members/search-index.json")" = "/members/club.html /live.html /quote.html " ] || no "members index: $(urls "$T/out/members/search-index.json")"
-[ "$(urls "$T/out/vip/search-index.json")" = "/vip/club.html /vip/gold.html /live.html /quote.html " ] || no "vip index: $(urls "$T/out/vip/search-index.json")"
-out=$(SCRIBE_LEVELS="gone=gone" SCRIBE_EVENT=post-build sh "$H/post-build-search-index") || no "a level without its directory failed the index"
-case $out in *"no $T/out/gone for level gone"*) ;; *) no "a missing level directory was not told: $out" ;; esac
+# With members: a members page is in the index by its title and its
+# description, never its text, and marked.
+printf -- '---\ntitle: Gold\npublished: true\ndescription: "For the \\"gold\\" few"\naccess: [vip]\n---\nsecret gold\n' > pages/gold.md
+printf -- '---\ntitle: Club\npublished: true\naccess: [basic]\n---\nsecret club\n' > pages/club.md
+mkdir -p "$T/out/members"
+: > "$T/out/members/club.html"; : > "$T/out/members/gold.html"
+SCRIBE_MEMBERS=members SCRIBE_EVENT=post-build sh "$H/post-build-search-index" >/dev/null || no "search index with members failed"
+idx=$(cat "$T/out/search-index.json" 2>/dev/null)
+case $idx in
+'[{"url":"/members/club.html","title":"Club","text":"","members":true},{"url":"/members/gold.html","title":"Gold","text":"For the \"gold\" few","members":true},{"url":"/live.html","title":"Live \"one\"","text":"Some text ."},{"url":"/quote.html","title":"It'"'"'s","text":"x"}]') ;;
+*) no "search index with members: $idx" ;;
+esac
+case $idx in *secret*) no "the index has a members page's text: $idx" ;; esac
+[ ! -e "$T/out/members/search-index.json" ] || no "a second index in members/"
 rm -f pages/gold.md pages/club.md
 
 # ---- post-build-pagefind, with a pagefind that says what it was asked
 printf '#!/bin/sh\necho "$@" > %s/pagefind.args\n' "$T" > "$T/bin/pagefind"; chmod +x "$T/bin/pagefind"
 PATH=$T/bin:$PATH SCRIBE_EVENT=post-build sh "$H/post-build-pagefind" || no "pagefind failed"
 [ "$(cat "$T/pagefind.args")" = "--site $T/out" ] || no "pagefind args: $(cat "$T/pagefind.args")"
-PATH=$T/bin:$PATH SCRIBE_LEVELS="basic=members" SCRIBE_EVENT=post-build sh "$H/post-build-pagefind" || no "pagefind with levels failed"
+PATH=$T/bin:$PATH SCRIBE_MEMBERS=members SCRIBE_EVENT=post-build sh "$H/post-build-pagefind" || no "pagefind with members failed"
 [ "$(cat "$T/pagefind.args")" = "--site $T/out --glob {*.html,tags/*.html}" ] || no "pagefind with levels args: $(cat "$T/pagefind.args")"
 PAGEFIND=/nonexistent/pagefind SCRIBE_EVENT=post-build sh "$H/post-build-pagefind" >/dev/null && no "pagefind missing did not fail"
 

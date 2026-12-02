@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"html"
 	"io"
+	"io/fs"
 	"log"
 	"mime"
 	"net/http"
@@ -41,7 +42,7 @@ import (
 //	                               a mail program's one click)
 //
 // and, for a web server that cannot ask (OpenBSD httpd), the files of
-// the levels' directories, each checked as <service>/check would.
+// the members' directory, each checked as <service>/check would.
 type Service struct {
 	Content string // the content repository
 	Out     string // the built site; empty: site.yaml's output_dir
@@ -59,6 +60,12 @@ type Service struct {
 	site    config.Site
 	siteErr error
 	siteAt  time.Time // site.yaml's modification time when read
+
+	// The build's access file, read again when it changes.
+	access     map[string][]string
+	accessPath string
+	accessAt   time.Time
+	accessSize int64
 }
 
 func (s *Service) now() time.Time {
@@ -118,8 +125,15 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.serviceRoute(w, r, site, rest)
 		return
 	}
-	if lv, ok := levelOfPath(site, p); ok {
-		s.serveLevelFile(w, r, site, lv, p)
+	dir := "/" + site.Membership.Dir
+	if p == dir || p == dir+"/" {
+		// The members' directory has no front page: the site's is the
+		// list of its pages, members' and not.
+		http.Redirect(w, r, "/", http.StatusFound)
+		return
+	}
+	if strings.HasPrefix(p, dir+"/") {
+		s.serveMembersFile(w, r, site, p)
 		return
 	}
 	http.NotFound(w, r)
@@ -169,31 +183,85 @@ func (s *Service) serviceRoute(w http.ResponseWriter, r *http.Request, site conf
 
 // --- deciding access --------------------------------------------------------
 
-// levelOfPath answers the level whose directory a path is in.
-func levelOfPath(site config.Site, p string) (config.Level, bool) {
-	first, _, _ := strings.Cut(strings.TrimPrefix(p, "/"), "/")
-	for _, l := range site.Access {
-		if l.Dir == first && first != "" {
-			return l, true
+// The build's access file (scribe-members(8)): each members page's
+// levels, in the members' directory.
+const accessFile = ".access.json"
+
+// pageOfPath answers the members page a path of the members' directory
+// belongs to: /<dir>/<slug>.html, or one of its files,
+// /<dir>/assets/<slug>/<file>.  false for a path outside the members'
+// directory, or one that is no page's.
+func pageOfPath(site config.Site, p string) (string, bool) {
+	rest, ok := strings.CutPrefix(p, "/"+site.Membership.Dir+"/")
+	if !ok {
+		return "", false
+	}
+	if slug, ok := strings.CutSuffix(rest, ".html"); ok && page.ValidSlug(slug) {
+		return slug, true
+	}
+	if a, ok := strings.CutPrefix(rest, "assets/"); ok {
+		slug, file, ok := strings.Cut(a, "/")
+		if ok && page.ValidSlug(slug) && file != "" {
+			return slug, true
 		}
 	}
-	return config.Level{}, false
+	return "", false
 }
 
-// verdict is what a session may do with a level's directory.
+// pageLevels answers the levels of a members page from the build's
+// access file, read again when it changes; false for a page that is not
+// in it.  An error is a site that cannot be read.
+func (s *Service) pageLevels(site config.Site, slug string) ([]string, bool, error) {
+	p := filepath.Join(s.outDir(site), site.Membership.Dir, accessFile)
+	st, err := os.Stat(p)
+	if errors.Is(err, fs.ErrNotExist) {
+		// No page for members is built (yet): none opens.
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if p != s.accessPath || !st.ModTime().Equal(s.accessAt) || st.Size() != s.accessSize {
+		raw, err := os.ReadFile(p)
+		if err != nil {
+			return nil, false, err
+		}
+		var m map[string][]string
+		if err := json.Unmarshal(raw, &m); err != nil {
+			return nil, false, fmt.Errorf("%s: %w", p, err)
+		}
+		s.access, s.accessPath, s.accessAt, s.accessSize = m, p, st.ModTime(), st.Size()
+	}
+	levels, ok := s.access[slug]
+	return levels, ok, nil
+}
+
+// verdict is what a session may do with a members page.
 type verdict int
 
 const (
 	allowed    verdict = iota // the member's level reaches it
 	notSigned                 // no session: sign in
 	notAllowed                // signed in, but not a member whose level reaches it
+	noPage                    // no members page: nothing to open
 	broken                    // signet or the database cannot answer: nothing opens
 )
 
-// decide answers whether the request's session may open the directory
-// of level lv: a member, active, who has accepted the current license
-// when the site has one, and whose level is lv or includes it.
-func (s *Service) decide(r *http.Request, site config.Site, lv config.Level) verdict {
+// decide answers whether the request's session may open the members
+// page slug: a member, active, who has accepted the current license
+// when the site has one, and whose level is one of the page's levels or
+// includes one of them.
+func (s *Service) decide(r *http.Request, site config.Site, slug string) verdict {
+	levels, ok, err := s.pageLevels(site, slug)
+	switch {
+	case err != nil:
+		s.logf("scribe-members: the access file: %v", err)
+		return broken
+	case !ok:
+		return noPage
+	}
 	sess, err := s.Signet.Validate(r)
 	switch {
 	case errors.Is(err, auth.ErrNoCookie), errors.Is(err, auth.ErrInvalid):
@@ -224,9 +292,9 @@ func (s *Service) decide(r *http.Request, site config.Site, lv config.Level) ver
 			return notAllowed
 		}
 	}
-	// The member's level reaches lv's directory when it is lv or
-	// includes it: the levels a page for lv is copied to.
-	for _, l := range site.Reach([]string{lv.Name}) {
+	// The member's level reaches the page when it is one of the page's
+	// levels or includes one of them.
+	for _, l := range site.Reach(levels) {
 		if l.Name == m.Level {
 			return allowed
 		}
@@ -236,9 +304,13 @@ func (s *Service) decide(r *http.Request, site config.Site, lv config.Level) ver
 
 // handleCheck answers a web server's forward-auth: 200, 401 or 403, for
 // the path in X-Forwarded-Uri, which the web server sets (the visitor's
-// own query never chooses it).  A path outside every level's directory
-// is a mistake in the web server's configuration: 400, and nothing
-// opens.
+// own query never chooses it).  A path of the members' directory that is
+// no members page's is 200 when the site has no such file, so the web
+// server answers its own 404, and 403 when it has one, or for a path
+// that is not one the builder writes (the access file): nginx's
+// auth_request takes no other answer.  A path outside the members'
+// directory is a mistake in the web server's configuration: 400, and
+// nothing opens.
 func (s *Service) handleCheck(w http.ResponseWriter, r *http.Request, site config.Site) {
 	w.Header().Set("Cache-Control", "no-store")
 	u, err := url.ParseRequestURI(r.Header.Get("X-Forwarded-Uri"))
@@ -246,24 +318,50 @@ func (s *Service) handleCheck(w http.ResponseWriter, r *http.Request, site confi
 		http.Error(w, "check: no X-Forwarded-Uri from the web server", http.StatusBadRequest)
 		return
 	}
-	lv, ok := levelOfPath(site, u.Path)
-	if !ok {
-		http.Error(w, "check: "+u.Path+" is in no level's directory", http.StatusBadRequest)
+	if !strings.HasPrefix(u.Path, "/"+site.Membership.Dir+"/") {
+		http.Error(w, "check: "+u.Path+" is not in the members' directory", http.StatusBadRequest)
 		return
 	}
-	switch s.decide(r, site, lv) {
+	file, ok := cleanPath(u.Path)
+	if !ok {
+		w.WriteHeader(http.StatusForbidden)
+		return
+	}
+	v := noPage
+	if slug, ok := pageOfPath(site, file); ok {
+		v = s.decide(r, site, slug)
+	}
+	switch v {
 	case allowed:
 		w.WriteHeader(http.StatusOK)
 	case notSigned:
 		w.WriteHeader(http.StatusUnauthorized)
 	case notAllowed:
 		w.WriteHeader(http.StatusForbidden)
+	case noPage:
+		if s.siteHas(site, file) {
+			w.WriteHeader(http.StatusForbidden)
+		} else {
+			w.WriteHeader(http.StatusOK)
+		}
 	default:
 		w.WriteHeader(http.StatusServiceUnavailable)
 	}
 }
 
-// --- the levels' files, for a web server that cannot ask -----------------
+// siteHas reports whether the built site has a file at the path; true
+// when it cannot tell, so that nothing opens.
+func (s *Service) siteHas(site config.Site, file string) bool {
+	root, err := os.OpenRoot(s.outDir(site))
+	if err != nil {
+		return true
+	}
+	defer root.Close()
+	_, err = root.Stat(strings.TrimPrefix(file, "/"))
+	return !errors.Is(err, fs.ErrNotExist)
+}
+
+// --- the members' files, for a web server that cannot ask ----------------
 
 var types = map[string]string{
 	".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
@@ -295,11 +393,13 @@ func cleanPath(p string) (string, bool) {
 	return p, true
 }
 
-// serveLevelFile serves a file of a level's directory to a member whose
-// level reaches it.  Without a session the reader is sent to the sign-in
-// page; without the level, to the subscribe page; each with the page
-// they asked for as referrer.
-func (s *Service) serveLevelFile(w http.ResponseWriter, r *http.Request, site config.Site, lv config.Level, p string) {
+// serveMembersFile serves a file of the members' directory to a member
+// whose level reaches its page.  Without a session the reader is sent to
+// the sign-in page; without the level, to the subscribe page; each with
+// the page they asked for as referrer.  A path that is no members
+// page's, or names a file starting with a dot (the access file), is
+// 404.
+func (s *Service) serveMembersFile(w http.ResponseWriter, r *http.Request, site config.Site, p string) {
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
@@ -311,7 +411,15 @@ func (s *Service) serveLevelFile(w http.ResponseWriter, r *http.Request, site co
 		http.NotFound(w, r)
 		return
 	}
-	switch s.decide(r, site, lv) {
+	slug, ok := pageOfPath(site, file)
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	switch s.decide(r, site, slug) {
+	case noPage:
+		http.NotFound(w, r)
+		return
 	case notSigned:
 		http.Redirect(w, r, "/"+site.Membership.Signin+".html?referrer="+url.QueryEscape(p), http.StatusFound)
 		return

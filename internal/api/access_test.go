@@ -107,16 +107,20 @@ func TestSiteLevels(t *testing.T) {
 		pm, _ := p.(map[string]any)
 		roles = append(roles, fmt.Sprint(str(pm["role"]), "=", str(pm["slug"]), " ", pm["builtin"]))
 	}
+	if m["dir"] != "members" {
+		t.Errorf("membership dir = %v", m["dir"])
+	}
 	// Nothing published: every page but the license is scribe's own.
 	if m["enabled"] != true || strings.Join(roles, ", ") != "signin=signin true, signout=signout true, manage=account true, subscribe=join true, license=terms false" {
 		t.Errorf("membership = %v", m)
 	}
 	basic, _ := levels[0].(map[string]any)
 	vip, _ := levels[1].(map[string]any)
-	if basic["name"] != "basic" || basic["label"] != "Basic members" || basic["dir"] != "basic" {
+	// A level has no directory since 0.28.0, and says none.
+	if _, has := basic["dir"]; basic["name"] != "basic" || basic["label"] != "Basic members" || has {
 		t.Errorf("basic = %v", basic)
 	}
-	if vip["label"] != "vip" || vip["dir"] != "vip" || len(vip["includes"].([]any)) != 1 {
+	if vip["label"] != "vip" || len(vip["includes"].([]any)) != 1 {
 		t.Errorf("vip = %v", vip)
 	}
 

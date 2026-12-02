@@ -47,15 +47,23 @@ var md = goldmark.New(
 
 const feedMaxItems = 20
 
-// PageView is the template-facing view of a page, as seen from the tree
-// being written (levels.go).
+// PageView is the template-facing view of a page (levels.go).
 type PageView struct {
 	page.Frontmatter
 	Slug string
-	// URL is the page's address from the tree: /<slug>.html for a public
-	// page, /<dir>/<slug>.html for a members page (scribe-themes(5)).
-	URL     string
+	// URL is the page's address: /<slug>.html for a public page,
+	// /<members>/<slug>.html for a members page (scribe-themes(5)).
+	URL string
+	// Content is the page's text as HTML.  Empty for a members page in
+	// a list, the feed or a tag page: its text is only on its own page.
 	Content template.HTML
+	// Members is true for a page with access: for members only.
+	Members bool
+	// Picture is the public address of the page's first image, "" when
+	// it has none; PictureSrcset its sizes, as an img srcset
+	// (picture.go).  A members page's picture is public too.
+	Picture       string
+	PictureSrcset string
 	// Builtin is true for a membership page the site has no page for:
 	// the title, description and Content are scribe's own words
 	// (scribe-membership(7), THE PAGES).
@@ -88,8 +96,12 @@ func pickFlag(pages []PageView, name string, want bool) []PageView {
 	return out
 }
 
-// rootTagURL is tagurl until a tree gives its own (templatesFor).
+// rootTagURL is the tagurl function of the templates.
 func rootTagURL(tag string) string { return "/tags/" + tag + ".html" }
+
+// noLevels is the levels function until the site gives its own
+// (templatesFor).
+func noLevels(PageView) []string { return nil }
 
 // tmplExec abstracts html/template and text/template execution.
 type tmplExec interface {
@@ -230,20 +242,15 @@ func Run(contentDir, outDir string) error {
 		cp.live = outDir
 	}
 	b := &builder{site: site, th: th, contentDir: contentDir, tmp: tmp, live: live, bySlug: bySlug, cp: cp, builtin: builtin}
-	views := newViews(site, live)
-	var public tree
-	for _, v := range views {
-		t, err := b.tree(v, tplHTML)
-		if err != nil {
-			return err
-		}
-		if v.level == nil {
-			public = t
-		}
+	v := newView(site, live)
+	public, err := b.tree(v, tplHTML)
+	if err != nil {
+		return err
 	}
 
-	// The feed and the sitemap are the public site's: feed readers and
-	// crawlers cannot sign in, so a level has neither.
+	// The feed lists the members' pages, without their text: a reader
+	// who follows one is sent to sign in.  The sitemap leaves them out:
+	// a crawler cannot sign in.
 	feedData := struct {
 		Site  config.Site
 		Items []PageView
@@ -254,7 +261,10 @@ func Run(contentDir, outDir string) error {
 	if err := execTo(tplXML, "feed.xml.tmpl", filepath.Join(tmp, "feed.xml"), feedData); err != nil {
 		return err
 	}
-	if err := execTo(tplXML, "sitemap.xml.tmpl", filepath.Join(tmp, "sitemap.xml"), public.data); err != nil {
+	sitemap := public.data
+	sitemap.Pages = onlyPublic(sitemap.Pages)
+	sitemap.Nav = onlyPublic(sitemap.Nav)
+	if err := execTo(tplXML, "sitemap.xml.tmpl", filepath.Join(tmp, "sitemap.xml"), sitemap); err != nil {
 		return err
 	}
 
@@ -343,7 +353,7 @@ func cdata(v any) string {
 
 func loadHTMLTemplates(dir string) (*template.Template, error) {
 	t := template.New("").Funcs(template.FuncMap{"date": fmtDate, "url": pageURL, "tagurl": rootTagURL,
-		"withflag": withFlag, "withoutflag": withoutFlag})
+		"withflag": withFlag, "withoutflag": withoutFlag, "levels": noLevels})
 	pat := filepath.Join(dir, "*.html")
 	matches, err := filepath.Glob(pat)
 	if err != nil {

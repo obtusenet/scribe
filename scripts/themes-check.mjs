@@ -169,18 +169,15 @@ for (const theme of fs.readdirSync(sites).sort()) {
   const server = await serve(root)
   const origin = `http://127.0.0.1:${server.address().port}`
   // <theme>-levels is the sample site with membership levels: the
-  // survey is a page for basic members, in basic/ and not at the root.
+  // survey is a page for basic members, in members/ and not at the root,
+  // and listed with the rest, marked.
   const base = theme.replace(/-levels$/, '')
   const levels = base !== theme
-  const survey = levels ? 'basic/harbour-survey.html' : 'harbour-survey.html'
+  const survey = levels ? 'members/harbour-survey.html' : 'harbour-survey.html'
   const pages = ['index.html', ...fs.readdirSync(root).filter((f) => f.endsWith('.html') && f !== 'index.html').sort()]
   const tagDir = path.join(root, 'tags')
   if (fs.existsSync(tagDir)) pages.push('tags/' + fs.readdirSync(tagDir).sort()[0])
-  if (levels) {
-    pages.push('basic/index.html', survey)
-    const levelTags = path.join(root, 'basic', 'tags')
-    if (fs.existsSync(levelTags)) pages.push('basic/tags/' + fs.readdirSync(levelTags).sort()[0])
-  }
+  if (levels) pages.push(survey)
   console.log(`${theme}: ${pages.length} pages`)
 
   for (const scheme of ['light', 'dark']) {
@@ -292,15 +289,15 @@ for (const theme of fs.readdirSync(sites).sort()) {
     await page.goto(`${origin}/index.html`)
     await page.waitForTimeout(300)
     if (await page.locator('[data-search]').isVisible()) fail(`${theme}: the search box shows with no index`)
-    // With levels, the index is the level's, in its directory, and the
-    // box loads that one: there is none at the root to fall back on.
-    const tree = levels ? 'basic/' : ''
-    const index = path.join(root, tree, 'search-index.json')
+    // One index, at the root; with members, a members page is in it by
+    // its title and description, marked.
+    const index = path.join(root, 'search-index.json')
     fs.writeFileSync(index, JSON.stringify([
-      { url: `/${survey}`, title: 'What the harbour survey found', text: 'soundings along the east quay' },
+      levels ? { url: `/${survey}`, title: 'What the harbour survey found', text: 'soundings along the east quay', members: true }
+        : { url: `/${survey}`, title: 'What the harbour survey found', text: 'soundings along the east quay' },
       { url: '/about.html', title: 'About these notes', text: 'field notes' },
     ]))
-    await page.goto(`${origin}/${tree}index.html`)
+    await page.goto(`${origin}/index.html`)
     const box = page.locator('[data-search]')
     await box.waitFor({ state: 'visible', timeout: 3000 }).catch(() => fail(`${theme}: the search box does not show with an index`))
     if (await box.isVisible()) {
@@ -308,6 +305,8 @@ for (const theme of fs.readdirSync(sites).sort()) {
       const hit = page.locator('[data-site-search-results] a')
       await hit.first().waitFor({ timeout: 3000 }).catch(() => {})
       if ((await hit.count()) !== 1) fail(`${theme}: the search does not find the page`)
+      const marked = await page.locator('[data-site-search-results] .members-mark').count()
+      if (marked !== (levels ? 1 : 0)) fail(`${theme}: ${marked} results marked for members, want ${levels ? 1 : 0}`)
     }
     fs.rmSync(index)
     await ctx.close()
@@ -353,9 +352,9 @@ for (const theme of fs.readdirSync(sites).sort()) {
     // Signed out: sign in at signet, coming back to finish.
     await step('signing in', async () => {
       state = 'out'
-      await open(`${origin}/signin.html?referrer=%2Fbasic%2F`)
+      await open(`${origin}/signin.html?referrer=%2Fmembers%2Fharbour-survey.html`)
       const signIn = await page.locator('#membership a', { hasText: 'Sign in' }).getAttribute('href')
-      want(signIn === '/account/login?referrer=' + encodeURIComponent('/signin.html?referrer=%2Fbasic%2F'), `the sign-in link is ${signIn}`)
+      want(signIn === '/account/login?referrer=' + encodeURIComponent('/signin.html?referrer=%2Fmembers%2Fharbour-survey.html'), `the sign-in link is ${signIn}`)
       const create = await page.locator('#membership a', { hasText: 'Create an account' }).getAttribute('href')
       want(create === '/account/register', `the account link is ${create}`)
       want((await box.locator('a', { hasText: 'Sign in' }).count()) === 1, 'the theme\'s links are still there beside the script\'s')

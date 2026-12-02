@@ -7,9 +7,9 @@ import { accessField, accessHint, accessOptions, reach, type SiteInfo } from './
 const site: SiteInfo = {
   subscribe: 'subscribe',
   levels: [
-    { name: 'basic', label: 'Basic members', dir: 'basic' },
-    { name: 'advanced', label: 'Advanced', dir: 'adv', includes: ['basic'] },
-    { name: 'vip', label: 'VIP', dir: 'vip', includes: ['advanced'] },
+    { name: 'basic', label: 'Basic members' },
+    { name: 'advanced', label: 'Advanced', includes: ['basic'] },
+    { name: 'vip', label: 'VIP', includes: ['advanced'] },
   ],
 }
 
@@ -47,8 +47,8 @@ describe('reach', () => {
     const loop: SiteInfo = {
       subscribe: 's',
       levels: [
-        { name: 'a', label: 'A', dir: 'a', includes: ['b'] },
-        { name: 'b', label: 'B', dir: 'b', includes: ['a'] },
+        { name: 'a', label: 'A', includes: ['b'] },
+        { name: 'b', label: 'B', includes: ['a'] },
       ],
     }
     expect(reach(loop, ['a']).map((l) => l.name)).toEqual(['a', 'b'])

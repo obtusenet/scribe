@@ -91,7 +91,10 @@ h1, h2, h3 { font-weight: 700; line-height: 1.05; letter-spacing: -.01em; text-w
   font-size: clamp(2rem, 1rem + 5vw, 3.75rem);
 }
 /* The level a members page is for, after the paper's name. */
-.paper .level { font-size: .35em; font-weight: 600; letter-spacing: 0; vertical-align: middle; }
+/* A page for members: marked in the lists, and its levels named on it
+ * (scribe-themes(5)). */
+.members-mark { display: inline-block; margin-left: .5em; padding: 0 .4em; border: 1px solid currentColor; border-radius: .25em; font-size: .72rem; font-weight: 600; letter-spacing: .03em; line-height: 1.5; text-transform: uppercase; vertical-align: .15em; color: var(--link); white-space: nowrap; }
+.members-note { color: var(--quiet); font-size: .9em; }
 /* The colour scheme button: an icon and the scheme's name.  It is
  * hidden until the script has filled it, so [hidden] must win over the
  * display below. */

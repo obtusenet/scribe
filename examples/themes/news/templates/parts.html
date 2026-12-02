@@ -45,14 +45,21 @@
   {{- if not .Date.IsZero}}<time datetime="{{date .Date}}">{{.Date.Format "2 January 2006"}}</time>{{end -}}
 </p>{{end}}{{end}}
 
-{{/* The front page of the tree being written: the site's, or a
-     membership level's (scribe-themes(5)). */}}
-{{define "home"}}{{with .Level}}/{{.Dir}}/{{else}}/{{end}}{{end}}
+{{/* The front page: the site's, which lists every page, the members'
+     pages among them (scribe-themes(5)). */}}
+{{define "home"}}/{{end}}
+
+{{/* A page for members, in a list: marked, so a reader knows it opens
+     to members only.  Its title, description and picture are public. */}}
+{{define "members-mark"}}{{if .Members}} <span class="members-mark">Members</span>{{end}}{{end}}
+
+{{/* On a page for members: the levels it is for. */}}
+{{define "members-note"}}{{if .Page.Members}}<p class="members-note">For members{{with levels .Page}}: {{range $i, $l := .}}{{if $i}}, {{end}}{{$l}}{{end}}{{end}}</p>{{end}}{{end}}
 
 {{define "masthead"}}<a class="skip" href="#main">Skip to the stories</a>
 <header class="masthead">
   <div class="band">
-    <a class="paper" href="{{template "home" .}}">{{.Site.Title}}{{with .Level}} <span class="level">{{.Label}}</span>{{end}}</a>
+    <a class="paper" href="{{template "home" .}}">{{.Site.Title}}</a>
     <button type="button" class="scheme" data-theme-toggle hidden>Auto</button>
   </div>
   {{if or .Nav .Membership}}<nav class="sections" aria-label="Site">
@@ -77,7 +84,7 @@
 {{/* A story in a column of the front page or a section. */}}
 {{define "card"}}<article class="card">
   {{template "section" .}}
-  <h3><a href="{{url .}}">{{template "name" .}}</a></h3>
+  <h3><a href="{{url .}}">{{template "name" .}}</a>{{template "members-mark" .}}</h3>
   {{with .Description}}<p class="dek">{{.}}</p>{{end}}
   {{template "byline" .}}
 </article>{{end}}
@@ -89,6 +96,7 @@
     {{with .Page.Title}}<h1>{{.}}</h1>{{end}}
     {{with .Page.Description}}<p class="dek">{{.}}</p>{{end}}
     {{template "byline" .Page}}
+    {{template "members-note" .}}
   </header>
   <div class="body">
 {{.Page.Content}}

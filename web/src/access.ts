@@ -6,13 +6,12 @@
 // A page's access names the membership levels of site.yaml it is for;
 // no level ticked is a public page, and saves no access at all.  A level
 // may include others, so a page for basic also reaches every level that
-// includes basic: the editor says so beside the boxes, as the builder
-// copies it (config.Site.Reach on the server).
+// includes basic: the editor says so beside the boxes, as the member
+// service opens it (config.Site.Reach on the server).
 
 export interface Level {
   name: string
   label: string
-  dir: string
   includes?: string[]
 }
 
@@ -32,7 +31,7 @@ export interface SiteInfo {
   /** Whether membership is on (site.yaml membership: enabled), and the
    * pages it names.  Absent from a server older than 0.26.0, which
    * built the pages for members without a switch. */
-  membership?: { enabled: boolean; pages: MemberPage[] }
+  membership?: { enabled: boolean; dir?: string; pages: MemberPage[] }
   /** The video providers site.yaml allows (video:); absent from an
    * older server, which shows none. */
   video?: string[]

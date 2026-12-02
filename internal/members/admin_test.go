@@ -153,8 +153,8 @@ func TestAdminChanges(t *testing.T) {
 	if code, body := post("level", map[string]any{"email": "ann@example.com", "level": "vip"}); code != 200 {
 		t.Errorf("level: %d %s", code, body)
 	}
-	if got := h.check("a", "/vip/gold.html"); got != 200 {
-		t.Errorf("made vip, ann opens vip/: %d", got)
+	if got := h.check("a", "/members/gold.html"); got != 200 {
+		t.Errorf("made vip, ann opens gold: %d", got)
 	}
 
 	// Asked to be deleted: locked, or restored.
@@ -165,8 +165,8 @@ func TestAdminChanges(t *testing.T) {
 	if code, _ := post("restore", map[string]any{"email": "ann@example.com"}); code != 200 {
 		t.Errorf("restore: %d", code)
 	}
-	if got := h.check("a", "/basic/club.html"); got != 200 {
-		t.Errorf("restored, ann opens basic/: %d", got)
+	if got := h.check("a", "/members/club.html"); got != 200 {
+		t.Errorf("restored, ann opens club: %d", got)
 	}
 	h.req("POST", "/membership/api/delete", "a", map[string]any{"confirm": true}, nil)
 	if code, _ := post("locked", map[string]any{"email": "ann@example.com"}); code != 200 {
@@ -178,8 +178,8 @@ func TestAdminChanges(t *testing.T) {
 	if code, _ := post("locked", map[string]any{"email": "bob@example.com"}); code != 404 {
 		t.Errorf("locking an active member: %d", code)
 	}
-	if got := h.check("a", "/basic/club.html"); got != 403 {
-		t.Errorf("deleted, ann opens basic/: %d", got)
+	if got := h.check("a", "/members/club.html"); got != 403 {
+		t.Errorf("deleted, ann opens club: %d", got)
 	}
 
 	// Remove: asked for in so many words.

@@ -224,8 +224,10 @@ The membership levels of the site, in the order the editor offers
 them.
 A page that names a level in its own
 .Cm access
-is written into the level's directory of the site instead of its root,
-and the web server decides who may open the directory.
+is written into the members' directory of the site
+.Pq Cm membership: dir
+instead of its root, and the member service decides, page by page, who
+may open it.
 Without levels every page is public.
 A site with levels needs a
 .Cm membership
@@ -237,15 +239,6 @@ What a page names: lowercase letters, digits and dashes.
 Required, and unique.
 .It Cm label
 What the editor shows.
-Defaults to the name.
-.It Cm dir
-The level's directory in the site: one directory name, of lowercase
-letters, digits and dashes.
-Unique, and not
-.Pa tags
-or
-.Pa assets ,
-which are the builder's own.
 Defaults to the name.
 .It Cm includes
 The levels whose pages this level gets as well, followed through:
@@ -259,7 +252,7 @@ includes
 .Cm basic ,
 a page for
 .Cm basic
-is written into all three directories.
+opens to the members of all three.
 A name that is not a level, or levels that include each other in a
 circle, is an error.
 .It Cm paid
@@ -272,10 +265,10 @@ Not acted on yet
 .Pq Xr scribe-membership 7 .
 .El
 .Pp
-A level's directory shares the root of the site with the theme's and
-the site's
-.Pa static
-files, so give it a name they do not use.
+A level has no directory: before scribe 0.28.0 it had one, and its
+.Cm dir
+is now an error that says so.
+Levels may be added and removed without a page's address changing.
 .It Cm membership
 The switch for the site's members, and the pages they are sent to, by
 slug:
@@ -304,6 +297,18 @@ and
 .Cm subscribe .
 .It Cm license
 The agreement a member accepts; none when not given.
+.It Cm dir
+The members' directory: one directory name, of lowercase letters,
+digits and dashes, not
+.Pa tags
+or
+.Pa assets ,
+which are the builder's own, and not the service's or the signet's.
+It shares the root of the site with the theme's and the site's
+.Pa static
+files, so give it a name they do not use.
+Defaults to
+.Pa members .
 .It Cm register
 Whether readers may create their own account at the members' signet:
 .Cm true ,
@@ -458,41 +463,57 @@ on, has pages for members: a page whose
 .Cm access
 names a level.
 With membership off they are built nowhere.
-A public page is written once, at the root of the site.
-A members page is written into the directory of each level it reaches
-(its own levels, and every level that includes one of them), and never
-at the root:
+The site is written once.
+A public page is at the root; a members page, whatever its levels, in
+the members' directory
+.Pq Cm membership: dir ,
+.Pa members
+by default:
 .Bd -literal -offset indent
 site/
-├── index.html, feed.xml,    the public pages only
-│   sitemap.xml, tags/
+├── index.html, feed.xml,    every page, the members' marked
+│   tags/
+├── sitemap.xml              the public pages only
 ├── <slug>.html              a public page
-├── assets/<slug>/           its files
+├── assets/<slug>/           its files, and a members page's picture
 ├── subscribe.html           where a reader without the level is sent
-└── <dir>/                   one per level
-    ├── index.html, tags/    the public pages and the level's own
-    ├── <slug>.html          a page the level has
+└── members/
+    ├── .access.json         each members page's levels
+    ├── <slug>.html          a members page
     └── assets/<slug>/       its files
 .Ed
 .Pp
-Each copy is written as seen from its level.
 A link in the text to a page of the site,
 .Pa /<slug>.html ,
-goes to the page where it is: at the root for a public page; in the
-level's directory when the level has it; otherwise in the directory of
-the first of the page's levels, where the web server sends a reader
-who lacks the level to the subscribe page.
-A members page's own files are copied into each level's directory with
+goes to the page where it is: at the root for a public page, in the
+members' directory for a members page.
+A members page's own files are copied into the members' directory with
 it, and its images and links to them point there, so they are never on
-the public site.
+the public site; but for its first image, its picture, which is copied
+to
+.Pa /assets/<slug>/
+as well, with its sizes, for the lists
+.Pq Va .Picture No in Xr scribe-themes 5 .
 The Markdown is not changed; only the HTML that is written.
-Every copy has the page's
-.Cm id .
 .Pp
-The public index, tag pages, feed and sitemap list the public pages
-only.
-A level has its own index and tag pages, and no feed or sitemap: feed
-readers and crawlers cannot sign in.
+The index, the tag pages and the feed list every page, a members page
+with its title, description, picture and address, never its text, and
+marked as for members
+.Pq Va .Members ;
+the shipped feed templates put
+.Dq [Members]
+before its title.
+The sitemap leaves the members' pages out: crawlers cannot sign in.
+.Pp
+.Pa .access.json
+is
+.Ql {"<slug>": ["<level>", ...]} ,
+each members page's levels as its
+.Cm access
+names them.
+The member service reads it to decide who may open a page
+.Pq Xr scribe-members 8 ,
+and never serves it.
 .Pp
 The subscribe page is the page named by
 .Cm membership: subscribe
@@ -502,18 +523,17 @@ and like the other pages membership names it is written by scribe when
 the site has no page of that slug published; a page of the site for
 members stops the build.
 .Pp
-Who may open a level's directory is the web server's to decide, not
-scribe's: scribe does not serve the site.
+Who may open a members page is the web server's to ask of the member
+service: scribe does not serve the site.
 .Pp
-A hook is told a page's levels, the levels it reaches and its
-addresses, and
+A hook is told a page's levels, the levels it reaches and its address,
+every hook the members' directory, and
 .Pa post-build
-the site's levels and their directories
-.Pq Ev SCRIBE_ACCESS , SCRIBE_REACH , SCRIBE_URLS , SCRIBE_LEVELS No in Xr scribe-hooks 8 .
-The example hooks follow the levels: the search index is written once
-for the public site and once in each level's directory, Pagefind
-indexes the public site alone, and mail on publish goes to the members
-whose level can read the page
+the site's levels
+.Pq Ev SCRIBE_ACCESS , SCRIBE_REACH , SCRIBE_URL , SCRIBE_MEMBERS , SCRIBE_LEVELS No in Xr scribe-hooks 8 .
+The example hooks follow: the search index has the members' pages by
+their title and description, Pagefind indexes the public pages alone,
+and mail on publish goes to the members whose level can read the page
 .Pq Xr scribe-members 8 .
 .Sh THE PUBLISHED TAG
 When a page is published, a git tag named

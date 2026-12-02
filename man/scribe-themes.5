@@ -311,16 +311,10 @@ The tag of the page being rendered.
 .It .Items
 The feed items: the twenty most recent published pages.
 .It .Level
-The membership level being written, for a site with levels
-.Pq Xr scribe-content 5 :
-its
-.Va .Name ,
-.Va .Label
-and
-.Va .Dir .
-Empty for the public site, so
-.Ql {{with .Level}}{{.Label}}{{end}}
-shows a level's label on its pages only.
+Always empty since scribe 0.28.0, when the site stopped being written
+once per level; kept so that a theme that asks
+.Ql {{with .Level}}
+still builds.
 .It .Levels
 Every level of the site, in the order
 .Pa site.yaml
@@ -369,31 +363,44 @@ Nil when membership is off, so
 shows the link only on a site with members.
 .El
 .Pp
-A site with levels is written as several trees: the public site at the
-root, and one directory per level.
-Each tree is rendered on its own, and what a template receives is as
-seen from it.
-In a level's tree,
+A site with levels is written once.
 .Sq .Pages ,
-.Sq .Nav
-and
+.Sq .Nav ,
 .Sq .Tags
-hold the public pages and the level's own; in the public tree, the
-public pages only, and the feed and the sitemap never name a members
-page.
+and the feed's
+.Sq .Items
+hold every published page, the pages for members with the rest; the
+sitemap's
+.Sq .Pages
+and
+.Sq .Nav
+the public pages only.
+A members page in a list has no
+.Va .Content :
+its text is only on its own page, which the web server opens to
+members.
 Links to a page are written with
 .Cm url ,
-and to a tag with
-.Cm tagurl ,
-so that they point into the tree being written.
-The themes that come with scribe link their front page, and name the
-level, the same way:
+which answers
+.Pa /<members>/<slug>.html
+for a members page.
+The themes that come with scribe mark a members page in their lists and
+name its levels on it:
 .Bd -literal -offset indent
-{{define "home"}}{{with .Level}}/{{.Dir}}/{{else}}/{{end}}{{end}}
+{{define "members-mark"}}{{if .Members}}
+  <span class="members-mark">Members</span>{{end}}{{end}}
 
-<a href="{{template "home" .}}">{{.Site.Title}}
-  {{- with .Level}} <span class="level">{{.Label}}</span>{{end}}</a>
+{{define "members-note"}}{{if .Page.Members}}
+  <p class="members-note">For members{{with levels .Page}}:
+  {{range $i, $l := .}}{{if $i}}, {{end}}{{$l}}{{end}}{{end}}</p>
+  {{end}}{{end}}
 .Ed
+.Pp
+and their feed templates write
+.Ql {{if .Members}}[Members] {{end}}
+before the title, and leave out
+.Ql content:encoded
+for it.
 .Pp
 Which of these a template receives depends on the template:
 .Bl -tag -width "feed.xml.tmpl" -compact
@@ -424,11 +431,12 @@ The title of the page.
 .It Va .Slug
 The slug of the page, which is also the name of the file it is written to.
 .It Va .URL
-The address of the page as seen from the tree being written:
+The address of the page:
 .Pa /<slug>.html
 for a public page,
-.Pa /<dir>/<slug>.html
-for a members page.
+.Pa /<members>/<slug>.html
+for a members page
+.Pq Cm membership: dir .
 .Cm url
 answers the same.
 .It Va .Published
@@ -454,8 +462,22 @@ The tags of the page, as a list.
 .It Va .Access
 The membership levels the page is for, as its front matter says them;
 empty for a public page.
+.It Va .Members
+True for a page for members (one with
+.Va .Access ) .
+.It Va .Picture
+The public address of the page's first image,
+.Pa /assets/<slug>/<file> ,
+empty for a page without one: a list's picture of the page.
+A members page's picture is public too, its other files are not.
+.It Va .PictureSrcset
+The picture's sizes, as an
+.Ql img
+.Cm srcset ,
+empty when it has none.
 .It Va .Content
-The body of the page, rendered from Markdown to HTML.
+The body of the page, rendered from Markdown to HTML; empty for a
+members page in a list.
 It is never a template: a
 .Ql {{...}}
 in a page is text.
@@ -545,7 +567,7 @@ Besides the functions of Go's template packages, these are available:
 A date as
 .Ql YYYY-MM-DD .
 .It Cm url
-The address of a page as seen from the tree being written, as its
+The address of a page, as its
 .Va .URL :
 .Ql {{url .}}
 in a
@@ -556,11 +578,14 @@ A theme that writes
 .Ql /{{.Slug}}.html
 instead builds, and its links are right on a site with no levels.
 .It Cm tagurl
-The address of a tag's page in the tree being written:
-.Pa /tags/<tag>.html ,
-or
-.Pa /<dir>/tags/<tag>.html
-in a level's.
+The address of a tag's page:
+.Pa /tags/<tag>.html .
+HTML templates only.
+.It Cm levels
+The labels of the levels a page is for, in the order its
+.Cm access
+names them; empty for a public page:
+.Ql {{range levels .Page}}{{.}}{{end}} .
 HTML templates only.
 .It Cm withflag , Cm withoutflag
 The pages of a list that have a flag, or that do not, in their order:
@@ -665,16 +690,14 @@ and a search box that stays hidden unless
 .Pa /search-index.json
 is there, so the box appears when the admin installs the hook.
 .Pp
-On a site with levels each level's directory has an index of its own.
-The box names the one it loads in
-.Cm data-site-search-index ,
-and the shipped themes give the one of the tree the page is in:
-.Bd -literal -offset indent
-<input type="search" data-site-search
-       data-site-search-index="{{template "home" .}}search-index.json">
-.Ed
-.Pp
-Without it,
+On a site with members the index has the members' pages too, by their
+title and description, with
+.Ql members: true ,
+and the script marks them as the lists do
+.Pq Cm members-mark .
+The box may name another index in
+.Cm data-site-search-index ;
+without it,
 .Pa /search-index.json
 is loaded.
 .Sh VIDEOS
@@ -791,7 +814,10 @@ The shipped themes also link the
 page from their header, as
 .Dq Account .
 A theme of one's own copies the script, the two pieces above and the
-.Cm .membership
+.Cm .membership ,
+.Cm .members-mark
+and
+.Cm .members-note
 rules of a shipped theme's stylesheet.
 .Pp
 .Pa templates/membership.html ,

@@ -62,12 +62,15 @@ func newHarness(t *testing.T) *harness {
 	files := map[string]string{
 		filepath.Join(h.content, "site.yaml"):         testSite,
 		filepath.Join(h.content, "pages", "terms.md"): license("2026-11-01T10:00:00Z"),
-		filepath.Join(out, "basic", "index.html"):     "BASIC INDEX",
-		filepath.Join(out, "basic", "club.html"):      "BASIC CLUB",
-		filepath.Join(out, "basic", "a.svg"):          "<svg/>",
-		filepath.Join(out, "vip", "gold.html"):        "VIP GOLD",
-		filepath.Join(out, "basic", ".hidden"):        "SECRET",
-		filepath.Join(out, "basic", "odd name.html"):  "ODD",
+		// The build's members' directory: club is for basic, gold for
+		// vip, and the access file says so.
+		filepath.Join(out, "members", ".access.json"):            `{"club":["basic"],"gold":["vip"],"odd":["basic"]}`,
+		filepath.Join(out, "members", "club.html"):               "BASIC CLUB",
+		filepath.Join(out, "members", "assets", "club", "a.svg"): "<svg/>",
+		filepath.Join(out, "members", "gold.html"):               "VIP GOLD",
+		filepath.Join(out, "members", "stray.html"):              "NOT IN THE ACCESS FILE",
+		filepath.Join(out, "members", "odd name.html"):           "ODD",
+		filepath.Join(out, "index.html"):                         "PUBLIC INDEX",
 	}
 	for p, body := range files {
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
@@ -192,15 +195,24 @@ func TestCheck(t *testing.T) {
 		name, cookie, uri string
 		want              int
 	}{
-		{"no session", "", "/basic/club.html", 401},
-		{"a session signet does not know", "forged", "/basic/club.html", 401},
-		{"signed in, not a member", "x", "/basic/club.html", 403},
-		{"basic opens basic", "b", "/basic/club.html", 200},
-		{"basic, the directory itself", "b", "/basic/", 200},
-		{"basic does not open vip", "b", "/vip/gold.html", 403},
-		{"vip opens vip", "v", "/vip/gold.html", 200},
-		{"vip opens basic, which it includes", "v", "/basic/club.html?x=1", 200},
-		{"a path in no level", "b", "/hello.html", 400},
+		{"no session", "", "/members/club.html", 401},
+		{"a session signet does not know", "forged", "/members/club.html", 401},
+		{"signed in, not a member", "x", "/members/club.html", 403},
+		{"basic opens basic", "b", "/members/club.html", 200},
+		// No page's, and not in the site: the web server answers 404.
+		{"the directory itself", "b", "/members/", 200},
+		{"a page that is not there", "b", "/members/no.html", 200},
+		{"a page's file", "b", "/members/assets/club/a.svg", 200},
+		{"a file of a page above the level", "b", "/members/assets/gold/x.png", 403},
+		// No page's, but in the site, or not a name the builder writes:
+		// nothing opens.
+		{"a file in no page's", "b", "/members/stray.html", 403},
+		{"the access file", "b", "/members/.access.json", 403},
+		{"a path climbing out", "b", "/members/../members/gold.html", 403},
+		{"basic does not open vip", "b", "/members/gold.html", 403},
+		{"vip opens vip", "v", "/members/gold.html", 200},
+		{"vip opens basic, which it includes", "v", "/members/club.html?x=1", 200},
+		{"a path outside the members' directory", "b", "/hello.html", 400},
 		{"no path", "b", "", 400},
 	} {
 		if got := h.check(c.cookie, c.uri); got != c.want {
@@ -217,7 +229,7 @@ func TestCheck(t *testing.T) {
 
 	// Signet down, or refusing scribe-members' key: nothing opens.
 	h.signetUp = false
-	if got := h.check("b", "/basic/club.html"); got != 503 {
+	if got := h.check("b", "/members/club.html"); got != 503 {
 		t.Errorf("signet down: %d, want 503", got)
 	}
 }
@@ -227,12 +239,12 @@ func TestCheck(t *testing.T) {
 func TestCheckLicense(t *testing.T) {
 	h := newHarness(t)
 	h.member("b", "b@example.com", "basic")
-	if got := h.check("b", "/basic/club.html"); got != 200 {
+	if got := h.check("b", "/members/club.html"); got != 200 {
 		t.Fatalf("before the change: %d", got)
 	}
 	const termsV2 = "2026-12-01T09:00:00Z"
 	os.WriteFile(filepath.Join(h.content, "pages", "terms.md"), []byte(license(termsV2)), 0o644)
-	if got := h.check("b", "/basic/club.html"); got != 403 {
+	if got := h.check("b", "/members/club.html"); got != 403 {
 		t.Errorf("a changed license, not accepted: %d, want 403", got)
 	}
 	me := h.me("b")
@@ -249,11 +261,11 @@ func TestCheckLicense(t *testing.T) {
 	if res := h.req("POST", "/membership/api/license", "b", map[string]any{"version": termsV2, "accept": true}, nil); res.StatusCode != 200 {
 		t.Fatalf("accept: %d %s", res.StatusCode, readAll(res))
 	}
-	if got := h.check("b", "/basic/club.html"); got != 200 {
+	if got := h.check("b", "/members/club.html"); got != 200 {
 		t.Errorf("accepted: %d, want 200", got)
 	}
 	h.req("POST", "/membership/api/license", "b", map[string]any{"version": termsV2, "accept": false}, nil)
-	if got := h.check("b", "/basic/club.html"); got != 403 {
+	if got := h.check("b", "/members/club.html"); got != 403 {
 		t.Errorf("declined: %d, want 403", got)
 	}
 	if mm := h.me("b")["member"].(map[string]any); mm["license_declined"] != true {
@@ -389,7 +401,7 @@ func TestDeleteRequest(t *testing.T) {
 	if m.State != StateDeleting || m.MailPosts || m.DeleteAt.IsZero() {
 		t.Errorf("member = %+v", m)
 	}
-	if got := h.check("b", "/basic/club.html"); got != 403 {
+	if got := h.check("b", "/members/club.html"); got != 403 {
 		t.Errorf("asked to be deleted, and opens basic: %d", got)
 	}
 	// Nothing more can be changed, and signing up again is refused.
@@ -420,40 +432,44 @@ func TestChangesFromAnotherSiteAreRefused(t *testing.T) {
 	}
 }
 
-// For a web server that cannot ask: the levels' files, to members whose
-// level reaches them, with the headers the gate gave.
+// For a web server that cannot ask: the members' files, to members
+// whose level reaches their page, with the headers the gate gave.
 func TestLevelFiles(t *testing.T) {
 	h := newHarness(t)
 	h.member("b", "b@example.com", "basic")
 
-	res := h.req("GET", "/basic/club.html", "", nil, nil)
-	if res.StatusCode != 302 || res.Header.Get("Location") != "/signin.html?referrer=%2Fbasic%2Fclub.html" {
+	res := h.req("GET", "/members/club.html", "", nil, nil)
+	if res.StatusCode != 302 || res.Header.Get("Location") != "/signin.html?referrer=%2Fmembers%2Fclub.html" {
 		t.Errorf("no session: %d %q", res.StatusCode, res.Header.Get("Location"))
 	}
-	res = h.req("GET", "/vip/gold.html", "b", nil, nil)
-	if res.StatusCode != 302 || res.Header.Get("Location") != "/subscribe.html?referrer=%2Fvip%2Fgold.html" {
+	res = h.req("GET", "/members/gold.html", "b", nil, nil)
+	if res.StatusCode != 302 || res.Header.Get("Location") != "/subscribe.html?referrer=%2Fmembers%2Fgold.html" {
 		t.Errorf("without the level: %d %q", res.StatusCode, res.Header.Get("Location"))
 	}
-	res = h.req("GET", "/basic/club.html", "b", nil, nil)
+	res = h.req("GET", "/members/club.html", "b", nil, nil)
 	if body := readAll(res); res.StatusCode != 200 || body != "BASIC CLUB" ||
 		res.Header.Get("Content-Type") != "text/html; charset=utf-8" || res.Header.Get("Vary") != "Cookie" ||
 		res.Header.Get("Cache-Control") != "private, max-age=300" || res.Header.Get("X-Content-Type-Options") != "nosniff" {
 		t.Errorf("a member's page: %d %q %v", res.StatusCode, body, res.Header)
 	}
-	if body := readAll(h.req("GET", "/basic/", "b", nil, nil)); body != "BASIC INDEX" {
-		t.Errorf("the directory: %q", body)
+	// The directory has no front page: the site's lists its pages.
+	for _, p := range []string{"/members", "/members/"} {
+		if res := h.req("GET", p, "b", nil, nil); res.StatusCode != 302 || res.Header.Get("Location") != "/" {
+			t.Errorf("%s: %d %q", p, res.StatusCode, res.Header.Get("Location"))
+		}
 	}
-	if res := h.req("GET", "/basic/a.svg", "b", nil, nil); !strings.HasPrefix(res.Header.Get("Content-Security-Policy"), "sandbox") {
+	if res := h.req("GET", "/members/assets/club/a.svg", "b", nil, nil); !strings.HasPrefix(res.Header.Get("Content-Security-Policy"), "sandbox") {
 		t.Errorf("an SVG without the sandbox: %v", res.Header)
 	}
-	for _, p := range []string{"/basic/.hidden", "/basic/../vip/gold.html", "/basic//club.html", "/basic/no.html", "/basic/%2e%2e/vip/gold.html",
+	for _, p := range []string{"/members/.access.json", "/members/../members/gold.html", "/members//club.html", "/members/no.html",
+		"/members/%2e%2e/index.html", "/members/stray.html", "/members/index.html",
 		// There, but not a name the builder writes.
-		"/basic/odd%20name.html"} {
+		"/members/odd%20name.html"} {
 		if res := h.req("GET", p, "b", nil, nil); res.StatusCode != 404 {
 			t.Errorf("%s: %d, want 404", p, res.StatusCode)
 		}
 	}
-	if res := h.req("POST", "/basic/club.html", "b", nil, nil); res.StatusCode != 405 {
+	if res := h.req("POST", "/members/club.html", "b", nil, nil); res.StatusCode != 405 {
 		t.Errorf("POST: %d", res.StatusCode)
 	}
 	if res := h.req("GET", "/hello.html", "b", nil, nil); res.StatusCode != 404 {
@@ -471,10 +487,10 @@ func TestMembershipOff(t *testing.T) {
 	os.WriteFile(p, []byte(off), 0o644)
 	later := time.Now().Add(time.Minute)
 	os.Chtimes(p, later, later)
-	if got := h.check("b", "/basic/club.html"); got != 503 {
+	if got := h.check("b", "/members/club.html"); got != 503 {
 		t.Errorf("check: %d, want 503", got)
 	}
-	if res := h.req("GET", "/basic/club.html", "b", nil, nil); res.StatusCode != 503 {
+	if res := h.req("GET", "/members/club.html", "b", nil, nil); res.StatusCode != 503 {
 		t.Errorf("a file: %d, want 503", res.StatusCode)
 	}
 }
@@ -608,4 +624,37 @@ func TestStoreMakesItsDirectoryAndRefusesAnOpenOne(t *testing.T) {
 		t.Fatalf("a 750 directory: %v", err)
 	}
 	s.Close()
+}
+
+// The access file is read again when the build writes a new one: a page
+// moved to another level opens to that level's members at once, and a
+// site with no file (no members page built yet) opens nothing.
+func TestAccessFileChanges(t *testing.T) {
+	h := newHarness(t)
+	h.member("b", "b@example.com", "basic")
+	if got := h.check("b", "/members/gold.html"); got != 403 {
+		t.Fatalf("gold for vip: %d, want 403", got)
+	}
+	p := filepath.Join(h.svc.Out, "members", ".access.json")
+	if err := os.WriteFile(p, []byte(`{"club":["basic"],"gold":["basic","vip"]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	later := time.Now().Add(time.Minute)
+	os.Chtimes(p, later, later)
+	if got := h.check("b", "/members/gold.html"); got != 200 {
+		t.Errorf("gold for basic too: %d, want 200", got)
+	}
+	os.Remove(p)
+	if got := h.check("b", "/members/club.html"); got != 403 {
+		t.Errorf("no access file: %d, want 403", got)
+	}
+	if res := h.req("GET", "/members/club.html", "b", nil, nil); res.StatusCode != 404 {
+		t.Errorf("no access file, the file: %d, want 404", res.StatusCode)
+	}
+	if err := os.WriteFile(p, []byte(`not json`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := h.check("b", "/members/club.html"); got != 503 {
+		t.Errorf("a broken access file: %d, want 503", got)
+	}
 }

@@ -118,8 +118,14 @@ func TestMembershipErrors(t *testing.T) {
 			oneLevel[len(head):] + "membership:\n  enabled: true\n  service: //m.example.com/api\n", "path on the site's host"},
 		"service with dots": {
 			oneLevel[len(head):] + "membership:\n  enabled: true\n  service: /a/../b\n", "lowercase letters"},
-		"service in a level": {
-			oneLevel[len(head):] + "membership:\n  enabled: true\n  service: /basic/api\n", `the level "basic"`},
+		"service in the members' directory": {
+			oneLevel[len(head):] + "membership:\n  enabled: true\n  service: /members/api\n", "the members' directory"},
+		"service in another members' directory": {
+			oneLevel[len(head):] + "membership:\n  enabled: true\n  dir: club\n  service: /club/api\n", "the members' directory"},
+		"dir not a name": {
+			oneLevel[len(head):] + "membership:\n  enabled: true\n  dir: a/b\n", "one directory name"},
+		"dir the builder's": {
+			oneLevel[len(head):] + "membership:\n  enabled: true\n  dir: tags\n", "builder's own"},
 		"service in assets": {
 			oneLevel[len(head):] + "membership:\n  enabled: true\n  service: /assets\n", "builder writes"},
 		"signet not a path": {
@@ -158,7 +164,7 @@ func TestMembershipAddons(t *testing.T) {
 		"twice":        {"    - name: c\n      settings: /c\n    - name: c\n      settings: /d\n", "named twice"},
 		"no settings":  {"    - name: c\n", "settings"},
 		"another host": {"    - name: c\n      settings: https://c.example.com/s\n", "path on the site's host"},
-		"in a level":   {"    - name: c\n      settings: /basic/s\n", `the level "basic"`},
+		"in members":   {"    - name: c\n      settings: /members/s\n", "the members' directory"},
 	} {
 		if _, err := Load(writeSite(t, head+c.yaml)); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: %v, want %q", name, err, c.want)

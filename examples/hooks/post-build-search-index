@@ -9,11 +9,13 @@
 # text.  site-search.js downloads it and searches it in the browser, so
 # there is nothing to run on the server and nothing to install.
 #
-# A site with membership levels gets one index more in each level's
-# directory, with the public pages and the level's own: a members page
-# is never in the public index.  Which pages a tree has is read from
-# the site the build wrote, so the levels' includes need no reading
-# here: a page is in a tree's index when the build put it in that tree.
+# On a site with members, a page for members is in the index too, by
+# its title and its description only, never its text, with
+# "members":true: a search finds it, and a reader who is not a member is
+# sent to sign in when they open it, as from any list.  Which pages
+# there are is read from the site the build wrote: a page is in the
+# index when the build wrote it, at the root or in the members'
+# directory ($SCRIBE_MEMBERS).
 #
 # Pagefind ranks better; post-build-pagefind plugs it in instead, or as
 # well.  This is built with awk, which every system has.
@@ -24,7 +26,7 @@
 #   SCRIBE_EVENT   post-build
 #   SCRIBE_OUT     where the site was written
 #   SCRIBE_CONTENT the content repository
-#   SCRIBE_LEVELS  the site's levels, name=dir pairs; unset with none
+#   SCRIBE_MEMBERS the members' directory; unset without membership
 #   SCRIBE_USER    who caused the build
 #   SCRIBE_SLUG    the page whose change caused the build; empty for scribe build
 
@@ -47,30 +49,25 @@ fi
 # also work on its own.
 mkdir -p "$out"
 
-# index <dir>: the index of a tree, the public site's for "", else the
-# level's in <dir>.  One entry per page the build wrote into the tree:
-# the public pages at the root, and in a level's tree its members pages
-# as well.  The title and the text come from the front matter and the
-# body of the Markdown file; the Markdown is stripped roughly, which is
-# good enough for matching on.
+# index: the index of the site.  One entry per page the build wrote.
+# The title, the description and the text come from the front matter and
+# the body of the Markdown file; the Markdown is stripped roughly, which
+# is good enough for matching on.
 index() {
-	tree=$1
-	tmp="$out${tree:+/$tree}/search-index.json.tmp"
+	tmp="$out/search-index.json.tmp"
 	set -- "$pages"/*.md
 	if [ ! -e "$1" ]; then
 		printf '[]\n' > "$tmp"
 	else
-		{ printf '['; entries "$tree" "$@"; printf ']\n'; } > "$tmp"
+		{ printf '['; entries "$@"; printf ']\n'; } > "$tmp"
 	fi
 	mv "$tmp" "${tmp%.tmp}"
 	echo "wrote ${tmp%.tmp}"
 }
 
-# entries <dir> <file>...: the entries of the index, comma separated.
+# entries <file>...: the entries of the index, comma separated.
 entries() {
-	tree=$1
-	shift
-	awk -v out="$out" -v dir="$tree" '
+	awk -v out="$out" -v dir="${SCRIBE_MEMBERS:-}" '
 	function esc(s) {
 		gsub(/\\/, "\\\\", s)
 		gsub(/"/, "\\\"", s)
@@ -85,20 +82,35 @@ entries() {
 		close(f)
 		return r
 	}
-	function flush(   t, url) {
+	# A YAML scalar as written: unquoted, double or single quoted
+	# (\047 is the single quote).
+	function scalar(t) {
+		if (t ~ /^".*"$/) {
+			t = substr(t, 2, length(t) - 2)
+			gsub(/\\"/, "\"", t)
+			gsub(/\\\\/, "\\", t)
+		} else if (t ~ /^\047.*\047$/) {
+			t = substr(t, 2, length(t) - 2)
+			gsub(/\047\047/, "\047", t)
+		}
+		return t
+	}
+	function flush(   t, url, members) {
 		if (!have) return
 		have = 0
 		if (published != "true") return
+		members = 0
 		if (built(out "/" slug ".html")) url = "/" slug ".html"
-		else if (dir != "" && built(out "/" dir "/" slug ".html")) url = "/" dir "/" slug ".html"
+		else if (dir != "" && built(out "/" dir "/" slug ".html")) { url = "/" dir "/" slug ".html"; members = 1 }
 		else return
-		t = body
+		# A members page: its description, never its text.
+		t = members ? desc : body
 		gsub(/[#*_`>]/, " ", t)
 		gsub(/\[[^]]*\]/, " ", t)
 		gsub(/[ \t]+/, " ", t)
 		gsub(/^ | $/, "", t)
 		if (n > 0) printf ","
-		printf "{\"url\":\"%s\",\"title\":\"%s\",\"text\":\"%s\"}", esc(url), esc(title), esc(t)
+		printf "{\"url\":\"%s\",\"title\":\"%s\",\"text\":\"%s\"%s}", esc(url), esc(title), esc(t), members ? ",\"members\":true" : ""
 		n++
 	}
 	FNR == 1 {
@@ -110,6 +122,7 @@ entries() {
 		fm = 1
 		closed = 0
 		title = ""
+		desc = ""
 		published = "false"
 		body = ""
 	}
@@ -125,18 +138,12 @@ entries() {
 		if (line ~ /^title:/) {
 			t = line
 			sub(/^title:[ \t]*/, "", t)
-			# A quoted YAML scalar: double quotes with backslash
-			# escapes, or single quotes with a doubled one for a
-			# quote (\047 is the single quote).
-			if (t ~ /^".*"$/) {
-				t = substr(t, 2, length(t) - 2)
-				gsub(/\\"/, "\"", t)
-				gsub(/\\\\/, "\\", t)
-			} else if (t ~ /^\047.*\047$/) {
-				t = substr(t, 2, length(t) - 2)
-				gsub(/\047\047/, "\047", t)
-			}
-			title = t
+			title = scalar(t)
+		}
+		if (line ~ /^description:/) {
+			t = line
+			sub(/^description:[ \t]*/, "", t)
+			desc = scalar(t)
 		}
 		if (line ~ /^published:/) {
 			p = line
@@ -150,12 +157,4 @@ entries() {
 	' "$@"
 }
 
-index ""
-for level in ${SCRIBE_LEVELS:-}; do
-	d=${level#*=}
-	if [ -d "$out/$d" ]; then
-		index "$d"
-	else
-		echo "post-build-search-index: no $out/$d for level ${level%%=*}"
-	fi
-done
+index

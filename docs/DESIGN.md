@@ -231,22 +231,34 @@ editor shares the site's host.
 ## Members pages
 
 A site can declare membership levels, and a page can name the levels
-that may read it.  The build writes such a page into a directory per
-level that can read it, and the web server guards each directory by
-asking signet whether the session has the level.
+that may read it.  The build writes such a page once, into one
+members' directory, and the web server guards the directory by asking
+the member service, page by page, whether the session's level reaches
+it.
 
-- **Copies, not one page with a check.**  A page is copied into every
-  level that can read it, so that a directory is all one level, and the
-  rule at the web server is one path prefix and one list of values.
-  Disk is cheap; a rule per page, or a server that reads the page to
-  decide, is not.  Each copy is rendered from its level, so its links
-  stay within what the reader can open.
+- **One site, not a copy per level.**  Until 0.28.0 a page was copied
+  into a directory per level that could read it, so that the web
+  server's rule was a path prefix per level.  But which copy a reader
+  saw followed the address, not the session: a signed-in member who
+  clicked the masthead, or opened `/`, was on the public site, without
+  their pages.  Now every page is written once, the members' pages in
+  `/members/` whatever their levels, and every list shows them, marked,
+  without their text (as Ghost did for the site this was made for).
+  The address of a page no longer depends on the levels, so levels
+  come and go in `site.yaml` alone.
+- **The build says, the member service decides.**  The build writes
+  `/members/.access.json`, each page's levels, swapped in with the
+  site, so the member service decides from the site being served, not
+  from pages that may not be built yet.  A dotfile: never served.
+- **A picture in public.**  A list that shows a picture of each page
+  would show a broken one for a members page; the page's first image is
+  written public as well.  Its other files stay with it.
 - **The web server enforces, the member service decides.**  Scribe
   does not serve the site, and nothing about who may read a page
   depends on the editor running.  The site stays files; scribe-members
   answers the question from its database (signet saying who the session
   is), and the web server enforces it, by forward-auth, or for httpd by
-  handing the levels' directories to it.  With either down, nothing
+  handing the members' directory to it.  With either down, nothing
   opens.
 - **A redirect to the subscribe page.**  A reader without the level is
   sent to a page the site publishes, which can say how to join.  The

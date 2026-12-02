@@ -19,12 +19,12 @@
 # Pagefind has no OpenBSD build; this is for a host that has one.
 # PAGEFIND names the program if it is not on the PATH.
 #
-# On a site with membership levels ($SCRIBE_LEVELS set) only the public
-# site is indexed: the pages at the root and the tag pages, so that no
-# members page is in the public search.  Pagefind cannot leave a
-# directory out, so it is given the public pages by name (--glob).
-# A level's search is post-build-search-index's, which writes one index
-# in each level's directory.  With run-parts,
+# On a site with members ($SCRIBE_MEMBERS set) only the public pages are
+# indexed: the pages at the root and the tag pages, so that no members
+# page's text is in the search.  Pagefind cannot leave a directory out,
+# so it is given the public pages by name (--glob).  The members' pages
+# are found by post-build-search-index, by their title and description.
+# With run-parts,
 # it can run beside post-build-search-index, and a theme can use
 # either.
 
@@ -36,7 +36,7 @@ if ! command -v "$PAGEFIND" >/dev/null 2>&1; then
 	echo "post-build-pagefind: $PAGEFIND is not installed"
 	exit 1
 fi
-if [ -n "${SCRIBE_LEVELS:-}" ]; then
+if [ -n "${SCRIBE_MEMBERS:-}" ]; then
 	"$PAGEFIND" --site "$out" --glob '{*.html,tags/*.html}'
 else
 	"$PAGEFIND" --site "$out"

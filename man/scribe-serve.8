@@ -175,8 +175,9 @@ do this.
 .Ss Membership levels
 A site with members
 .Pq Xr scribe-membership 7
-has a directory for each level, which only the members whose level
-reaches it may open.
+has its pages for members in one directory,
+.Pa /members/ ,
+each of which only the members whose level reaches it may open.
 That is the web server's to enforce, asking the member service,
 .Xr scribe-members 8 :
 .Nm
@@ -189,7 +190,9 @@ and nginx
 .Pq Pa nginx-levels.conf
 ask
 .Pa /membership/check
-for every request in a level's directory, by forward-auth, with the path
+for every request in the members' directory,
+.Pa /members/ ,
+by forward-auth, with the path
 asked for in
 .Ql X-Forwarded-Uri ,
 which the web server sets: the visitor's own query or headers never
@@ -197,14 +200,15 @@ choose the check.
 OpenBSD
 .Xr httpd 8
 .Pq Pa httpd-levels.conf ,
-which cannot ask, hands the levels' directories to
+which cannot ask, hands the members' directory to
 .Xr scribe-members 8
 over FastCGI, and it decides and serves the files.
 .It
 200 serves the file; 401, not signed in, sends the visitor to the
 site's sign-in page
 .Pq Cm membership: signin ;
-403, signed in and not a member whose level reaches it, to the subscribe
+403, signed in and not a member whose level reaches the page, to the
+subscribe
 page
 .Pq Cm membership: subscribe ;
 each with
@@ -212,11 +216,15 @@ each with
 and the page asked for.
 Anything else opens nothing.
 .It
-A level's uploads,
-.Pa /<dir>/assets/ ,
+A members page's uploads,
+.Pa /members/assets/ ,
 are sent with the same headers as
 .Pa /assets/ ,
-and need the level like the rest of its directory.
+and need the level like the page.
+.It
+One rule covers every level, so levels come and go in
+.Pa site.yaml
+alone.
 .It
 The member service's
 .Pa /membership/
