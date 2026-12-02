@@ -84,13 +84,18 @@ with the pages it names
 {"levels": [{"name", "label", "includes", "paid"}],
  "subscribe",
  "membership": {"enabled", "dir",
-                "pages": [{"role", "slug", "builtin"}]},
+                "pages": [{"role", "slug", "builtin"}],
+                "mail": {"types"}},
  "video"}
 .Ed
 .Pp
 .Cm builtin
 is true for a page the site has not published, which the build writes
 with scribe's own words; always false for the license, which has none.
+.Cm mail.types
+is the page types whose first publish is mailed to the members
+.Pq Cm membership: mail: types ;
+empty when none is.
 .Cm dir
 is the members' directory, where a page with
 .Cm access

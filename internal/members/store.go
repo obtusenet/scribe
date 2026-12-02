@@ -65,8 +65,10 @@ type Member struct {
 	PaidThrough time.Time
 	// MailState is what the mail system says of the address: MailOK,
 	// MailBounced or MailComplained.  Mail goes only to MailOK.
+	// MailStateAt is when it bounced or complained, or, for MailOK,
+	// when it was last said to work again (zero for never).
 	MailState   string
-	MailStateAt time.Time // zero for never
+	MailStateAt time.Time
 }
 
 // The states of a member's address.
@@ -379,8 +381,12 @@ func (s *Store) SetMail(ctx context.Context, email string, on bool) error {
 	if err != nil {
 		return err
 	}
+	// The member's word that the address works: an address that had
+	// bounced is ok from now (mail_state_at, which the soft bounces are
+	// counted after).
 	return s.update(ctx, `UPDATE members SET mail_posts = 1, unsubscribe_key = COALESCE(unsubscribe_key, ?),
-		mail_state = 'ok', mail_state_at = NULL
+		mail_state_at = CASE WHEN mail_state = 'ok' THEN mail_state_at ELSE strftime('%Y-%m-%dT%H:%M:%SZ', 'now') END,
+		mail_state = 'ok'
 		WHERE email = ? AND state = 'active'`, key, email)
 }
 

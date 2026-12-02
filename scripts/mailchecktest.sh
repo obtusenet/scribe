@@ -84,7 +84,7 @@ run -i 10.1.2.3 news.mid.example
 status 0 "mid"
 for want in "warn  MX: none; mail to news.mid.example goes to its own address" "warn  SPF: no all at the end" \
 	"warn  SPF: 10.1.2.3 is a private address" "warn  DKIM: no key at the usual selectors" \
-	"ok    DMARC: none of its own; mid.example's applies" "warn  DMARC: policy none" "note  DMARC: strict SPF alignment" \
+	"ok    DMARC: news.mid.example has none of its own; mid.example's applies" "warn  DMARC: policy none" "note  DMARC: strict SPF alignment" \
 	"warn  rDNS: 10.1.2.3 is a private address"; do
 	has "$want" "mid"
 done
@@ -161,6 +161,33 @@ has "FAIL  SPF: 192.0.2.9 fails (-ip4:192.0.2.9 in m.example)" "spf fail"
 has "warn  SPF: not evaluated: exists:%{i}._spf.m.example in m.example has a macro" "spf macro"
 run -i 192.0.2.10 m.example
 has "a permanent error, receivers count it as no SPF: include:gone.example in m.example: no SPF record at gone.example" "spf missing include"
+
+# ---- -f: the From domain's DMARC, and whether SPF or DKIM aligns
+cat > "$T/dns" <<'EOF'
+TXT sandbox1.mailgun.example "v=spf1 include:mailgun.org ~all"
+TXT mx._domainkey.sandbox1.mailgun.example "k=rsa; p=MIGfMA0"
+TXT _dmarc.shop.example "v=DMARC1; p=quarantine; sp=quarantine; aspf=s; rua=mailto:d@shop.example"
+TXT mg.shop.example "v=spf1 include:mailgun.org ~all"
+TXT mx._domainkey.mg.shop.example "k=rsa; p=MIGfMA0"
+TXT _dmarc.open.example "v=DMARC1; p=none"
+EOF
+# The sandbox: neither aligns with x1.shop.example, under quarantine.
+run -p mailgun -f x1.shop.example sandbox1.mailgun.example
+status 1 "align sandbox"
+has "mail-check: sandbox1.mailgun.example, From x1.shop.example (provider mailgun)" "align sandbox"
+has "ok    DMARC: x1.shop.example has none of its own; shop.example's applies" "align sandbox"
+has "FAIL  alignment: neither SPF for sandbox1.mailgun.example nor DKIM d=sandbox1.mailgun.example aligns with the From domain x1.shop.example (aspf=s, adkim=r): DMARC fails, and receivers put the mail in spam" "align sandbox"
+has "note  alignment: send from an address at sandbox1.mailgun.example" "align sandbox"
+# A Mailgun domain under the From domain: DKIM aligns (relaxed), SPF
+# does not (strict).
+run -p mailgun -f shop.example mg.shop.example
+has "ok    alignment: DKIM d=mg.shop.example aligns with the From domain shop.example, so DMARC can pass" "align subdomain"
+# No policy to speak of: a warning.
+run -p mailgun -f open.example sandbox1.mailgun.example
+has "warn  alignment: neither SPF" "align none"
+has "the policy asks nothing of receivers" "align none"
+run -f "bad domain" x.example
+status 2 "align bad -f"
 
 # ---- usage, and no dig
 run

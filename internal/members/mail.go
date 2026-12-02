@@ -291,3 +291,55 @@ func deliverOne(ctx context.Context, store *Store, site config.Site, m Mail, pro
 	}
 	return prov.Send(ctx, Outgoing{To: mem.Email, Envelope: env, Token: q.Token, Message: msg})
 }
+
+// orgDomain is a domain's organizational domain, as DMARC's relaxed
+// alignment compares them: here its last two labels, which is right for
+// most domains (not for, say, example.co.uk).
+func orgDomain(d string) string {
+	d = strings.ToLower(strings.TrimSuffix(d, "."))
+	labels := strings.Split(d, ".")
+	if len(labels) <= 2 {
+		return d
+	}
+	return strings.Join(labels[len(labels)-2:], ".")
+}
+
+// domainOf is an address's domain.
+func domainOf(addr string) string {
+	a, err := mail.ParseAddress(addr)
+	if err != nil {
+		return ""
+	}
+	_, d, _ := strings.Cut(a.Address, "@")
+	return strings.ToLower(d)
+}
+
+// Warnings are what in the mail section is likely to send the mail to
+// spam, though it is not wrong as such: receivers that apply the From
+// domain's DMARC policy pass a message only when SPF (the envelope
+// sender's domain) or DKIM (the signing domain) aligns with the From
+// domain, and here neither can.
+func (m Mail) Warnings() []string {
+	from := domainOf(m.From)
+	if from == "" {
+		return nil
+	}
+	var auth, what string
+	switch {
+	case m.ProviderName() == "mailgun" && m.Mailgun != nil:
+		auth = strings.ToLower(m.Mailgun.Domain)
+		what = "mail.mailgun.domain " + auth + " (which Mailgun's SPF and DKIM pass for)"
+	case m.Bounces != "":
+		auth = domainOf(m.Bounces)
+		what = "mail.bounces' domain " + auth + " (the envelope sender's, which SPF passes for)"
+	default:
+		return nil
+	}
+	if auth == "" || orgDomain(auth) == orgDomain(from) {
+		return nil
+	}
+	return []string{fmt.Sprintf("mail.from's domain %s and %s share no organizational domain: "+
+		"where %s has a DMARC policy (quarantine, reject), the mail fails it and goes to spam or is refused; "+
+		"send from an address at %s, or at a domain under the same organizational domain "+
+		"(examples/mail/mail-check -f %s %s says what DMARC makes of it)", from, what, from, auth, from, auth)}
+}

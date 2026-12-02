@@ -28,3 +28,7 @@ label { font-weight: 600; }
 form p label { display: inline-block; min-width: 5rem; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .missing { font-weight: 600; }
+h3 { font-size: 1rem; margin: 1.25rem 0 .4rem; }
+td.mail button { display: block; margin-top: .3rem; }
+td.why { overflow-wrap: anywhere; max-width: 28rem; }
+.empty td { color: var(--quiet); }

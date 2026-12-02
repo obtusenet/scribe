@@ -252,3 +252,104 @@ func TestAdminConfig(t *testing.T) {
 		}
 	}
 }
+
+// The panel's mail: each member's address state, the latest messages
+// and bounces, and the administrator's word that an address works
+// again (which also takes it off the provider's lists).
+func TestAdminMail(t *testing.T) {
+	h, site := mailSite(t)
+	withAdmins(t, h)
+	f := newFakeMailgun(t)
+	cfg := f.config(t)
+	prov, err := NewProvider(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.svc.Mail, h.svc.Provider = cfg, prov
+	ctx := context.Background()
+	MailPublished(ctx, h.svc.Store, h.content, site, cfg, prov, "gold:1",
+		Published{Slug: "gold", Title: "Gold", Reach: []string{"vip"}}, time.Now())
+	if _, err := h.svc.Store.Bounce(ctx, "vip@example.com", BounceHard, "mailgun", "550 no such user", "e1", 0, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+
+	var list struct {
+		Members []map[string]any `json:"members"`
+	}
+	json.NewDecoder(h.as("boss", "GET", "/membership/admin/api/members", nil).Body).Decode(&list)
+	for _, m := range list.Members {
+		want := "ok"
+		if m["email"] == "vip@example.com" {
+			want = "bounced"
+		}
+		if m["mail_state"] != want {
+			t.Errorf("%s: mail_state %v, want %s", m["email"], m["mail_state"], want)
+		}
+	}
+
+	res := h.as("boss", "GET", "/membership/admin/api/mail", nil)
+	var mail struct {
+		Provider string           `json:"provider"`
+		Messages []map[string]any `json:"messages"`
+		Bounces  []map[string]any `json:"bounces"`
+	}
+	if res.StatusCode != 200 || json.NewDecoder(res.Body).Decode(&mail) != nil {
+		t.Fatalf("api/mail: %d", res.StatusCode)
+	}
+	if mail.Provider != "mailgun" || len(mail.Messages) != 2 || mail.Messages[0]["title"] != "Gold" ||
+		len(mail.Bounces) != 1 || mail.Bounces[0]["detail"] != "550 no such user" || mail.Bounces[0]["kind"] != "hard" {
+		t.Errorf("api/mail: %+v", mail)
+	}
+	if res := h.as("editor", "GET", "/membership/admin/api/mail", nil); res.StatusCode != 403 {
+		t.Errorf("api/mail without the claim: %d", res.StatusCode)
+	}
+
+	// It works again, says the administrator.
+	if res := h.as("boss", "POST", "/membership/admin/api/mail-ok", map[string]any{"email": "vip@example.com"}); res.StatusCode != 200 {
+		t.Fatalf("mail-ok: %d %s", res.StatusCode, readAll(res))
+	}
+	if m, _ := h.svc.Store.Get(ctx, "vip@example.com"); m.MailState != MailOK || m.MailStateAt.IsZero() {
+		t.Errorf("after mail-ok: %s %v", m.MailState, m.MailStateAt)
+	}
+	if got := strings.Join(f.deleted, " "); !strings.Contains(got, "bounces/vip@example.com") {
+		t.Errorf("Mailgun's lists: %q", got)
+	}
+	if res := h.as("boss", "POST", "/membership/admin/api/mail-ok", map[string]any{"email": "nobody@example.com"}); res.StatusCode != 404 {
+		t.Errorf("mail-ok for nobody: %d", res.StatusCode)
+	}
+}
+
+// The member's own page is told its address's state.
+func TestMeMailState(t *testing.T) {
+	h, _ := mailSite(t)
+	ctx := context.Background()
+	h.sessions["v"] = "vip@example.com"
+	if m := h.me("v")["member"].(map[string]any); m["mail_state"] != "ok" || m["mail_state_at"] != nil {
+		t.Errorf("ok: %v", m)
+	}
+	h.svc.Store.Bounce(ctx, "vip@example.com", BounceComplaint, "mailgun", "", "c1", 0, time.Now())
+	if m := h.me("v")["member"].(map[string]any); m["mail_state"] != "complained" || m["mail_state_at"] == nil {
+		t.Errorf("complained: %v", m)
+	}
+}
+
+// Soft bounces before the address was said to work again do not count
+// towards the next three.
+func TestSoftBouncesAfterClear(t *testing.T) {
+	h, _ := mailSite(t)
+	s := h.svc.Store
+	ctx := context.Background()
+	t0 := time.Now().Add(-time.Hour)
+	s.Bounce(ctx, "vip@example.com", BounceSoft, "local", "", "s1", 0, t0)
+	s.Bounce(ctx, "vip@example.com", BounceSoft, "local", "", "s2", 0, t0.Add(time.Minute))
+	if err := s.ClearMailState(ctx, "vip@example.com", t0.Add(2*time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	if st, _ := s.Bounce(ctx, "vip@example.com", BounceSoft, "local", "", "s3", 0, t0.Add(3*time.Minute)); st != MailOK {
+		t.Errorf("one soft bounce after the clear: %s", st)
+	}
+	s.Bounce(ctx, "vip@example.com", BounceSoft, "local", "", "s4", 0, t0.Add(4*time.Minute))
+	if st, _ := s.Bounce(ctx, "vip@example.com", BounceSoft, "local", "", "s5", 0, t0.Add(5*time.Minute)); st != MailBounced {
+		t.Errorf("three soft bounces after the clear: %s", st)
+	}
+}

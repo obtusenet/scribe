@@ -305,3 +305,35 @@ func TestMailgunConfig(t *testing.T) {
 		t.Errorf("defaults: %s %s", mg.base(), (&Mailgun{}).base())
 	}
 }
+
+// A From domain that neither the Mailgun domain nor the bounce address
+// shares an organizational domain with is warned of: DMARC fails it.
+func TestMailAlignmentWarnings(t *testing.T) {
+	mg := func(from, domain string) Mail {
+		return Mail{From: from, Provider: "mailgun", Mailgun: &Mailgun{Domain: domain}}
+	}
+	for _, c := range []struct {
+		m    Mail
+		warn bool
+	}{
+		{mg("News <news@x0001.scrapnfun.com>", "sandbox0123.mailgun.org"), true},
+		{mg("news@scrapnfun.com", "scrapnfun.com"), false},
+		{mg("news@scrapnfun.com", "mg.scrapnfun.com"), false},
+		{mg("news@x0001.scrapnfun.com", "mg.scrapnfun.com"), false},
+		{Mail{From: "news@site.test", Bounces: "bounce@site.test"}, false},
+		{Mail{From: "news@site.test", Bounces: "bounce@mail.site.test"}, false},
+		{Mail{From: "news@site.test", Bounces: "bounce@other.test"}, true},
+		{Mail{From: "news@site.test"}, false},
+	} {
+		w := c.m.Warnings()
+		if (len(w) > 0) != c.warn {
+			t.Errorf("%+v: %q", c.m, w)
+		}
+		if c.warn && !strings.Contains(w[0], "DMARC") {
+			t.Errorf("the warning: %q", w[0])
+		}
+	}
+	if orgDomain("a.b.example.com.") != "example.com" || orgDomain("example.com") != "example.com" {
+		t.Error("orgDomain")
+	}
+}

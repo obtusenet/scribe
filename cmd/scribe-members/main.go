@@ -69,6 +69,7 @@ func main() {
 		}
 		defer svc.Store.Close()
 		if os.Args[1] == "check" {
+			// The warnings were said by setup, as serve says them.
 			fmt.Println("scribe-members: the configuration, site.yaml and the database are good")
 			return
 		}
@@ -238,6 +239,9 @@ func setup(path string) (*members.Service, string, error) {
 	logger := log.New(os.Stderr, "", log.LstdFlags)
 	for _, w := range site.Warnings {
 		logger.Printf("scribe-members: %s", w)
+	}
+	for _, w := range cfg.Mail.Warnings() {
+		logger.Printf("scribe-members: warning: %s", w)
 	}
 	if !site.MembershipOn() {
 		logger.Printf("scribe-members: membership is off in %s/site.yaml: every request is refused until it is on", cfg.Content)

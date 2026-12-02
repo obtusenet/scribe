@@ -90,6 +90,7 @@ const STATES = {
   joining: { signed_in: true, email: 'ann@example.com', member: null },
   member: { signed_in: true, email: 'ann@example.com', member: MEMBER, addons: ADDONS },
   relicense: { signed_in: true, email: 'ann@example.com', member: { ...MEMBER, license: false } },
+  bounced: { signed_in: true, email: 'ann@example.com', member: { ...MEMBER, mail: true, mail_state: 'bounced', mail_state_at: '2026-12-01T09:00:00Z' } },
 }
 const PAGE_STATES = { 'signin.html': 'joining', 'signout.html': 'member', 'account.html': 'member', 'subscribe.html': 'member', 'license.html': 'relicense' }
 const MEMBER_PAGES = Object.keys(PAGE_STATES)
@@ -380,6 +381,23 @@ for (const theme of fs.readdirSync(sites).sort()) {
       await page.click('#membership button:has-text("Yes, delete my account")')
       await box.locator('text=Your account is closed').waitFor({ timeout: 3000 }).catch(() => {})
       want(posted('delete')?.body.confirm === true, 'the delete was not sent with confirm')
+    })
+    // Mail that bounced: the page says so, and the member can have it
+    // sent again.
+    await step('mail that bounced', async () => {
+      state = 'bounced'
+      await open(`${origin}/account.html`)
+      const note = page.locator('#membership .membership-mail-stopped')
+      want((await note.innerText()).includes('could not be delivered to ann@example.com'), 'the account page does not say the mail bounced')
+      const before = posts.filter((x) => x.what === 'mail').length
+      await note.locator('button', { hasText: 'Send me mail again' }).click()
+      await note.locator('text=Mail will go to ann@example.com again').waitFor({ timeout: 3000 }).catch(() => {})
+      const after = posts.filter((x) => x.what === 'mail')
+      want(after.length === before + 1 && after.at(-1).body.on === true, `sending mail again sent ${JSON.stringify(after.slice(before))}`)
+      want((await note.innerText()).includes('Mail will go to ann@example.com again'), 'the page does not say mail goes again')
+      state = 'member'
+      await open(`${origin}/account.html`)
+      want(!(await page.locator('#membership .membership-mail-stopped').count()), 'an address that works is said to have bounced')
     })
     // The add-ons' sections: drawn from their data, each change sent.
     await step('the add-ons', async () => {

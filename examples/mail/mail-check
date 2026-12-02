@@ -7,10 +7,14 @@
 # administrator, by hand; it changes nothing.
 #
 #   mail-check [-p sendmail|mailgun] [-s selector]... [-i address]...
-#              [-r resolver] [-T] domain
+#              [-f from-domain] [-r resolver] [-T] domain
 #
-#   domain    the domain of the sender (members.yaml mail.from), or the
-#             sending domain at Mailgun
+#   domain    the domain the mail is sent as: the envelope sender's and
+#             the signing domain's (members.yaml mail.bounces, else
+#             mail.from), or the sending domain at Mailgun
+#   -f        the domain of the From address (mail.from), when it is not
+#             domain: its DMARC policy is the one receivers apply, and
+#             whether SPF or DKIM aligns with it is checked
 #   -p        the provider (members.yaml mail.provider): sendmail, the
 #             default, or mailgun
 #   -s        a DKIM selector to look for (more than one may be given);
@@ -32,8 +36,9 @@
 # its "all", the provider's include, and for each -i address what the
 # record says of it, following include:, redirect=, a, mx, ip4: and
 # ip6: as RFC 7208 has it, within its 10 lookups); DKIM (a key at a
-# selector); DMARC (a policy, where reports go, alignment; a subdomain's
-# from its parent); each -i address's reverse DNS, and that it points
+# selector); DMARC of the From domain (a policy, where reports go; a
+# subdomain's from its parent) and whether SPF or DKIM aligns with it;
+# each -i address's reverse DNS, and that it points
 # back; MTA-STS and TLS-RPT (warnings only).  It reads DNS with dig(1)
 # and sends no mail.  SPF macros (%{...}), "exists" with one, and "ptr"
 # are not evaluated: it says so when it meets one.
@@ -41,6 +46,7 @@
 set -u
 
 provider=sendmail
+from=
 selectors=
 sources=
 resolver=
@@ -49,13 +55,14 @@ fails=0
 warns=0
 
 usage() {
-	echo "usage: mail-check [-p sendmail|mailgun] [-s selector]... [-i address]... [-r resolver] [-T] domain" >&2
+	echo "usage: mail-check [-p sendmail|mailgun] [-s selector]... [-i address]... [-f from-domain] [-r resolver] [-T] domain" >&2
 	exit 2
 }
 
-while getopts p:s:i:r:T opt; do
+while getopts p:s:i:f:r:T opt; do
 	case $opt in
 	p) provider=$OPTARG ;;
+	f) from=$OPTARG ;;
 	s) selectors="$selectors $OPTARG" ;;
 	i) sources="$sources $OPTARG" ;;
 	r) resolver=$OPTARG ;;
@@ -68,6 +75,8 @@ shift $((OPTIND - 1))
 domain=$(echo "$1" | tr 'A-Z' 'a-z')
 case $provider in sendmail | mailgun) ;; *) usage ;; esac
 case $domain in *[!a-z0-9.-]* | "" | .* | *..*) echo "mail-check: $1 is not a domain" >&2; exit 2 ;; esac
+from=$(echo "${from:-$domain}" | tr 'A-Z' 'a-z')
+case $from in *[!a-z0-9.-]* | "" | .* | *..*) echo "mail-check: -f $from is not a domain" >&2; exit 2 ;; esac
 
 DIG=${DIG:-dig}
 if ! command -v "$DIG" >/dev/null 2>&1; then
@@ -298,7 +307,11 @@ spf() {
 	echo "neutral nothing in $_dom matched it (no all)"
 }
 
-echo "mail-check: $domain (provider $provider)"
+if [ "$from" = "$domain" ]; then
+	echo "mail-check: $domain (provider $provider)"
+else
+	echo "mail-check: $domain, From $from (provider $provider)"
+fi
 
 # The addresses the mail leaves from: -i, a name taken as its addresses.
 ips=
@@ -397,27 +410,30 @@ if [ -z "$found" ] && [ -z "$selectors" ]; then
 fi
 
 # --- DMARC -------------------------------------------------------------
-# A domain with no record of its own is under its organizational
-# domain's (RFC 7489 6.6.3): its sp=, else its p=.  The organizational
-# domain is taken as the last two labels, which is right for most
-# domains (not for, say, example.co.uk).
+# The policy is the From domain's.  A domain with no record of its own
+# is under its organizational domain's (RFC 7489 6.6.3): its sp=, else
+# its p=.  The organizational domain is taken as the last two labels,
+# which is right for most domains (not for, say, example.co.uk).
 tag() { echo "$1" | tr -d ' ' | tr ';' '\n' | sed -n "s/^$2=//p" | tr 'A-Z' 'a-z'; }
-dmarc=$(q TXT "_dmarc.$domain" | grep -i '^v=DMARC1')
-dmarcat=$domain
+orgof() { echo "$1" | awk -F. 'NF > 2 {print $(NF-1) "." $NF; next} {print}'; }
+dmarc=$(q TXT "_dmarc.$from" | grep -i '^v=DMARC1')
+dmarcat=$from
 psub=
-org=$(echo "$domain" | awk -F. 'NF > 2 {print $(NF-1) "." $NF}')
+org=$(orgof "$from")
+[ "$org" = "$from" ] && org=
 if [ -z "$dmarc" ] && [ -n "$org" ]; then
 	dmarc=$(q TXT "_dmarc.$org" | grep -i '^v=DMARC1')
 	dmarcat=$org
 	psub=$(tag "$dmarc" sp)
 fi
+p=
 if [ -z "$dmarc" ]; then
-	fail "DMARC: no v=DMARC1 record at _dmarc.$domain${org:+ or _dmarc.$org}"
+	fail "DMARC: no v=DMARC1 record at _dmarc.$from${org:+ or _dmarc.$org}"
 else
-	if [ "$dmarcat" = "$domain" ]; then
+	if [ "$dmarcat" = "$from" ]; then
 		ok "DMARC: $dmarc"
 	else
-		ok "DMARC: none of its own; $org's applies: $dmarc"
+		ok "DMARC: $from has none of its own; $org's applies: $dmarc"
 	fi
 	p=$psub
 	[ -n "$p" ] || p=$(tag "$dmarc" p)
@@ -428,17 +444,42 @@ else
 	esac
 	case $dmarc in
 	*rua=*) ok "DMARC: aggregate reports go to $(tag "$dmarc" rua)" ;;
-	*) warn "DMARC: no rua=: no reports of who sends as $domain" ;;
+	*) warn "DMARC: no rua=: no reports of who sends as $from" ;;
 	esac
-	# Alignment: what passing SPF or DKIM must have in common with the
-	# From address's domain for DMARC to count it.
-	if [ "$(tag "$dmarc" aspf)" = s ]; then
-		note "DMARC: strict SPF alignment (aspf=s): SPF counts only when the envelope sender's domain is the From domain itself"
-		[ "$provider" = mailgun ] &&
-			note "DMARC: Mailgun's envelope sender is at its sending domain, so for SPF to count the From address must be at that domain too; DKIM alone can carry DMARC"
-	fi
-	if [ "$(tag "$dmarc" adkim)" = s ]; then
-		note "DMARC: strict DKIM alignment (adkim=s): the signing domain (d=) must be the From domain itself"
+fi
+
+# --- alignment -----------------------------------------------------------
+# DMARC passes a message only when SPF passes for a domain aligned with
+# the From domain (the envelope sender's: here domain) or DKIM does (the
+# signing domain d=: here domain, where it has a key).  Strict (s) is the
+# same domain; relaxed (r, the default) the same organizational domain.
+aligned() { # mode a b
+	if [ "$1" = s ]; then [ "$2" = "$3" ]; else [ "$(orgof "$2")" = "$(orgof "$3")" ]; fi
+}
+if [ -n "$dmarc" ]; then
+	aspf=$(tag "$dmarc" aspf); aspf=${aspf:-r}
+	adkim=$(tag "$dmarc" adkim); adkim=${adkim:-r}
+	spfok=no dkimok=no
+	if [ "$nspf" -eq 1 ] && aligned "$aspf" "$domain" "$from"; then spfok=yes; fi
+	if [ -n "$found" ] && aligned "$adkim" "$domain" "$from"; then dkimok=yes; fi
+	[ "$aspf" = s ] && note "DMARC: strict SPF alignment (aspf=s): SPF counts only when the envelope sender's domain is the From domain itself"
+	[ "$adkim" = s ] && note "DMARC: strict DKIM alignment (adkim=s): the signing domain (d=) must be the From domain itself"
+	if [ "$spfok" = yes ] || [ "$dkimok" = yes ]; then
+		why=
+		[ "$spfok" = yes ] && why="SPF for $domain"
+		[ "$dkimok" = yes ] && why="${why:+$why and }DKIM d=$domain"
+		verb=aligns
+		[ "$spfok" = yes ] && [ "$dkimok" = yes ] && verb=align
+		ok "alignment: $why $verb with the From domain $from, so DMARC can pass"
+	else
+		msg="alignment: neither SPF for $domain nor DKIM d=$domain aligns with the From domain $from (aspf=$aspf, adkim=$adkim)"
+		[ -z "$found" ] && msg="$msg; no DKIM key was found at $domain"
+		case $p in
+		reject) fail "$msg: DMARC fails, and receivers refuse the mail" ;;
+		quarantine) fail "$msg: DMARC fails, and receivers put the mail in spam" ;;
+		*) warn "$msg: DMARC fails, though the policy asks nothing of receivers" ;;
+		esac
+		[ "$from" != "$domain" ] && note "alignment: send from an address at $domain, or make the sending domain one under $(orgof "$from")"
 	fi
 fi
 

@@ -110,6 +110,9 @@ func TestSiteLevels(t *testing.T) {
 	if m["dir"] != "members" {
 		t.Errorf("membership dir = %v", m["dir"])
 	}
+	if mail, _ := m["mail"].(map[string]any); mail == nil || len(mail["types"].([]any)) != 0 {
+		t.Errorf("membership mail = %v, want no types", m["mail"])
+	}
 	// Nothing published: every page but the license is scribe's own.
 	if m["enabled"] != true || strings.Join(roles, ", ") != "signin=signin true, signout=signout true, manage=account true, subscribe=join true, license=terms false" {
 		t.Errorf("membership = %v", m)

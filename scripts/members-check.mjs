@@ -67,7 +67,11 @@ function signet(cookie, claims) {
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'members-check-'))
 const write = (p, s, mode) => { fs.mkdirSync(path.dirname(path.join(dir, p)), { recursive: true }); fs.writeFileSync(path.join(dir, p), s, { mode }) }
-write('content/site.yaml', 'title: Harbour Notes\nbase_url: http://127.0.0.1\naccess:\n  - name: basic\n    label: Basic members\n  - name: vip\n    label: VIP\n    includes: [basic]\n    paid: yes\nmembership:\n  enabled: true\n')
+write('content/site.yaml', 'title: Harbour Notes\nbase_url: http://127.0.0.1\naccess:\n  - name: basic\n    label: Basic members\n  - name: vip\n    label: VIP\n    includes: [basic]\n    paid: yes\nmembership:\n  enabled: true\n  mail:\n    types: [page]\n')
+// A post to mail, and a sendmail that keeps the envelope sender it is
+// given (bounce+<token>@...), so a bounce can be handed back to it.
+write('content/pages/gold.md', '---\ntitle: Gold\npublished: true\naccess: [basic]\n---\n\nThe gold.\n')
+write('sendmail', `#!/bin/sh\nwhile [ $# -gt 0 ]; do [ "$1" = -f ] && echo "$2" > '${path.join(dir, 'envelope')}'; shift; done\ncat > /dev/null\n`, 0o755)
 write('members.key', 'sk_m\n', 0o600)
 write('editors.key', 'sk_e\n', 0o600)
 const members = await signet('snfmember', { 'ann@example.com': {}, 'bob@example.com': {} })
@@ -87,6 +91,10 @@ admin:
   cookie: signetid
   login: /auth/login
   cache: 0s
+mail:
+  from: "Harbour Notes <news@harbour.example>"
+  sendmail: sendmail
+  bounces: bounce@harbour.example
 `)
 const svc = spawn(path.resolve(bin), ['serve', '--config', path.join(dir, 'members.yaml')], { stdio: ['ignore', 'ignore', 'pipe'] })
 let log = ''
@@ -105,6 +113,24 @@ const api = (cookie, what, body) => fetch(`${origin}/membership/api/${what}`, {
 await api('ann@example.com', 'signup', { name: 'Ann Example', level: 'basic', mail: true })
 await api('bob@example.com', 'signup', { name: 'Bob Leaving', level: 'vip' })
 await api('bob@example.com', 'delete', { confirm: true })
+
+// Gold is published and mailed to Ann; her mail bounces.
+const run = (args, env, input) => new Promise((resolve) => {
+  const p = spawn(path.resolve(bin), args, { env: { ...process.env, ...env }, stdio: ['pipe', 'pipe', 'pipe'] })
+  let out = ''
+  p.stdout.on('data', (d) => (out += d))
+  p.stderr.on('data', (d) => (out += d))
+  p.on('close', (code) => resolve({ code, out }))
+  p.stdin.end(input || '')
+})
+const cfg = ['--config', path.join(dir, 'members.yaml')]
+const pub = await run(['mail-publish', ...cfg], { SCRIBE_SLUG: 'gold', SCRIBE_TITLE: 'Gold', SCRIBE_REACH: 'basic vip', SCRIBE_URL: 'http://127.0.0.1/members/gold.html' })
+want(pub.code === 0 && /queued 1, sent 1/.test(pub.out), 'mail-publish mails Gold to Ann: ' + pub.out.trim())
+const envelope = fs.readFileSync(path.join(dir, 'envelope'), 'utf8').trim()
+want(/^bounce\+[0-9a-f]{24}@harbour\.example$/.test(envelope), 'each message has its own bounce address: ' + envelope)
+const bounce = await run(['bounce', '--rcpt', envelope, ...cfg], {},
+  fs.readFileSync(new URL('../internal/members/testdata/bounces/opensmtpd-failed.eml', import.meta.url)))
+want(bounce.code === 0, 'scribe-members bounce takes the bounce: ' + bounce.out.trim())
 
 const browser = await chromium.launch()
 try {
@@ -172,6 +198,20 @@ try {
     await status.filter({ hasText: 'marked deleted' }).waitFor()
     want((await list()).find((m) => m.email === 'bob@example.com').state === 'deleted', 'marking it locked records it deleted')
     want(!(await page.locator('#waiting').isVisible()), 'and it leaves the waiting list')
+  })
+
+  await step('the mail', async () => {
+    await page.locator('#sent tbody tr').first().waitFor()
+    const sent = await page.locator('#sent tbody tr').first().innerText()
+    want(/Gold/.test(sent) && /ann@example\.com/.test(sent) && /Sent/.test(sent), 'the Mail section lists the message sent: ' + sent.replace(/\s+/g, ' '))
+    const b = await page.locator('#bounces tbody tr').first().innerText()
+    want(/ann@example\.com/.test(b) && /Bounced/.test(b) && /failed 5\.0\.0/.test(b), 'and the bounce: ' + b.replace(/\s+/g, ' '))
+    const cell = page.locator('tr[data-email="ann@example.com"] td.mail')
+    want(/bounced/.test(await cell.innerText()), "Ann's mail is shown bounced")
+    await cell.locator('button', { hasText: 'Mail works again' }).click()
+    await status.filter({ hasText: 'again' }).waitFor()
+    want((await list()).find((m) => m.email === 'ann@example.com').mail_state === 'ok', 'mail works again, says the database')
+    want(!(await cell.locator('button').count()), 'and the button is gone')
   })
 
   await step('removing', async () => {

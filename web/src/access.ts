@@ -31,7 +31,7 @@ export interface SiteInfo {
   /** Whether membership is on (site.yaml membership: enabled), and the
    * pages it names.  Absent from a server older than 0.26.0, which
    * built the pages for members without a switch. */
-  membership?: { enabled: boolean; dir?: string; pages: MemberPage[] }
+  membership?: { enabled: boolean; dir?: string; pages: MemberPage[]; mail?: { types: string[] } }
   /** The video providers site.yaml allows (video:); absent from an
    * older server, which shows none. */
   video?: string[]

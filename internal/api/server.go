@@ -584,6 +584,11 @@ func (s *Server) handleSite(w http.ResponseWriter, r *http.Request) {
 	if levels == nil {
 		levels = []config.Level{}
 	}
+	// The page types whose first publish is mailed to the members.
+	mailTypes := []string{}
+	if site.MembershipOn() && site.Membership.Mail != nil {
+		mailTypes = append(mailTypes, site.Membership.Mail.Types...)
+	}
 	pages := []config.MemberPage{}
 	for _, p := range site.MemberPages() {
 		st := s.repo.State(p.Slug)
@@ -597,6 +602,7 @@ func (s *Server) handleSite(w http.ResponseWriter, r *http.Request) {
 			"enabled": site.MembershipOn(),
 			"dir":     site.MembersDirEnv(),
 			"pages":   pages,
+			"mail":    map[string]any{"types": mailTypes},
 		},
 		"video": site.Videos(),
 	})

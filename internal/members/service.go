@@ -577,6 +577,11 @@ type memberOut struct {
 	License bool `json:"license"`
 	// LicenseDeclined is whether their last answer was no.
 	LicenseDeclined bool `json:"license_declined,omitempty"`
+	// MailState is what the mail system says of the address: ok,
+	// bounced or complained (scribe-members(8), BOUNCES); MailStateAt
+	// is when it bounced or complained.
+	MailState   string `json:"mail_state"`
+	MailStateAt string `json:"mail_state_at,omitempty"`
 }
 
 type addonOut struct {
@@ -640,6 +645,10 @@ func (s *Service) handleMe(w http.ResponseWriter, r *http.Request, site config.S
 			Name: m.Name, Level: m.Level, State: m.State, Since: stamp(m.CreatedAt), MailPosts: m.MailPosts,
 			License:         out.License == nil || (m.LicenseAnswer == LicenseAccepted && m.LicenseVersion == version),
 			LicenseDeclined: m.LicenseAnswer == LicenseDeclined,
+			MailState:       m.MailState,
+		}
+		if m.MailState != MailOK && !m.MailStateAt.IsZero() {
+			out.Member.MailStateAt = stamp(m.MailStateAt)
 		}
 		if m.State == StateActive {
 			for _, a := range site.Membership.Addons {

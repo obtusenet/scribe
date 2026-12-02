@@ -8,6 +8,7 @@
 
 const $ = (id) => document.getElementById(id)
 let data = null
+let mail = null
 
 function el(tag, attrs, kids) {
   const e = document.createElement(tag)
@@ -80,6 +81,68 @@ function levelSelect(current, id) {
 
 const STATES = { active: 'Member', deleting: 'Asked to be deleted', deleted: 'Deleted' }
 const LICENSES = { accepted: 'Accepted', declined: 'Declined', old: 'An earlier one', '': 'Not yet' }
+const MAIL_STATES = { bounced: 'bounced', complained: 'reported as spam' }
+const SENT_STATES = { queued: 'To send again', sending: 'Sending', sent: 'Sent', failed: 'Failed' }
+const KINDS = { hard: 'Bounced', soft: 'Bounced, for now', complaint: 'Reported as spam' }
+
+function when(iso) {
+  if (!iso) return ''
+  const d = new Date(iso)
+  return isNaN(d) ? '' : d.toLocaleString()
+}
+
+// mailCell is the Mail column: on or off, and what the mail system
+// says of the address, with a way to say it works again.
+function mailCell(m) {
+  const kids = [m.mail ? 'On' : 'Off']
+  if (m.mail_state && m.mail_state !== 'ok') {
+    kids.push(el('span', { class: 'missing', text: ', ' + (MAIL_STATES[m.mail_state] || m.mail_state) }))
+    if (m.mail_state_at) kids.push(' ' + day(m.mail_state_at))
+    const again = el('button', { type: 'button', text: 'Mail works again' })
+    again.addEventListener('click', () => {
+      if (!confirm(`Send mail to ${m.email} again? Do so when they say the address works now.`)) return
+      change('mail-ok', { email: m.email }, `Mail goes to ${m.email} again.`)
+    })
+    kids.push(again)
+  }
+  return el('td', { class: 'mail' }, kids)
+}
+
+function emptyRow(cols, text) {
+  return el('tr', { class: 'empty' }, [el('td', { colspan: String(cols), text })])
+}
+
+function renderMail() {
+  if (!mail) return
+  $('mail-how').textContent = mail.provider ? 'Sent through ' + mail.provider + '. The latest messages, newest first.' : 'No mail is sent.'
+  $('sent').tBodies[0].replaceChildren(
+    ...(mail.messages.length
+      ? mail.messages.map((m) =>
+          el('tr', {}, [
+            el('td', { text: m.title || m.slug }),
+            el('td', { class: 'address', text: m.email }),
+            el('td', { text: (SENT_STATES[m.state] || m.state) + (m.attempts > 1 ? ` (${m.attempts} tries)` : '') }),
+            el('td', { text: when(m.queued) }),
+            el('td', { text: when(m.sent) }),
+            el('td', { class: 'why', text: m.error || '' }),
+          ])
+        )
+      : [emptyRow(6, 'Nothing is sent yet.')])
+  )
+  $('bounces').tBodies[0].replaceChildren(
+    ...(mail.bounces.length
+      ? mail.bounces.map((b) =>
+          el('tr', {}, [
+            el('td', { text: when(b.at) }),
+            el('td', { class: 'address', text: b.email }),
+            el('td', { text: KINDS[b.kind] || b.kind }),
+            el('td', { text: b.source }),
+            el('td', { class: 'why', text: b.detail }),
+          ])
+        )
+      : [emptyRow(5, 'None.')])
+  )
+}
 
 function row(m) {
   const level = levelSelect(m.level)
@@ -103,7 +166,7 @@ function row(m) {
     el('td', { text: STATES[m.state] || m.state }),
     el('td', { text: day(m.since) }),
     el('td', { text: day(m.last_seen) }),
-    el('td', { text: m.mail ? 'On' : 'Off' }),
+    mailCell(m),
     el('td', { class: 'license', text: LICENSES[m.license] ?? m.license }),
     el('td', {}, [remove]),
   ])
@@ -142,6 +205,8 @@ function render() {
 async function load() {
   data = await call('members')
   render()
+  mail = await call('mail')
+  renderMail()
 }
 
 $('filter').addEventListener('input', () => data && render())

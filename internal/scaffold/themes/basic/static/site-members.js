@@ -305,9 +305,35 @@
           mail.disabled = false
         })
     })
+    // The mail system said the address does not take the mail (it
+    // bounced, or the mail was reported as spam): none is sent until
+    // the member says it works again.
+    var stopped = null
+    if (m.mail_state && m.mail_state !== 'ok') {
+      var stoppedAt = m.mail_state_at ? new Date(m.mail_state_at) : null
+      var on = stoppedAt && !isNaN(stoppedAt) ? ' on ' + stoppedAt.toLocaleDateString(document.documentElement.lang || undefined) : ''
+      var why = m.mail_state === 'complained' ? 'was reported as spam' : 'could not be delivered to ' + info.email
+      var again = button('Send me mail again', function () {
+        again.disabled = true
+        post('mail', { on: true })
+          .then(function () {
+            mail.checked = true
+            stopped.replaceChildren('Mail will go to ' + info.email + ' again.')
+          })
+          .catch(function (e) {
+            again.disabled = false
+            say(mailLine, e.status ? e.message : notAnswering, true)
+          })
+      })
+      stopped = el('p', { class: 'membership-mail-stopped' }, [
+        'The site’s mail ' + why + on + ', so none is sent. When the address works again: ',
+        again,
+      ])
+    }
     box.append(
       el('h2', { text: 'Mail' }),
       el('p', {}, [mail, el('label', { for: 'membership-mail', text: 'Mail me when the site publishes something I can read' })]),
+      stopped || '',
       mailLine,
       el('h2', { text: 'Your account' }),
       el('p', { class: 'membership-actions' }, [

@@ -246,8 +246,12 @@ func (s *Store) Bounce(ctx context.Context, email, kind, source, detail, eventID
 			state = MailComplained
 		case BounceSoft:
 			var n int
+			// Within the window, and after the address was last said
+			// to work (mail_state_at of an address that is ok).
 			if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM mail_bounces
-				WHERE email = ? AND kind = 'soft' AND at >= ?`, email, stamp(now.Add(-SoftBounceWindow))).Scan(&n); err != nil {
+				WHERE email = ? AND kind = 'soft' AND at >= ?
+				AND at > COALESCE((SELECT mail_state_at FROM members WHERE email = ? AND mail_state = 'ok'), '')`,
+				email, stamp(now.Add(-SoftBounceWindow)), email).Scan(&n); err != nil {
 				return "", fmt.Errorf("members: %w", err)
 			}
 			if n >= SoftBounces {
@@ -386,4 +390,44 @@ func (s *Service) pollEvents(ctx context.Context) {
 			s.logf("scribe-members: %v", err)
 		}
 	}
+}
+
+// BounceRecord is a row of the bounces, as the administration shows it.
+type BounceRecord struct {
+	At     time.Time
+	Email  string
+	Kind   string
+	Source string
+	Detail string
+}
+
+// Bounces answers the latest limit bounces and complaints, newest
+// first.
+func (s *Store) Bounces(ctx context.Context, limit int) ([]BounceRecord, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT at, email, kind, source, detail FROM mail_bounces
+		ORDER BY at DESC, id DESC LIMIT ?`, limit)
+	if err != nil {
+		return nil, fmt.Errorf("members: %w", err)
+	}
+	defer rows.Close()
+	var out []BounceRecord
+	for rows.Next() {
+		var b BounceRecord
+		var at string
+		if err := rows.Scan(&at, &b.Email, &b.Kind, &b.Source, &b.Detail); err != nil {
+			return nil, fmt.Errorf("members: %w", err)
+		}
+		b.At = parseTime(at)
+		out = append(out, b)
+	}
+	return out, rows.Err()
+}
+
+// ClearMailState says a member's address works again (the
+// administrator's word): mail is sent to it again, when the member has
+// it on.  The bounces stay, as the record; mail_state_at keeps when it
+// was cleared, and soft bounces before then no longer count.
+func (s *Store) ClearMailState(ctx context.Context, email string, now time.Time) error {
+	return s.update(ctx, `UPDATE members SET mail_state = 'ok', mail_state_at = ? WHERE email = ?`,
+		stamp(now), NormalizeEmail(email))
 }

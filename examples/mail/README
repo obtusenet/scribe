@@ -9,4 +9,9 @@ mail-check    checks the mail records of the domain the members' mail
               nothing.  The usage is at its top:
 
                 mail-check [-p sendmail|mailgun] [-s selector]...
-                           [-i address] [-r resolver] [-T] domain
+                           [-i address]... [-f from-domain]
+                           [-r resolver] [-T] domain
+
+              domain is what the mail is sent as (the Mailgun sending
+              domain); -f the From address's domain, when it differs:
+              it says whether DMARC can pass for it.

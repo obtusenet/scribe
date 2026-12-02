@@ -91,6 +91,8 @@ func (s *Service) adminRoute(w http.ResponseWriter, r *http.Request, site config
 		w.Write(b)
 	case rest == "api/members" && r.Method == http.MethodGet:
 		s.adminList(w, r, site, who)
+	case rest == "api/mail" && r.Method == http.MethodGet:
+		s.adminMail(w, r)
 	case strings.HasPrefix(rest, "api/") && r.Method == http.MethodPost:
 		if msg := sameSiteJSON(r); msg != "" {
 			writeErr(w, http.StatusForbidden, msg)
@@ -148,6 +150,8 @@ type adminMember struct {
 	Since        string `json:"since"`
 	LastSeen     string `json:"last_seen,omitempty"`
 	Mail         bool   `json:"mail"`
+	MailState    string `json:"mail_state"` // ok, bounced, complained
+	MailStateAt  string `json:"mail_state_at,omitempty"`
 	License      string `json:"license"` // accepted, declined, old (an earlier version), or ""
 	DeleteAsked  string `json:"delete_asked,omitempty"`
 	LevelMissing bool   `json:"level_missing,omitempty"`
@@ -168,7 +172,11 @@ func (s *Service) adminList(w http.ResponseWriter, r *http.Request, site config.
 	}
 	out := []adminMember{}
 	for _, m := range list {
-		a := adminMember{Email: m.Email, Name: m.Name, Level: m.Level, State: m.State, Since: stamp(m.CreatedAt), Mail: m.MailPosts}
+		a := adminMember{Email: m.Email, Name: m.Name, Level: m.Level, State: m.State, Since: stamp(m.CreatedAt), Mail: m.MailPosts,
+			MailState: m.MailState}
+		if m.MailState != MailOK && !m.MailStateAt.IsZero() {
+			a.MailStateAt = stamp(m.MailStateAt)
+		}
 		if !m.LastSeenAt.IsZero() {
 			a.LastSeen = stamp(m.LastSeenAt)
 		}
@@ -240,6 +248,16 @@ func (s *Service) adminChange(w http.ResponseWriter, r *http.Request, site confi
 		err = s.Store.Restore(ctx, email)
 	case "locked":
 		err = s.Store.MarkDeleted(ctx, email)
+	case "mail-ok":
+		// The member says the address works again (a full mailbox
+		// emptied, a typo fixed at signet): mail goes to it again, and
+		// the provider's own lists follow.
+		err = s.Store.ClearMailState(ctx, email, s.now())
+		if u, ok := s.Provider.(Unsuppressor); ok && err == nil {
+			if uerr := u.Unsuppress(ctx, email); uerr != nil {
+				s.logf("scribe-members: admin %s: %s works again, but %s still keeps it off: %v", who, email, s.Provider.Name(), uerr)
+			}
+		}
 	case "remove":
 		if !in.Confirm {
 			writeErr(w, http.StatusBadRequest, `send "confirm": true to remove a member's record`)
@@ -261,4 +279,54 @@ func (s *Service) adminChange(w http.ResponseWriter, r *http.Request, site confi
 	}
 	s.logf("scribe-members: admin %s: %s %s%s", who, what, email, map[bool]string{true: " to " + in.Level, false: ""}[in.Level != "" && (what == "level" || what == "add")])
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+// adminMail answers the mail queue's latest messages and the latest
+// bounces and complaints, for the panel's Mail section.
+func (s *Service) adminMail(w http.ResponseWriter, r *http.Request) {
+	msgs, err := s.Store.Messages(r.Context(), 100)
+	if err == nil {
+		var bounces []BounceRecord
+		bounces, err = s.Store.Bounces(r.Context(), 50)
+		if err == nil {
+			type msgOut struct {
+				Slug     string `json:"slug"`
+				Title    string `json:"title"`
+				Email    string `json:"email"`
+				State    string `json:"state"`
+				Attempts int    `json:"attempts"`
+				Provider string `json:"provider"`
+				Error    string `json:"error,omitempty"`
+				Queued   string `json:"queued"`
+				Sent     string `json:"sent,omitempty"`
+			}
+			type bounceOut struct {
+				At     string `json:"at"`
+				Email  string `json:"email"`
+				Kind   string `json:"kind"`
+				Source string `json:"source"`
+				Detail string `json:"detail"`
+			}
+			mo := []msgOut{}
+			for _, m := range msgs {
+				o := msgOut{m.Slug, m.Title, m.Email, m.State, m.Attempts, m.Provider, m.Error, stamp(m.Queued), ""}
+				if !m.Sent.IsZero() {
+					o.Sent = stamp(m.Sent)
+				}
+				mo = append(mo, o)
+			}
+			bo := []bounceOut{}
+			for _, b := range bounces {
+				bo = append(bo, bounceOut{stamp(b.At), b.Email, b.Kind, b.Source, b.Detail})
+			}
+			provider := ""
+			if s.Provider != nil {
+				provider = s.Provider.Name()
+			}
+			writeJSON(w, http.StatusOK, map[string]any{"provider": provider, "messages": mo, "bounces": bo})
+			return
+		}
+	}
+	s.logf("scribe-members: database: %v", err)
+	writeErr(w, http.StatusServiceUnavailable, "the member database cannot answer now")
 }
