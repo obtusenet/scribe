@@ -20,6 +20,9 @@ export interface Level {
 export interface MemberPage {
   role: string
   slug: string
+  /** No published page of the slug: the site shows scribe's own words.
+   * Absent from a server older than 0.27.0. */
+  builtin?: boolean
 }
 
 export interface SiteInfo {

@@ -239,14 +239,16 @@ pass "git history records every action"
 # --- members pages -----------------------------------------------------------
 # Two levels, vip including basic, and membership on.  A page follows its
 # access: into each level that can read it, out of the levels that no
-# longer can, and to the root once public.  The pages membership names
-# are published first: the build needs them.
-for slug in signin signout account subscribe; do
-	curl -sf -X POST -H "$UH" -H "$JH" -d "{\"title\":\"$slug\"}" "$API/pages" >/dev/null ||
-		fail "creating the $slug page"
-	curl -sf -X POST -H "$UH" "$API/pages/$slug/publish" | grep -q '"published":true' ||
-		fail "publishing the $slug page"
-done
+# longer can, and to the root once public.  Of the pages membership
+# names, the site has its own subscribe page; scribe writes the others.
+curl -sf -X POST -H "$UH" -H "$JH" -d '{"title":"Join us"}' "$API/pages" >/dev/null ||
+	fail "creating the subscribe page"
+curl -sf -X POST -H "$UH" "$API/pages/join-us/publish" | grep -q '"published":true' ||
+	fail "publishing the subscribe page"
+git -C "$CONTENT" mv pages/join-us.md pages/subscribe.md 2>/dev/null ||
+	fail "naming the subscribe page"
+git -C "$CONTENT" -c user.name=e2e -c user.email=e2e@example.test commit -qm "subscribe page" ||
+	fail "committing the subscribe page"
 cat >> "$CONTENT/site.yaml" <<'YAML'
 access:
   - name: basic
@@ -280,7 +282,11 @@ publish_members
 [ ! -f "$OUT/members-e2e.html" ] || fail "a basic page is on the public site"
 ! grep -q members-e2e "$OUT/feed.xml" "$OUT/sitemap.xml" "$OUT/index.html" || fail "the public lists name a members page"
 [ -f "$OUT/subscribe.html" ] || fail "no subscribe page"
-pass "a members page is in each level that can read it, and nowhere public"
+grep -q '<title>Join us' "$OUT/subscribe.html" || fail "the site's subscribe page is not the one written"
+grep -q '<title>Sign in' "$OUT/signin.html" || fail "the sign-in page is not scribe's own"
+[ -f "$OUT/signout.html" ] && [ -f "$OUT/account.html" ] || fail "scribe did not write the pages the site lacks"
+! grep -q 'signin.html' "$OUT/sitemap.xml" "$OUT/feed.xml" || fail "the feed or sitemap names a built-in page"
+pass "a members page is in each level that can read it, and nowhere public; scribe writes the membership pages the site lacks"
 save_access '["vip"]'
 publish_members
 [ -f "$OUT/vip/members-e2e.html" ] || fail "a vip page is not in vip/"
@@ -296,10 +302,14 @@ code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "$UH" "$API/pages/membe
 [ "$code" = 400 ] || fail "publishing a level the site lacks: $code, want 400"
 [ -f "$OUT/members-e2e.html" ] || fail "a refused publish changed the site"
 pass "a level the site does not have is refused, and the site is left alone"
+curl -sf -H "$UH" "$API/site" | grep -q '"role":"subscribe","slug":"subscribe","builtin":false' ||
+	fail "/api/site does not say the subscribe page is the site's"
 code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "$UH" "$API/pages/subscribe/unpublish")
-[ "$code" = 409 ] || fail "unpublishing the subscribe page while membership is on: $code, want 409"
-[ -f "$OUT/subscribe.html" ] || fail "a refused unpublish changed the site"
-pass "a page membership names stays on the site while membership is on"
+[ "$code" = 200 ] || fail "unpublishing the subscribe page while membership is on: $code, want 200"
+grep -q '<title>Members only' "$OUT/subscribe.html" || fail "unpublished, the subscribe page is not scribe's own"
+curl -sf -H "$UH" "$API/site" | grep -q '"role":"subscribe","slug":"subscribe","builtin":true' ||
+	fail "/api/site does not say the subscribe page is built in"
+pass "the site's subscribe page unpublished, scribe writes its own"
 # Membership off: the pages for members are not built.
 save_access '["basic"]'
 sed -i.bak 's/^  enabled: true$/  enabled: false/' "$CONTENT/site.yaml" && rm -f "$CONTENT/site.yaml.bak"

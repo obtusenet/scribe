@@ -566,8 +566,11 @@ func (s *Server) handleTheme(w http.ResponseWriter, r *http.Request) {
 
 // handleSite answers what the editor needs of site.yaml: the membership
 // levels, which the page details offer as Access, the subscribe page's
-// slug, and whether membership is on with the pages it names.  A site.yaml that does not load is a 500 carrying the
-// reason, as for the theme: the site will not build either.
+// slug, and whether membership is on with the pages it names, each
+// with builtin: true when the site has no published page of its slug,
+// so the build writes scribe's own words.  A site.yaml that does not
+// load is a 500 carrying the reason, as for the theme: the site will
+// not build either.
 func (s *Server) handleSite(w http.ResponseWriter, r *http.Request) {
 	site, err := config.Load(s.repo.Dir())
 	if err != nil {
@@ -579,7 +582,11 @@ func (s *Server) handleSite(w http.ResponseWriter, r *http.Request) {
 		levels = []config.Level{}
 	}
 	pages := []config.MemberPage{}
-	pages = append(pages, site.MemberPages()...)
+	for _, p := range site.MemberPages() {
+		st := s.repo.State(p.Slug)
+		p.Builtin = p.CanBeBuiltin() && st != gitrepo.StatePublished && st != gitrepo.StateModified
+		pages = append(pages, p)
+	}
 	writeJSON(w, 200, map[string]any{
 		"levels":    levels,
 		"subscribe": site.SubscribeSlug(),
@@ -1120,16 +1127,20 @@ func (s *Server) accessProblem(slug string, access []string) (string, int) {
 }
 
 // memberPageInUse says why a page membership names may not be taken
-// off the site (done: "deleted", "unpublished"), or "" when it may: the
-// build needs it while membership is on.  A site.yaml that does not
-// load is left to the build to report.
+// off the site (done: "deleted", "unpublished"), or "" when it may.
+// Only the license page is kept: the build needs it while membership
+// is on, since scribe has no words for the agreement.  The others may
+// go, and the build writes scribe's own words in their place.  A
+// site.yaml that does not load is left to the build to report.
 func (s *Server) memberPageInUse(slug, done string) string {
 	site, err := config.Load(s.repo.Dir())
 	if err != nil {
 		return ""
 	}
-	if role := site.MemberPageRole(slug); role != "" {
-		return "this is the " + role + " page (site.yaml membership), which the site needs while membership is on: name another page there before this one is " + done
+	for _, p := range site.MemberPages() {
+		if p.Slug == slug && !p.CanBeBuiltin() {
+			return "this is the " + p.Role + " page (site.yaml membership), which the site needs while membership is on: name another page there before this one is " + done
+		}
 	}
 	return ""
 }
