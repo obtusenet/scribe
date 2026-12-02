@@ -40,6 +40,8 @@ type Mail struct {
 	// says which message, and whose, it was.  Empty: the sender's
 	// address, and bounces are not read.
 	Bounces string `yaml:"bounces,omitempty"`
+	// Mailgun is the mailgun provider's settings (mailgun.go).
+	Mailgun *Mailgun `yaml:"mailgun,omitempty"`
 }
 
 // ProviderName is the provider the configuration names.
@@ -80,6 +82,11 @@ func (m Mail) check() error {
 	}
 	if _, ok := providers[m.ProviderName()]; !ok {
 		return fmt.Errorf("mail.provider: %q is not one of %s", m.Provider, strings.Join(ProviderNames(), ", "))
+	}
+	if m.ProviderName() == "mailgun" || m.Mailgun != nil {
+		if err := m.Mailgun.check(); err != nil {
+			return err
+		}
 	}
 	return nil
 }

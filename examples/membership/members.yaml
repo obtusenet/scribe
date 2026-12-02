@@ -30,6 +30,17 @@ mail:
   # Bounces: each message is sent from bounce+<token>@example.com, its
   # own, which the mail service hands to scribe-members bounce.
   # bounces: bounce@example.com
+  # Or Mailgun (provider: mailgun): the sending domain at Mailgun and
+  # an API key that can read the event log and the suppression lists,
+  # in a file only scribe's user can read.  Tracking is off unless
+  # asked for; test_mode has Mailgun deliver nothing.
+  # mailgun:
+  #   domain: mg.example.com
+  #   region: us                         # or eu
+  #   api_key_file: /etc/scribe/mailgun.key
+  #   tracking: false
+  #   test_mode: false
+  #   poll: 10m
 
 # The members' administration panel at /membership/admin/: the editors'
 # signet, whose users with the claim members: admin may use it (the

@@ -184,7 +184,10 @@ Needed to send.
 .It Cm mail.provider
 Who delivers it:
 .Cm sendmail ,
-the default, the system's mail service.
+the default, the system's mail service, or
+.Cm mailgun ,
+Mailgun's HTTP API
+.Pq Sx MAILGUN .
 .It Cm mail.sendmail
 The mail system's
 .Xr sendmail 8 ,
@@ -193,6 +196,31 @@ for the
 provider.
 Defaults to
 .Pa /usr/sbin/sendmail .
+.It Cm mail.mailgun
+The
+.Cm mailgun
+provider's settings:
+.Cm domain ,
+the sending domain at Mailgun;
+.Cm api_key_file ,
+the file holding the API key (one others can read is refused; a
+domain's sending key is not enough, since the event log and the
+suppression lists are read too);
+.Cm region ,
+.Cm us ,
+the default, or
+.Cm eu ;
+.Cm tracking ,
+Mailgun's open and click tracking,
+.Cm false
+by default;
+.Cm test_mode ,
+Mailgun takes the messages and delivers none (it charges for them all
+the same);
+.Cm poll ,
+how often its event log is read, 10m by default;
+.Cm api_url ,
+the API's address in place of the region's.
 .It Cm mail.bounces
 An address,
 .Ql local@domain ,
@@ -577,6 +605,38 @@ need smtpd to listen on the network and the
 to be
 .Cm from any ;
 the pattern keeps it from accepting anything else.
+.Sh MAILGUN
+With
+.Cm mail.provider: mailgun
+each message goes to Mailgun as
+.Nm
+built it, unsubscribe link and headers included
+.Pq Ql POST /v3/<domain>/messages.mime ,
+with tracking off unless
+.Cm tracking
+is set, and its token as the variable
+.Ql scribe-token ,
+which Mailgun gives back in its events.
+Mailgun's own unsubscribe link should stay off on the domain: the
+member's page and the message's link are the ones that count.
+A rate limit, Mailgun failing, or the key refused (which the
+administrator can fix while the message waits) is a failure that may
+pass; Mailgun's other refusals are for good.
+.Pp
+.Cm serve
+reads Mailgun's event log every
+.Cm poll
+.Pq Ql GET /v3/<domain>/events ,
+from where it last read less half an hour (Mailgun stores some events
+late), keeping each event once: a permanent failure is a hard bounce, a
+complaint and an unsubscribe at Mailgun are a complaint
+.Pq Sx BOUNCES ;
+a temporary failure is Mailgun's to try again.
+A member who turns mail on again is taken off Mailgun's bounces,
+complaints and unsubscribes.
+Mailgun keeps the messages and their events for 3 to 30 days, by plan,
+in the region chosen; the site's privacy page should say that members'
+addresses go to it.
 .Sh FILES
 .Bl -tag -width Ds -compact
 .It Pa /etc/scribe/members.yaml

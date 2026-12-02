@@ -776,6 +776,15 @@ func (s *Service) handleMail(w http.ResponseWriter, r *http.Request) {
 		s.memberErr(w, email, err)
 		return
 	}
+	// Mail on again: the provider's own lists, where it keeps the
+	// address off, follow.  A provider that cannot be reached is
+	// logged: the member's word stands here, and the mail that bounces
+	// again says so.
+	if u, ok := s.Provider.(Unsuppressor); ok && *in.On {
+		if err := u.Unsuppress(r.Context(), email); err != nil {
+			s.logf("scribe-members: %s turned mail on, but %s still keeps the address off: %v", email, s.Provider.Name(), err)
+		}
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "mail": *in.On})
 }
 

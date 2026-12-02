@@ -306,8 +306,13 @@ func (s *Service) RunMail(ctx context.Context, period time.Duration) {
 	}
 	t := time.NewTicker(period)
 	defer t.Stop()
+	var polled time.Time
 	for {
 		s.mailOnce(ctx)
+		if p, ok := s.Provider.(Poller); ok && s.now().Sub(polled) >= p.PollEvery() {
+			polled = s.now()
+			s.pollEvents(ctx)
+		}
 		select {
 		case <-ctx.Done():
 			return
@@ -328,5 +333,57 @@ func (s *Service) mailOnce(ctx context.Context) {
 	}
 	for _, e := range d.Errors {
 		s.logf("scribe-members: %v", e)
+	}
+}
+
+// Poller is an EventSource that says how often to read it.
+type Poller interface {
+	EventSource
+	PollEvery() time.Duration
+}
+
+// pollEvents reads what the provider says became of the mail since the
+// last read, and records each failure or complaint against its member
+// (and its message, when the provider gives its token back).
+func (s *Service) pollEvents(ctx context.Context) {
+	es, ok := s.Provider.(EventSource)
+	if !ok {
+		return
+	}
+	name := s.Provider.Name()
+	cursor, err := s.Store.Cursor(ctx, name)
+	if err != nil {
+		s.logf("scribe-members: %v", err)
+		return
+	}
+	events, next, err := es.Events(ctx, cursor)
+	if err != nil {
+		s.logf("scribe-members: reading %s's events: %v", name, err)
+	}
+	recorded := 0
+	for _, ev := range events {
+		email, qid := ev.Email, int64(0)
+		if ev.Token != "" {
+			if id, e, err := s.Store.ByToken(ctx, ev.Token); err == nil {
+				qid = id
+				if email == "" {
+					email = e
+				}
+			}
+		}
+		state, err := s.Store.Bounce(ctx, email, ev.Kind, name, ev.Detail, ev.ID, qid, ev.At)
+		if err != nil {
+			s.logf("scribe-members: %v", err)
+			continue
+		}
+		recorded++
+		if state != MailOK && state != "" {
+			s.logf("scribe-members: %s: %s (%s): the address is %s", name, email, ev.Detail, state)
+		}
+	}
+	if err == nil && next != cursor {
+		if err := s.Store.SetCursor(ctx, name, next); err != nil {
+			s.logf("scribe-members: %v", err)
+		}
 	}
 }

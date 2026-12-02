@@ -51,6 +51,8 @@ type MailEvent struct {
 	ID    string
 	At    time.Time
 	Email string
+	// Token is the message's token, when the provider gives it back.
+	Token string
 	// Kind is BounceHard, BounceSoft or BounceComplaint.
 	Kind   string
 	Detail string

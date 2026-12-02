@@ -102,6 +102,9 @@ func LoadConfig(path string) (Config, error) {
 	if c.Admin != nil {
 		paths = append(paths, &c.Admin.APIKeyFile)
 	}
+	if c.Mail.Mailgun != nil {
+		paths = append(paths, &c.Mail.Mailgun.APIKeyFile)
+	}
 	for _, p := range paths {
 		if *p != "" && !filepath.IsAbs(*p) {
 			*p = filepath.Join(dir, *p)

@@ -761,7 +761,10 @@ commit is in the service's log, as `api: <action> <slug>: ...`:
   the mail service hands the bounces to `scribe-members bounce`
   (`examples/membership/smtpd-bounces.conf` for OpenBSD's smtpd), and
   an address that bounced, or whose member complained, is mailed no
-  more until the member turns mail on again.
+  more until the member turns mail on again.  `mail.provider: mailgun`
+  (`mail.mailgun`: domain, region, API key file) sends through
+  Mailgun's API instead, and reads its event log for bounces and
+  complaints (`scribe-members(8)`, MAILGUN).
 - **To 0.28.0 (one site, the members' pages under `/members/`):** the
   site is no longer written once per level.  Every page for members is
   at `/members/<slug>.html` (`membership: dir`), whatever its levels,
