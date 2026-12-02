@@ -8,7 +8,7 @@
 # the build, as in the other packages.
 
 PORTNAME=	scribe
-DISTVERSION=	0.26.0
+DISTVERSION=	0.27.0
 CATEGORIES=	www
 # The release's tarball, the same file distinfo was made from.
 MASTER_SITES=	https://github.com/obtusenet/scribe/releases/download/v${DISTVERSION}/
