@@ -9,3 +9,9 @@ SIGNET-API.md
     check on GET /session (section 4.4) and the one directory per
     level proxy samples (section 6.3a), which scribe's members pages
     rely on.
+
+Mailgun
+    The mail providers (Mailgun first) are written against Mailgun's
+    own documentation, https://documentation.mailgun.com/docs/mailgun/
+    (its index for tools: https://documentation.mailgun.com/llms.txt).
+    The pages used are kept apart from this repository.
