@@ -80,3 +80,27 @@ func TestPublishWithRestrictedAddon(t *testing.T) {
 		t.Errorf("both: %d %v", code, doc)
 	}
 }
+
+// The editor is told the restricted add-on and every field.
+func TestAddonsFields(t *testing.T) {
+	ts, repo := newTestServer(t)
+	if code, out := doMap(t, ts, "GET", "/api/addons", nil, ""); code != 200 || out["restricted"] != "" || len(out["fields"].([]any)) != 0 {
+		t.Errorf("no add-ons: %d %v", code, out)
+	}
+	writeAddon(t, repo.Dir(), "populi", "contract: 1\nfrontmatter: [plan]\nrestricted: {dir: club}\nfields:\n"+
+		"  - {key: access, choices: /membership/api/levels, info: /membership/api/describe}\n"+
+		"  - {key: populi.plan, label: Plan, kind: checks, choices: /membership/api/plans}\n")
+	code, out := doMap(t, ts, "GET", "/api/addons", nil, "")
+	fields, _ := out["fields"].([]any)
+	if code != 200 || out["restricted"] != "populi" || len(fields) != 2 {
+		t.Fatalf("%d %v", code, out)
+	}
+	f := fields[1].(map[string]any)
+	if f["addon"] != "populi" || f["key"] != "populi.plan" || f["kind"] != "checks" || f["label"] != "Plan" || f["choices"] != "/membership/api/plans" {
+		t.Errorf("field %v", f)
+	}
+	writeAddon(t, repo.Dir(), "populi", "contract: 7\n")
+	if code, out := doMap(t, ts, "GET", "/api/addons", nil, ""); code != 500 || !strings.Contains(str(out["error"]), "a newer scribe") {
+		t.Errorf("a bad add-on: %d %v", code, out)
+	}
+}

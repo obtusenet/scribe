@@ -609,7 +609,9 @@ while they are hidden (a page type the theme no longer has, or a level
 `site.yaml` does not have), a red `!` shows in the header.  The browser
 remembers where they are and whether they are shown.  On a site that
 mails its members, the `i` beside the tags says whether publishing the
-page will mail them.
+page will mail them.  A site's add-ons (`scribe-addons(5)`) add fields
+of their own to the details, and their own `i` text; when an add-on
+does not answer, the field says so, and the page can still be saved.
 
 The theme describes each **Page type**; the `i` beside the menu shows
 the chosen type's description.  A page type the theme does not have is

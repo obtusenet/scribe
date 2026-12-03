@@ -221,6 +221,7 @@ func (s *Server) Handler() http.Handler {
 	api.HandleFunc("GET /api/site", s.handleSite)
 	api.HandleFunc("GET /api/search", s.handleSearch)
 	api.HandleFunc("GET /api/apps", s.handleApps)
+	api.HandleFunc("GET /api/addons", s.handleAddons)
 	// Every request's session is checked (see identify), with a good
 	// answer trusted for auth.cache.  The page list, which the editor
 	// asks for when it loads, and publishing check it again with no

@@ -123,6 +123,7 @@
                       title="Whether it is mailed to the members">i</button>
             </span>
             <div id="fm-mail-info" class="info-pop" popover></div>
+            <small id="fm-tags-hint" class="meta-hint"></small>
           </div>
           <!-- Who the page is for: the membership levels of site.yaml.
                None ticked is a public page. -->
@@ -139,6 +140,9 @@
             <div id="fm-access-info" class="info-pop" popover></div>
             <small id="fm-access-hint" class="meta-hint"></small>
           </fieldset>
+          <!-- The fields the site's add-ons add (scribe-addons(5),
+               FIELDS), each a cell of the details' grid. -->
+          <div id="fm-addon-fields" class="meta-addon-fields"></div>
           <!-- The page's ID: scribe gives it and never changes it, and the
                add-ons (comments, ...) key on it.  Shown, never edited. -->
           <div class="meta-id" id="fm-id-field" hidden>

@@ -659,8 +659,19 @@ button.danger:hover { border-color: var(--danger); color: var(--danger); }
 .meta-type { display: flex; flex-direction: column; gap: .2rem; }
 .meta-tags { display: flex; flex-direction: column; gap: .2rem; }
 .meta-type-row { display: flex; align-items: center; gap: .3rem; }
-.meta-type-row select, .meta-type-row input { flex: 1; min-width: 0; }
+.meta-type-row select, .meta-type-row input:not([type="checkbox"]) { flex: 1; min-width: 0; }
+.meta-type-row > input[type="checkbox"] { margin: .35rem auto .35rem 0; }
 .meta-type-row #fm-access { flex: 1; min-width: 0; }
+/* The add-ons' fields join the details' grid, a cell each. */
+.meta-addon-fields { display: contents; }
+.meta-addon { display: flex; flex-direction: column; gap: .2rem; }
+.meta-addon-checks { display: flex; flex-wrap: wrap; gap: .2rem .9rem; flex: 1; min-width: 0; }
+/* A checks field's title, as the other fields' labels are. */
+.meta-addon-title { font-size: .78rem; color: var(--muted); }
+#meta .meta-addon-checks label {
+  display: inline-flex; flex-direction: row; align-items: center; gap: .3rem; color: var(--fg); font-size: .85rem;
+}
+#meta .meta-addon input[type="checkbox"] { padding: 0; margin: 0; }
 .info-button {
   flex: none;
   width: 1.5rem;

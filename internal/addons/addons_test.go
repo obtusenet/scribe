@@ -54,7 +54,7 @@ func TestLoad(t *testing.T) {
 	if a == nil || a.Name != "populi" || a.Restricted.Dir != "members" || len(a.Pages) != 2 || len(a.Fields) != 3 {
 		t.Fatalf("%+v", a)
 	}
-	if a.Fields[2].Kind != "text" {
+	if a.Fields[2].Kind != "text" || a.Fields[0].Addon != "populi" {
 		t.Errorf("a field's kind is text when not given: %q", a.Fields[2].Kind)
 	}
 	if l, _ := a.Data["labels"].(map[string]any); l["basic"] != "Basic" {
@@ -91,7 +91,8 @@ func TestLoadRefuses(t *testing.T) {
 		"no label":            {map[string]string{"a": "contract: 1\nfrontmatter: [price]\nfields: [{key: a.price}]\n"}, "label is required"},
 		"checks no choices":   {map[string]string{"a": "contract: 1\nfrontmatter: [t]\nfields: [{key: a.t, label: T, kind: checks}]\n"}, "needs choices"},
 		"a url elsewhere":     {map[string]string{"a": "contract: 1\nfields: [{key: tags, info: 'https://x/'}]\n"}, "paths on the editor's host"},
-		"info required":       {map[string]string{"a": "contract: 1\nfields: [{key: title}]\n"}, "adds info"},
+		"info required":       {map[string]string{"a": "contract: 1\nfields: [{key: tags}]\n"}, "adds info"},
+		"title":               {map[string]string{"a": "contract: 1\nfields: [{key: title, info: /i}]\n"}, "a field of scribe's (tags, access)"},
 		"data outside":        {map[string]string{"a": "contract: 1\ndata: ../site.yaml\n"}, "a file of the add-on's directory"},
 		"no data file":        {map[string]string{"a": "contract: 1\ndata: data.yaml\n"}, "data:"},
 	} {

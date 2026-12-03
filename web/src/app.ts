@@ -19,6 +19,20 @@ import { controlsFor, EVERYTHING, mayFrom, type May } from './roles'
 import { outcome, refusal } from './outcome'
 import { typeOptions, type ThemeInfo } from './pagetype'
 import { accessField, accessHint, accessOptions, mailHint, type SiteInfo } from './access'
+import {
+  askChoices,
+  askInfo,
+  blockFields,
+  blockValue,
+  choicesAsLevels,
+  ownField,
+  withBlockValue,
+  type AddonField,
+  type AddonsInfo,
+  type Blocks,
+  type Choice,
+  type Info,
+} from './addons'
 import { imageMarkdown, insertAt, loadView, saveView } from './source'
 import {
   facets,
@@ -83,6 +97,18 @@ interface State {
   /** True while the page is shown as Markdown, in the text box, rather
    * than in the formatted editor. */
   markdownView: boolean
+  /** What the site's add-ons add to the page details; null until it
+   * loads, or when it does not. */
+  addons: AddonsInfo | null
+  /** Why the add-ons did not load. */
+  addonsError: string
+  /** The choices of Access and of the add-ons' checks fields, by field
+   * key, as their add-ons gave them. */
+  choices: Record<string, Choice[]>
+  /** Why an add-on gave no choices for a field, by field key. */
+  choiceErrors: Record<string, string>
+  /** What the add-ons say of the fields, by field key. */
+  addonInfo: Record<string, Info>
 }
 
 /** How long the editor waits after the last keystroke before it saves. */
@@ -106,6 +132,11 @@ const state: State = {
   site: null,
   siteError: '',
   markdownView: false,
+  addons: null,
+  addonsError: '',
+  choices: {},
+  choiceErrors: {},
+  addonInfo: {},
 }
 let editor: EditorHandle | null = null
 /** The Markdown view's text box; see source.ts. */
@@ -138,9 +169,12 @@ async function loadTheme() {
     state.site = null
     state.siteError = errorMessage(err)
   }
+  await loadAddons()
   if (state.doc) {
     renderPageType(el<HTMLSelectElement>('fm-template').value)
     renderAccess(checkedAccess())
+    renderAddonFields(currentBlocks())
+    scheduleAddonInfo()
   }
   renderSidebar(state.pages)
 }
@@ -425,6 +459,9 @@ function renderDoc(doc: PageDoc) {
   el<HTMLInputElement>('fm-date').value = fields.date
   renderPageType(fields.template)
   renderAccess(fm.access ?? [])
+  state.addonInfo = {}
+  renderAddonFields(fm.addons)
+  scheduleAddonInfo()
   el<HTMLInputElement>('fm-slug').value = fields.slug
   el<HTMLInputElement>('fm-tags').value = fields.tags
   renderID(fields.id)
@@ -457,6 +494,7 @@ function currentFrontmatter(): Frontmatter {
     date: dateFor(doc.frontmatter.date, date),
     ...splitTagsField(el<HTMLInputElement>('fm-tags').value),
     access: accessField(checkedAccess()),
+    addons: currentBlocks(),
   }
 }
 
@@ -504,9 +542,14 @@ function renderMailHint() {
   const type = el<HTMLSelectElement>('fm-template').value
   const flags = splitTagsField(el<HTMLInputElement>('fm-tags').value).flags
   const labelOf = (name: string) => state.theme?.types.find((t) => t.name === name)?.label ?? name
-  const text = mailHint(state.site, type, flags, labelOf)
+  // An add-on that says something of the tags says it instead.
+  const said = ownField(state.addons, 'tags')?.info ? state.addonInfo['tags'] : undefined
+  const text = said ? (said.text ?? '') : mailHint(state.site, type, flags, labelOf)
   el<HTMLElement>('fm-mail-info').textContent = text
   el<HTMLButtonElement>('btn-mail-info').hidden = text === ''
+  const hint = el<HTMLElement>('fm-tags-hint')
+  hint.textContent = said?.error ?? ''
+  hint.dataset.kind = said?.error ? 'error' : ''
 }
 
 /** The levels ticked in the Access boxes, in the boxes' order. */
@@ -521,9 +564,9 @@ function checkedAccess(): string[] {
  * then they show, marked, so the reason the publish is refused is on
  * the screen. */
 function renderAccess(current: string[]) {
-  const options = accessOptions(state.site, current)
+  const options = accessOptions(accessSite(), current)
   const field = el<HTMLFieldSetElement>('fm-access-field')
-  field.hidden = options.length === 0 && !state.siteError
+  field.hidden = options.length === 0 && !accessError() && !ownField(state.addons, 'access')
   el<HTMLElement>('fm-access').replaceChildren(
     ...options.map((o) => {
       const label = document.createElement('label')
@@ -549,13 +592,20 @@ function renderAccess(current: string[]) {
 function renderAccessHint() {
   const names = checkedAccess()
   const hint = el<HTMLElement>('fm-access-hint')
-  const missing = accessOptions(state.site, names).some((o) => o.missing && o.checked)
-  const error = state.siteError
-    ? state.siteError
-    : missing
-      ? 'This page names a level site.yaml does not have: it cannot be published until it is unticked.'
-      : ''
-  const info = error ? '' : accessHint(state.site, names)
+  const missing = accessOptions(accessSite(), names).some((o) => o.missing && o.checked)
+  const field = ownField(state.addons, 'access')
+  const said = field?.info ? state.addonInfo['access'] : undefined
+  const error =
+    accessError() ||
+    (missing
+      ? field
+        ? `This page names a level ${field.addon} does not offer: it will not be readable until it is unticked.`
+        : 'This page names a level site.yaml does not have: it cannot be published until it is unticked.'
+      : '') ||
+    said?.error ||
+    ''
+  // An add-on that serves the restricted pages says who can read them.
+  const info = error ? '' : field ? (said?.text ?? '') : accessHint(state.site, names)
   hint.textContent = error
   hint.dataset.kind = error ? 'error' : ''
   el<HTMLElement>('fm-access-info').textContent = info
@@ -569,9 +619,218 @@ function renderAttention() {
   const opt = el<HTMLSelectElement>('fm-template').selectedOptions[0]
   const typeMissing = opt?.dataset.missing === 'true'
   const names = checkedAccess()
-  const accessMissing = accessOptions(state.site, names).some((o) => o.missing && o.checked)
-  const siteBroken = state.siteError !== '' && names.length > 0
+  const accessMissing = accessOptions(accessSite(), names).some((o) => o.missing && o.checked)
+  const siteBroken = accessError() !== '' && names.length > 0
   el<HTMLButtonElement>('meta-attention').hidden = !(state.themeError || typeMissing || accessMissing || siteBroken)
+}
+
+// ---------------------------------------------------------------- add-ons
+
+/** Load what the site's add-ons add to the page details, and the
+ * choices of their fields, from each add-on. */
+async function loadAddons() {
+  try {
+    state.addons = await api.addons()
+    state.addonsError = ''
+  } catch (err) {
+    state.addons = null
+    state.addonsError = errorMessage(err)
+  }
+  state.choices = {}
+  state.choiceErrors = {}
+  const asks = (state.addons?.fields ?? [])
+    .filter((f) => f.choices)
+    .map(async (f) => {
+      try {
+        state.choices[f.key] = await askChoices(f)
+      } catch (err) {
+        state.choiceErrors[f.key] = errorMessage(err)
+      }
+    })
+  await Promise.all(asks)
+}
+
+/** Where the Access boxes come from: the choices of the add-on that
+ * serves the restricted pages, or site.yaml's levels. */
+function accessSite(): SiteInfo | null {
+  if (ownField(state.addons, 'access')) {
+    return { levels: choicesAsLevels(state.choices['access'] ?? []), subscribe: '' }
+  }
+  return state.site
+}
+
+/** Why the Access boxes could not be drawn. */
+function accessError(): string {
+  if (state.addonsError) return state.addonsError
+  if (ownField(state.addons, 'access')) return state.choiceErrors['access'] ?? ''
+  return state.siteError
+}
+
+/** The fields of the add-ons' blocks, as drawn, by key. */
+const blockInputs = new Map<string, { field: AddonField; read: () => unknown; info: HTMLElement; button: HTMLButtonElement; hint: HTMLElement }>()
+
+/** The page's add-on blocks with the fields' values.  Keys the editor
+ * shows no field for are kept as the page has them.  With fields, a
+ * block emptied is sent as {}, since a save without blocks keeps the
+ * page's. */
+function currentBlocks(): Blocks | undefined {
+  let blocks = state.doc?.frontmatter.addons
+  if (blockInputs.size === 0) return blocks
+  for (const [key, b] of blockInputs) blocks = withBlockValue(blocks, key, b.read())
+  return blocks ?? {}
+}
+
+/** Draw the fields of the add-ons' blocks, filled from the page's. */
+function renderAddonFields(blocks: Blocks | undefined) {
+  const box = el<HTMLElement>('fm-addon-fields')
+  blockInputs.clear()
+  box.replaceChildren(
+    ...blockFields(state.addons).map((f, i) => {
+      const id = `fm-addon-${i}`
+      const cell = document.createElement('div')
+      cell.className = 'meta-addon'
+      const row = document.createElement('div')
+      row.className = 'meta-type-row'
+      const value = blockValue(blocks, f.key)
+      let read: () => unknown
+      if (f.kind === 'flag') {
+        const label = document.createElement('label')
+        label.htmlFor = id
+        label.textContent = f.label ?? f.key
+        cell.append(label)
+        const box = document.createElement('input')
+        box.type = 'checkbox'
+        box.id = id
+        box.checked = value === true
+        box.addEventListener('change', () => markDirty())
+        row.append(box)
+        read = () => box.checked
+      } else if (f.kind === 'checks') {
+        const title = document.createElement('span')
+        title.className = 'meta-addon-title'
+        title.id = id + '-label'
+        title.textContent = f.label ?? f.key
+        cell.append(title)
+        const group = document.createElement('div')
+        group.className = 'meta-addon-checks'
+        group.setAttribute('role', 'group')
+        group.setAttribute('aria-labelledby', title.id)
+        const have = new Set(Array.isArray(value) ? value.map(String) : [])
+        const choices = state.choices[f.key] ?? []
+        const names = [...choices.map((c) => c.name), ...[...have].filter((n) => !choices.some((c) => c.name === n))]
+        for (const name of names) {
+          const c = choices.find((x) => x.name === name)
+          const label = document.createElement('label')
+          const box = document.createElement('input')
+          box.type = 'checkbox'
+          box.value = name
+          box.checked = have.has(name)
+          box.addEventListener('change', () => markDirty())
+          label.append(box, ' ' + (c?.label || name))
+          if (c?.note) label.title = c.note
+          group.append(label)
+        }
+        row.append(group)
+        read = () => [...group.querySelectorAll<HTMLInputElement>('input:checked')].map((b) => b.value)
+      } else {
+        const label = document.createElement('label')
+        label.htmlFor = id
+        label.textContent = f.label ?? f.key
+        cell.append(label)
+        const input = document.createElement('input')
+        input.type = 'text'
+        input.id = id
+        input.value = value === undefined || value === null ? '' : String(value)
+        input.addEventListener('input', () => markDirty())
+        row.append(input)
+        read = () => input.value.trim()
+      }
+      const button = document.createElement('button')
+      button.type = 'button'
+      button.className = 'info-button'
+      button.textContent = 'i'
+      button.hidden = true
+      button.setAttribute('aria-label', 'About ' + (f.label ?? f.key))
+      button.title = button.getAttribute('aria-label') as string
+      const info = document.createElement('div')
+      info.className = 'info-pop'
+      info.id = id + '-info'
+      info.popover = 'auto'
+      button.popoverTargetElement = info
+      placeUnder(info, button)
+      row.append(button)
+      const hint = document.createElement('small')
+      hint.className = 'meta-hint'
+      hint.textContent = state.choiceErrors[f.key] ?? ''
+      hint.dataset.kind = hint.textContent ? 'error' : ''
+      cell.append(row, info, hint)
+      blockInputs.set(f.key, { field: f, read, info, button, hint })
+      return cell
+    }),
+  )
+}
+
+/** What the add-ons said of their blocks' fields. */
+function renderBlockInfo() {
+  for (const [key, b] of blockInputs) {
+    const said = state.addonInfo[key]
+    const error = state.choiceErrors[key] || said?.error || ''
+    b.hint.textContent = error
+    b.hint.dataset.kind = error ? 'error' : ''
+    b.info.textContent = error ? '' : (said?.text ?? '')
+    b.button.hidden = b.info.textContent === ''
+  }
+}
+
+let addonInfoTimer: number | undefined
+/** Each ask of the add-ons, so an answer for an older state of the
+ * details is dropped. */
+let addonInfoRound = 0
+
+/** Ask the add-ons again, a moment after the details stop changing. */
+function scheduleAddonInfo() {
+  if (!state.addons?.fields.some((f) => f.info)) return
+  if (addonInfoTimer) window.clearTimeout(addonInfoTimer)
+  addonInfoTimer = window.setTimeout(() => {
+    addonInfoTimer = undefined
+    void askAddonInfo()
+  }, 400)
+}
+
+/** Ask each add-on what it says of its fields, for the page as the
+ * details have it, and show the answers. */
+async function askAddonInfo() {
+  const doc = state.doc
+  if (!doc || !state.addons) return
+  const round = ++addonInfoRound
+  const fm = currentFrontmatter()
+  const answers: Record<string, Info> = {}
+  await Promise.all(
+    state.addons.fields
+      .filter((f) => f.info)
+      .map(async (f) => {
+        try {
+          answers[f.key] = await askInfo(f, doc.slug, fm)
+        } catch (err) {
+          answers[f.key] = { error: errorMessage(err) }
+        }
+      }),
+  )
+  if (round !== addonInfoRound || state.doc?.slug !== doc.slug) return
+  state.addonInfo = answers
+  renderMailHint()
+  renderAccessHint()
+  renderBlockInfo()
+}
+
+/** Open a pop-over under its i button, inside the window. */
+function placeUnder(pop: HTMLElement, button: HTMLElement) {
+  pop.addEventListener('toggle', (e) => {
+    if ((e as ToggleEvent).newState !== 'open') return
+    const r = button.getBoundingClientRect()
+    pop.style.top = `${r.bottom + 6}px`
+    pop.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - pop.offsetWidth - 8))}px`
+  })
 }
 
 /** Show the page's ID, or hide the field when it has none yet: a page
@@ -1336,13 +1595,7 @@ async function main() {
     ['fm-mail-info', 'btn-mail-info'],
     ['fm-access-info', 'btn-access-info'],
   ]) {
-    const info = el<HTMLElement>(pop)
-    info.addEventListener('toggle', (e) => {
-      if ((e as ToggleEvent).newState !== 'open') return
-      const r = el<HTMLButtonElement>(button).getBoundingClientRect()
-      info.style.top = `${r.bottom + 6}px`
-      info.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - info.offsetWidth - 8))}px`
-    })
+    placeUnder(el<HTMLElement>(pop), el<HTMLButtonElement>(button))
   }
   el<HTMLButtonElement>('btn-delete').addEventListener('click', () => void deletePage())
   el<HTMLButtonElement>('btn-new').addEventListener('click', () => void createPage())
@@ -1384,6 +1637,10 @@ async function main() {
   }
   el<HTMLSelectElement>('fm-template').addEventListener('change', () => renderTypeHint())
   el<HTMLInputElement>('fm-tags').addEventListener('input', () => renderMailHint())
+  // What the add-ons say depends on the whole of the details: asked
+  // again after any change to them.
+  el<HTMLElement>('meta').addEventListener('input', () => scheduleAddonInfo())
+  el<HTMLElement>('meta').addEventListener('change', () => scheduleAddonInfo())
 
   // A name typed into the author field is the author's own: the name of
   // the person signed in must not come back over it.

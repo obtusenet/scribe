@@ -213,10 +213,21 @@ Each
 entry adds to the editor's page details.
 Its
 .Cm key
-is a field of scribe's
-.Pq Cm title , description , tags , template , access
-or a key of the add-on's block, written
-.Ar name Ns Cm \&. Ns Ar key .
+is a key of the add-on's block, written
+.Ar name Ns Cm \&. Ns Ar key ,
+which the details then show, or one of two fields of scribe's:
+.Cm tags ,
+which the add-on gives only an
+.Cm info ,
+and
+.Cm access ,
+whose boxes the add-on that serves the restricted pages fills from its
+.Cm choices
+in place of
+.Pa site.yaml Ns 's
+levels, and whose
+.Cm info
+says who can read the page.
 .Bl -tag -width Ds
 .It Cm label
 The field's label, for a key of the add-on's block.

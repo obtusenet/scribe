@@ -73,6 +73,25 @@ with the reason in
 .Cm error ,
 as the build would give it
 .Pq Xr scribe-themes 5 .
+.It GET Pa /api/addons
+What the site's add-ons add to the page details
+.Pq Xr scribe-addons 5 , FIELDS :
+.Bd -literal -offset indent
+{"restricted": "populi",
+ "fields": [{"addon", "key", "label", "kind", "choices", "info"}]}
+.Ed
+.Pp
+.Cm restricted
+is the add-on that serves the restricted pages, empty when none does.
+The editor asks each field's
+.Cm choices
+and
+.Cm info
+of the add-on itself, on the editor's host.
+An add-on that cannot be read is
+.Dq 500 ,
+with the reason in
+.Cm error .
 .It GET Pa /api/apps
 The apps of the apps bar this session sees, in order
 .Pq Xr scribe-serve 8 , APPS :

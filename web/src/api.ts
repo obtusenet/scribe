@@ -5,6 +5,7 @@
 // by the authenticating proxy in production; the dev server proxy does the
 // same. Every call surfaces server errors as ApiError.
 
+import type { AddonsInfo, Blocks } from './addons'
 import { logoutPath, withBase } from './base'
 import type { SiteInfo } from './access'
 import type { ThemeInfo } from './pagetype'
@@ -27,6 +28,9 @@ export interface Frontmatter {
   tags?: string[]
   /** Marks for the theme, written "#name" in the Tags field. */
   flags?: string[]
+  /** The add-ons' blocks, by add-on name (scribe-addons(5)).  Absent
+   * in a save, the server keeps the page's; {} clears them. */
+  addons?: Blocks
 }
 
 export interface PageSummary {
@@ -219,6 +223,11 @@ export const api = {
   /** The site's membership levels and its subscribe page. */
   site(): Promise<SiteInfo> {
     return request<SiteInfo>('/api/site')
+  },
+
+  /** What the site's add-ons add to the page details. */
+  addons(): Promise<AddonsInfo> {
+    return request<AddonsInfo>('/api/addons')
   },
 
   /** The site's theme and its page types. */

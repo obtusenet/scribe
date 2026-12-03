@@ -60,7 +60,10 @@ type Page struct {
 // Field is what an add-on adds to the page details.
 type Field struct {
 	// Key is a field of scribe's (OwnFields) or "<add-on>.<key>".
-	Key   string `yaml:"key" json:"key"`
+	Key string `yaml:"key" json:"key"`
+	// Addon is the add-on's name, which the editor shows when it does
+	// not answer.
+	Addon string `yaml:"-" json:"addon"`
 	Label string `yaml:"label,omitempty" json:"label,omitempty"`
 	// Kind, for a key of the add-on's block: text, checks or flag.
 	Kind    string `yaml:"kind,omitempty" json:"kind,omitempty"`
@@ -68,8 +71,10 @@ type Field struct {
 	Info    string `yaml:"info,omitempty" json:"info,omitempty"`
 }
 
-// OwnFields are scribe's fields an add-on may add to.
-var OwnFields = map[string]bool{"title": true, "description": true, "tags": true, "template": true, "access": true}
+// OwnFields are scribe's fields an add-on may add to: an i button on
+// tags, and access's choices and i button.  (The page type has an i of
+// its own; title and description have none.)
+var OwnFields = map[string]bool{"tags": true, "access": true}
 
 type file struct {
 	Contract    int         `yaml:"contract"`
@@ -194,6 +199,7 @@ func loadOne(dir, name string) (Addon, error) {
 		keys[fl.Key] = true
 	}
 	for i := range a.Fields {
+		a.Fields[i].Addon = name
 		if !OwnFields[a.Fields[i].Key] && a.Fields[i].Kind == "" {
 			a.Fields[i].Kind = "text"
 		}
@@ -244,7 +250,7 @@ func checkField(a Addon, declared map[string]bool, f Field) error {
 	owner, key, ok := strings.Cut(f.Key, ".")
 	switch {
 	case !ok || owner != a.Name || !declared[key]:
-		return fmt.Errorf("a field of scribe's (title, description, tags, template, access) or %s.<a key of frontmatter>", a.Name)
+		return fmt.Errorf("a field of scribe's (tags, access) or %s.<a key of frontmatter>", a.Name)
 	case strings.TrimSpace(f.Label) == "":
 		return errors.New("label is required")
 	case f.Kind != "" && !kinds[f.Kind]:
