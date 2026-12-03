@@ -193,7 +193,9 @@ html, body {
 /* The user and sign-out, at the foot of the sidebar. */
 .sidebar-foot {
 	margin-top: auto;
-	padding: 1.2rem 0 0.4rem;
+	/* The sides as the search's, so the name and Sign out line up with
+	   the sidebar's other contents. */
+	padding: 1.2rem 0.9rem 0.6rem;
 	border-top: 0.1rem solid var(--rule);
 	color: var(--muted);
 	font-size: 1.2rem;
