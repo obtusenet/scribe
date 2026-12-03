@@ -98,7 +98,7 @@ func Load(contentDir string) (Site, error) {
 		v   any
 	}{{"access", s.OldAccess}, {"membership", s.OldMembership}, {"subscribe", s.OldSubscribe}} {
 		if k.v != nil {
-			return s, fmt.Errorf("config: site.yaml: %s: since scribe 0.31.0 a site's members are the add-on addons/populi, not site.yaml: populi init writes it, and the levels go in its membership.yaml (populi(7))", k.key)
+			return s, fmt.Errorf("config: site.yaml: %s: since scribe 0.31.0 a site's members are the add-on addons/populi, not site.yaml: populi migrate moves them there (populi(7), MOVING A SITE)", k.key)
 		}
 	}
 	s.checkVideo()

@@ -691,11 +691,12 @@ commit is in the service's log, as `api: <action> <slug>: ...`:
   scribe: it is populi, packaged on its own, with its settings in
   `/etc/populi/populi.yaml` (what `/etc/scribe/members.yaml` said) and
   its database where it was.  A site with members moves them out of
-  `site.yaml` into the members' add-on: `populi init <content>`, then
-  the levels and the rest of the `membership` section into
-  `addons/populi/membership.yaml`, the members' directory and the
-  pages' slugs into its `addon.yaml`; remove `access` and `membership`
-  from `site.yaml`, and commit (populi's `populi(7)`, MOVING A SITE).  Replace the mail to the
+  `site.yaml` into the members' add-on with `populi migrate <content>`
+  (`-n` first, to see it): the levels and the rest of the `membership`
+  section go into `addons/populi/membership.yaml`, the members'
+  directory and the pages' slugs into its `addon.yaml`, and `site.yaml`
+  loses both; it lists what is left, and commits nothing (populi's
+  `populi(7)`, MOVING A SITE).  Replace the mail to the
   members of `post-publish-notify` with the add-on's hooks,
   `populi-levels` and `populi-mail`, behind `run-parts`.  A theme of
   one's own moves `membership.html` to `templates/addons/populi.html`
