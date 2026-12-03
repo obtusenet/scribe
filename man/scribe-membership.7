@@ -10,11 +10,16 @@
 .Sh DESCRIPTION
 A scribe site can have members: readers who sign in, and who may read
 the pages written for their membership level.
+Members are an add-on
+.Pq Xr scribe-addons 5 :
+a site without the add-on's directory,
+.Pa addons/populi ,
+has none of it.
 A page for members names its levels in its own
 .Cm access
 .Pq Xr scribe-content 5 ;
-the builder writes it into a directory per level, and the web server
-decides who may open each directory.
+the builder writes it into the members' directory, and the web server
+asks the member service who may open it.
 .Pp
 Three programs share the work:
 .Bl -tag -width Ds
@@ -24,17 +29,18 @@ recovering a password.
 Members have a signet of their own, apart from the editors': scribe lets
 every account of the editors' signet use the editor.
 .It Xr scribe-members 8
-The member service: knows who is a member, at which level, and what
-they have agreed to and asked for (mail, the license), in a SQLite
-database of its own; a member is tied to their signet account by its
-email address.
+The member service: knows the levels, who is a member, at which level,
+and what they have agreed to and asked for (mail, the license), in a
+SQLite database of its own; a member is tied to their signet account by
+its email address.
 The web server asks it whether a session may open a page for members,
-and the pages ask it who is signed in.
+the pages ask it who is signed in, and the editor asks it for the
+levels.
 .It Xr scribe 1
 Builds the site, once: the public pages at its root, the pages for
 members in the members' directory, every page in the lists (a members
-page without its text, and marked), and the pages members are sent
-to.
+page without its text, and marked), and the add-on's pages, in the
+site's theme.
 .El
 .Sh SETTING UP
 In order; each step names where it is told in full.
@@ -59,21 +65,19 @@ with it,
 .Ql signet client-add scribe-members ,
 and keep the key it prints in a file only scribe's user can read.
 .It
-The license, if the site has one, written and published in the editor;
-with membership on, the build stops while it is missing.
-Scribe writes the other pages members are sent to with words of its
-own, until the site publishes its own
-.Pq Sx THE PAGES ;
-.Pa examples/membership/pages
-has one of each.
+The add-on's directory in the content repository:
+.Dl $ scribe-members init /var/www/scribe/content
+writes
+.Pa addons/populi
+.Pq Sx THE ADD-ON .
+Set the levels in its
+.Pa populi.yaml ,
+change what else the site needs, and commit it.
 .It
-The levels and the
-.Cm membership
-section in
-.Pa site.yaml
-.Pq Sx SITE.YAML ,
-with
-.Cm enabled : true .
+The license, if the site has one: written and published in the editor,
+and named in
+.Pa addon.yaml
+.Pq Sx THE PAGES .
 .It
 .Xr scribe-members 8 ,
 running as scribe's user with its own database, in a directory of its
@@ -82,7 +86,7 @@ own that only scribe's user and group may enter
 .Pa examples/membership/members.yaml
 is its configuration to start from;
 .Ql scribe-members check
-says what is wrong with it.
+says what is wrong with it, and with the add-on's files.
 .It
 The web server, from
 .Pa Caddyfile-levels ,
@@ -98,11 +102,18 @@ and
 .Pa /account/
 on the site's host.
 .It
-Mail on publish: the sample
-.Pa post-publish-notify
-hook as
+The add-on's hooks
+.Pq Sx HOOKS :
+.Pa run-parts
+as
+.Pa hooks/pre-publish
+and
 .Pa hooks/post-publish ,
-with
+and
+.Pa examples/membership/hooks/populi-levels
+and
+.Pa populi-mail
+in their directories, with
 .Ev MEMBERS_CONFIG
 when the configuration is not
 .Pa /etc/scribe/members.yaml ,
@@ -125,96 +136,105 @@ Optionally, signet's own pages in the site's name and colours, with
 .Pa examples/signet/signet-theme.sh .
 .El
 .Pp
-A theme of one's own copies the shipped themes' membership pieces
-.Pq Xr scribe-themes 5 , MEMBERSHIP ;
+A theme of one's own copies the shipped themes' members' pieces
+.Pq Sx THE TEMPLATES ;
 the shipped themes have them.
-.Sh SITE.YAML
-Two sections of
-.Pa site.yaml
-.Pq Xr scribe-content 5
-set up membership:
+.Sh THE ADD-ON
+.Ql scribe-members init
+writes:
 .Bd -literal -offset indent
-access:
+addons/populi/
+  addon.yaml        what scribe reads (scribe-addons(5))
+  populi.yaml       the levels, and the rest of the membership
+  pages/*.md        the words of the pages members are sent to
+  templates/*.html  what the themes write of members
+.Ed
+.Pp
+The directory is the site's: change any of it, and commit it.
+.Ql scribe-members init
+writes nothing over a directory that is there.
+.Ss addon.yaml
+.Bd -literal -offset indent
+contract: 1
+restricted:
+  dir: members
+pages:
+  - {role: signin, slug: signin}
+  - {role: signout, slug: signout}
+  - {role: manage, slug: account}
+  - {role: subscribe, slug: subscribe}
+  - {role: license, slug: terms}
+fields:
+  - key: access
+    choices: /membership/api/levels
+    info: /membership/api/describe/access
+  - key: tags
+    info: /membership/api/describe/tags
+data: populi.yaml
+.Ed
+.Pp
+.Xr scribe-addons 5
+describes each key; for members:
+.Bl -tag -width Ds
+.It Cm restricted: dir
+The members' directory: every page for members is written into it,
+.Pa /<dir>/<slug>.html ,
+whatever its levels, so that levels come and go without an address
+changing.
+.It Cm pages
+The pages members are sent to, by role
+.Pq Sx THE PAGES :
+.Cm signin ,
+.Cm signout ,
+.Cm manage
+(the member's own page),
+.Cm subscribe
+(where a reader without a page's level is sent), each needed, and
+.Cm license ,
+the agreement a member accepts, and accepts again each time it changes:
+without one, there is none.
+.It Cm fields
+What the editor's page details ask the member service
+.Pq Sx THE EDITOR .
+Its paths start with the service's address.
+.El
+.Ss populi.yaml
+.Bd -literal -offset indent
+levels:
   - name: basic
     label: Basic members
   - name: vip
     label: VIP
     includes: [basic]
     paid: yes
-membership:
-  enabled: true
-  dir: members
-  service: /membership
-  signet: /account
-  signin: signin
-  signout: signout
-  manage: account
-  subscribe: subscribe
-  license: terms
-  register: true
-  mail:
-    types: [page]
-  addons:
-    - name: comments
-      label: Comments
-      settings: /scholia/api/settings
+service: /membership
+signet: /account
+register: true
+mail:
+  types: [page]
+addons:
+  - name: comments
+    label: Comments
+    settings: /scholia/api/settings
 .Ed
-.Ss access
-The levels, in the order the editor offers them.
-.Cm name ,
-.Cm label ,
-.Cm dir
-and
+.Pp
+An unknown key is an error.
+The templates read it too, as
+.Va .Addons.populi .
+.Bl -tag -width Ds
+.It Cm levels
+The levels, in the order the editor offers them; at least one.
+.Cm name
+is what a page's
+.Cm access
+names: lowercase letters, digits and dashes.
+.Cm label
+is what the pages and the editor show, the name when not given.
 .Cm includes
-are described in
-.Xr scribe-content 5 .
-A member has one level, and reads the pages of every level it includes.
-.Bl -tag -width Ds
-.It Cm paid
-Whether a member pays for the level:
-.Cm yes
-or
-.Cm no ,
-the default.
-Not acted on yet: until scribe takes payments, a paid level is like any
-other.
-.El
-.Ss membership
-Needed when
-.Cm access
-declares levels: a site with levels and no
-.Cm membership
-section does not build, so that the members' pages never go anywhere
-without being meant to.
-.Bl -tag -width Ds
-.It Cm enabled
-The switch.
-.Cm true
-builds the pages for members into the members' directory.
-.Cm false ,
-or not given (with a warning), leaves them off the site altogether:
-they are built nowhere, there is no members' directory, the hooks are
-told of no levels, and the pages below are not needed.
-.It Cm dir
-The members' directory: every page for members is written into it,
-.Pa /<dir>/<slug>.html ,
-whatever its levels, so that levels come and go without an address
-changing.
-One directory name, not
-.Pa assets
-or
-.Pa tags .
-Defaults to
-.Pa members .
-A level had a directory of its own before scribe 0.28.0; its
-.Cm dir
-is now an error.
-A page may still name a level, and the editor says it is not put on the
-site.
-With
-.Cm enabled: true ,
-.Cm access
-must declare a level.
+names the levels whose pages this one gets as well: a member has one
+level, and reads the pages of every level it includes.
+.Cm paid
+says a member pays for the level; not acted on yet.
 .It Cm service
 Where the pages' script finds the member service: a path on the site's
 own host, so a member's session goes with its requests.
@@ -239,27 +259,6 @@ The same rules as
 and not the same path.
 Defaults to
 .Pa /account .
-.It Cm signin
-The page that signs a member in, or lets a new reader create an
-account.
-Defaults to
-.Cm signin .
-.It Cm signout
-The page that signs a member out.
-Defaults to
-.Cm signout .
-.It Cm manage
-The member's own page: their level, their mail, and the settings of
-add-ons such as comments.
-Defaults to
-.Cm account .
-.It Cm subscribe
-The page a reader without a page's level is sent to.
-Defaults to
-.Cm subscribe .
-.It Cm license
-The agreement a member accepts, and accepts again each time it changes.
-Not given: there is none.
 .It Cm register
 Whether readers may create their own account in the members' signet
 (its
@@ -267,12 +266,21 @@ Whether readers may create their own account in the members' signet
 .Cm true ,
 the default, or
 .Cm false .
-Scribe cannot ask signet, so it is said here: with
+The service cannot ask signet, so it is said here: with
 .Cm false
-neither the theme nor the pages' script offers to create an account,
-and the sign-in page says to ask the site's administrator for one.
+neither the theme nor the pages' script offers to create an account.
+Change the words of the sign-in page to say to ask the site's
+administrator for one.
 Becoming a member of the site, once signed in, is open to any account
 either way.
+.It Cm mail
+Which pages the members are mailed about
+.Pq Sx MAIL :
+.Cm types ,
+the page types, by their names in the theme's
+.Pa theme.yaml
+(not the labels the editor shows), whose first publish is mailed.
+Not given, or empty: nothing is mailed.
 .It Cm addons
 The add-ons whose settings a member manages on the
 .Cm manage
@@ -285,50 +293,13 @@ the section's heading, the name when not given; and
 .Cm settings ,
 where the add-on answers, a path on the site's host with the rules of
 .Cm service .
-.It Cm mail
-Which pages the members are mailed about
-.Pq Sx MAIL :
-.Cm types ,
-the page types, by their names in the theme's
-.Pa theme.yaml
-(not the labels the editor shows), whose first publish is mailed.
-Not given, or empty: nothing is mailed.
-A name the theme does not declare stops the build.
 .El
-.Pp
-.Cm signin ,
-.Cm signout ,
-.Cm manage ,
-.Cm subscribe
-and
-.Cm license
-are slugs, and each page is written at
-.Pa /<slug>.html .
-While membership is on, the build always writes the first four
-.Pq Sx THE PAGES :
-from the site's page of that slug when it has one, published, and
-with scribe's own words otherwise.
-The license has no words but the site's: its page must be published,
-and the build stops without it.
-Any of them that is a page of the site must be public: the build stops
-on one for members, and the editor refuses to publish one with a
-level, and to unpublish or delete the license page.
-A page that is renamed takes its line with it.
-One page may serve more than one of them.
-.Pp
-Before scribe 0.26.0 the subscribe page was a top-level
-.Cm subscribe
-key.
-The key is now an error that names its new place.
-In 0.26.0 the site had to have each page; from 0.27.0 scribe writes
-the ones it lacks.
 .Sh PAGES FOR MEMBERS
 A page whose
 .Cm access
 names a level is for members.
 It is written once, at
-.Pa /<dir>/<slug>.html
-.Pq Cm membership: dir ,
+.Pa /<dir>/<slug>.html ,
 and listed with every other page: on the front page, the tag pages and
 in the feed, by its title, description and picture, never its text,
 and marked as for members.
@@ -337,42 +308,47 @@ when their level does not reach it; a member reads it.
 Its first image is public, for the lists; its other files are with it
 in the members' directory.
 The sitemap leaves it out.
-.Xr scribe-content 5
-has the layout, and
-.Xr scribe-themes 5
-what a template gets
-.Pq Va .Members , .Picture , No and Cm levels .
+.Pp
+A name that is not a level makes a page nobody can read; the
+.Pa populi-levels
+hook refuses to publish it
+.Pq Sx HOOKS .
+On a site without the add-on, a page with
+.Cm access
+is refused, and stops the build.
 .Sh THE PAGES
-Sign in, sign out, the account and subscribe are scribe's own pages
-until the site writes one: a published page of the slug gives the
-title, description and text, in the site's words, and unpublishing or
-deleting it brings scribe's back.
-Scribe's words are those of
-.Pa examples/membership/pages ,
-which has one of each to start from, and a license to write.
-Scribe's pages are in no list of pages, the feed, the sitemap or the
-search index; a page of the site is listed as any other.
+Sign in, sign out, the account and subscribe are written with the
+add-on's words,
+.Pa addons/populi/pages/<slug>.md ,
+until the site publishes a page of the slug: then its title,
+description and text are the site's, and unpublishing or deleting it
+brings the add-on's back.
+The license has no words but the site's: its page must be published,
+and the editor refuses to unpublish or delete it.
+Any of them that is a page of the site must be public.
+The add-on's pages are in no list of pages, the feed, the sitemap or
+the search index; a page of the site is listed as any other.
 .Pp
 The theme's
-.Pa templates/membership.html ,
-when it has one, writes all five, whosever the words; without it, they
-are written with the theme's page template
-.Pq Xr scribe-themes 5 .
-After the text the theme puts links that work without JavaScript:
-signing in at signet, creating an account (unless
+.Pa templates/addons/populi.html
+writes all five, whosever the words
+.Pq Xr scribe-addons 5 , PAGES .
+After the text the theme puts the add-on's
+.Ql populi/box :
+links that work without JavaScript, to sign in at signet, to create an
+account (unless
 .Cm register
-is false), signing out, changing the password, becoming a member.
-The theme's
-.Pa site-members.js
-.Pq Xr scribe-themes 5
+is false), to sign out, to change the password, to become a member.
+The members' script, which the service serves at
+.Pa <service>/members.js
+and every page loads
+.Pq Sx THE TEMPLATES ,
 puts in their place what each page is for, from what the member
 service says of the reader:
 .Bl -tag -width Ds
 .It Cm signin
 Signed out: a link to sign in at signet, coming back here, and one to
-create an account (signet mails a link to finish it), or, with
-.Cm register
-false, to ask the administrator for one.
+create an account (signet mails a link to finish it).
 Signed in and not a member: the form to become one, with a name, a
 level, the license to accept, and mail on or off; then on to the page
 the reader was sent from, or the
@@ -398,8 +374,8 @@ For a member, buttons to accept or decline it as it is now.
 A page the reader was sent from comes in its
 .Ql ?referrer= ,
 and is followed only when it is an address of the site itself.
-Without JavaScript a page shows its text and the theme's links, and
-the theme says the rest needs JavaScript.
+Without JavaScript a page shows its text and the links, and says the
+rest needs JavaScript.
 When the member service does not answer, the links stay and the page
 says so.
 .Pp
@@ -477,7 +453,8 @@ anonymous, when it finds them so.
 The
 .Cm manage
 page has a section for each add-on in
-.Cm membership: addons ,
+.Pa populi.yaml Ns 's
+.Cm addons ,
 for an active member.
 The theme's script asks
 .Ql GET <settings> ,
@@ -531,38 +508,94 @@ so
 mails the stories and the features, and not the briefs.
 A member gets it when they turned mail on, their address works (it has
 not bounced), and the page is one their level can read.
-The sample
-.Pa post-publish-notify
+The
+.Pa populi-mail
 hook has
 .Xr scribe-members 8
 send it, one message to each, with a link that stops it without signing
 in, through the system's mail service or a provider
 .Pq Cm mail.provider No in Xr scribe-members 8 .
-With membership off, nobody is mailed.
-Before scribe 0.29.0 every first publish was mailed; a site that wants
-that now names its types.
 The editor's page details say whether publishing a page will mail the
 members.
+.Sh THE EDITOR
+The page details' Access boxes are the levels, as the member service
+answers them
+.Pq Pa <service>/api/levels ;
+behind the
+.Sy i
+button beside them, it says who can read the page, levels included, or
+that a level is not the site's.
+Beside the tags, it says whether the page will be mailed.
+A service that does not answer is said so there; the page can still be
+saved.
+.Sh HOOKS
+Two hooks, in
+.Pa examples/membership/hooks ,
+which the administrator copies into the site behind
+.Pa run-parts
+.Pq Xr scribe-hooks 8 :
+.Bd -literal -offset indent
+hooks/pre-publish            run-parts
+hooks/pre-publish.d/50-populi-levels
+hooks/post-publish           run-parts
+hooks/post-publish.d/50-populi-mail
+.Ed
+.Bl -tag -width Ds
+.It Pa populi-levels
+Refuses to publish a page whose
+.Cm access
+names a level the site does not have, saying so in the editor
+.Pq Ql scribe-members hook pre-publish .
+.It Pa populi-mail
+Mails the members about a page when it is first published
+.Pq Ql scribe-members mail-publish ,
+in the background.
+.El
+.Pp
+Each runs
+.Xr scribe-members 8
+from the
+.Ev PATH ,
+or where the packages put it, or
+.Ev MEMBERS_COMMAND ,
+with
+.Ev MEMBERS_CONFIG
+as its
+.Fl -config
+when set.
 .Sh THE TEMPLATES
-A template gets
-.Cm .Membership :
-the addresses of the pages above
-.Pq Cm .Signin , .Signout , .Manage , .Subscribe , .License , No as Pa /<slug>.html ,
-.Cm .Service
-and
-.Cm .Signet ,
-signet's pages
-.Pq Cm .Login , .Register , .Logout , .Account ,
-and which of the pages this is
-.Pq Cm .Page ,
-or nothing when membership is off.
-.Cm .Page.Builtin
-is true on a page whose words are scribe's.
-.Cm .Subscribe
-is the subscribe page's address as before, empty when membership is
-off.
-.Xr scribe-themes 5
-describes each.
+Every template gets
+.Va .Addons.populi ,
+the contents of
+.Pa populi.yaml ,
+on a site with the add-on; a theme asks
+.Ql {{if .Addons.populi}} .
+The add-on lends the theme three templates, from its
+.Pa templates/ ,
+which a theme writes with the
+.Ic addon
+function, and which write nothing on a site without it:
+.Bl -tag -width Ds
+.It Ql populi/head
+In the
+.Aq head
+of every page: the members' script, told where everything is.
+.It Ql populi/box
+After the text of one of the add-on's pages
+.Pq Sx THE PAGES .
+.It Ql populi/note
+On a page for members, the labels of its levels:
+.Dq For members: Basic members .
+.El
+.Pp
+The account page's address is
+.Ql {{addonurl \(dqpopuli\(dq \(dqmanage\(dq}} ,
+empty without the add-on;
+.Ql {{if .Page.Restricted}}
+asks whether a page is for members.
+A theme replaces one of the add-on's templates with its own,
+.Pa templates/addons/populi/<template>.html
+.Pq Xr scribe-addons 5 , TEMPLATES .
 .Sh THE WEB SERVER
 Scribe does not serve the site.
 The web server serves the public pages to everyone, and a page of the
@@ -595,8 +628,56 @@ Before 0.26.0 the examples asked signet for a
 claim; the member service replaces that, and the claims hook that gave
 it.
 Before 0.28.0 they had one rule per level's directory.
+.Sh MOVING A SITE
+Before scribe 0.31.0 membership was
+.Pa site.yaml Ns 's
+.Cm access
+and
+.Cm membership
+sections, which are now an error that says so.
+To move a site: run
+.Ql scribe-members init ;
+copy the levels into
+.Pa populi.yaml Ns 's
+.Cm levels ,
+and
+.Cm service ,
+.Cm signet ,
+.Cm register ,
+.Cm mail
+and
+.Cm addons
+beside them;
+.Cm dir
+becomes
+.Pa addon.yaml Ns 's
+.Cm restricted: dir ,
+and the pages' slugs its
+.Cm pages ;
+remove both sections from
+.Pa site.yaml ;
+replace the
+.Pa post-publish-notify
+hook's mail to the members with the add-on's hooks
+.Pq Sx HOOKS ;
+and commit.
+A theme of one's own moves its
+.Pa membership.html
+to
+.Pa templates/addons/populi.html
+and uses the add-on's templates
+.Pq Sx THE TEMPLATES ;
+.Va .Membership ,
+.Va .Members ,
+.Va .Subscribe ,
+.Va .Level ,
+.Va .Levels
+and the
+.Ic levels
+function are gone.
 .Sh SEE ALSO
 .Xr scribe 1 ,
+.Xr scribe-addons 5 ,
 .Xr scribe-content 5 ,
 .Xr scribe-themes 5 ,
 .Xr scribe-hooks 8 ,

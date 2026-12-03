@@ -67,6 +67,8 @@ override_dh_auto_install:
 	install -m 0644 examples/signet/scribe-roles.csv examples/signet/signet-members.yaml $(EX)/signet/
 	cd examples && find apps themes membership -type d -exec install -d $(EX)/{} \; && \
 		find apps themes membership -type f -exec install -m 0644 {} $(EX)/{} \;
+	install -m 0755 examples/membership/hooks/populi-levels \
+		examples/membership/hooks/populi-mail $(EX)/membership/hooks/
 
 # Installed, not enabled and not started: the site and the proxy come
 # first, and enabling it is the administrator's choice.

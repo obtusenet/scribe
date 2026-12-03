@@ -1,39 +1,42 @@
 Copyright (c) 2026 Obtuse Networking LLC
 SPDX-License-Identifier: MIT
 
-Example pages and configuration for membership (scribe-membership(7)).
+Examples for a site with members, the members' add-on
+(scribe-membership(7)).  The add-on's directory in the content
+repository, addons/populi, is written by
+
+  scribe-members init /var/www/scribe/content
+
+and is the site's to change and commit: its populi.yaml holds the
+levels, its addon.yaml the members' directory and the pages members
+are sent to, its pages/ the words of those pages, its templates/ what
+the themes write of members.
 
 members.yaml  scribe-members(8)'s configuration, to copy to
               /etc/scribe/members.yaml and adapt.
+
+hooks/        the add-on's hooks, to copy into the content repository
+              behind run-parts (examples/hooks/run-parts):
+                populi-levels  hooks/pre-publish.d/50-populi-levels:
+                               refuses a page for a level the site
+                               does not have
+                populi-mail    hooks/post-publish.d/50-populi-mail:
+                               mails the members about a page first
+                               published
+
+pages/license.md
+              a license to start from: the agreement a member accepts.
+              The site writes and publishes its own, and names it in
+              addon.yaml's pages as {role: license, slug: license}.
 
 smtpd-bounces.conf
               the smtpd.conf(5) lines that hand the bounces of the
               members' mail to scribe-members bounce (scribe-members(8),
               BOUNCES).
 
-pages/        the pages site.yaml's membership section names, with the
-              default slugs: signin, signout, account (manage),
-              subscribe, and license (only when membership names one).
-              Scribe writes the first four with these same words when
-              the site has no page of the slug; copy one into the
-              content repository's pages/ and publish it only to change
-              its words.  The license is always the site's: copy it,
-              write the agreement, and publish it.
-
-The theme's membership.html puts links to signet after each page's
-text, which work without JavaScript, and its site-members.js puts in
-their place what the page is for: the sign-in and sign-up form, the
-sign-out button, the member's settings, why a page did not open, and
-the answer to the license.  Without JavaScript a page shows its text
-and the links, and the theme says the rest needs JavaScript.  With
-register: false in the membership section, nothing offers to create an
-account.
-
-A site.yaml with membership on:
-
-  access:
-    - name: basic
-      label: Basic members
-  membership:
-    enabled: true
-    license: license      # leave it out for no license
+The theme's templates/addons/populi.html writes the add-on's pages,
+with links to signet after each page's text that work without
+JavaScript; the member service's script, members.js, which every page
+loads, puts in their place what the page is for: the sign-in and
+sign-up form, the sign-out button, the member's settings, why a page
+did not open, and the answer to the license.

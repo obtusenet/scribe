@@ -4,7 +4,8 @@
 # Caddy for a scribe site with members (scribe-membership(7)).
 #
 # The build writes a public page at the root of the site and a page for
-# members into /members/ (membership: dir in site.yaml), whatever its
+# members into /members/ (restricted: dir in the members'
+# add-on's addon.yaml), whatever its
 # levels.  Who may open one is asked of the member service,
 # scribe-members(8), by
 # forward_auth: its /membership/check answers 200 (yes, or no page
@@ -13,15 +14,15 @@
 # in X-Forwarded-Uri.  The site is files;
 # scribe does not serve it.
 #
-#   - 401 sends the visitor to the site's sign-in page (membership:
-#     signin in site.yaml), with the page they asked for as referrer.
-#   - 403 sends them to the subscribe page (membership: subscribe).
+#   - 401 sends the visitor to the site's sign-in page (the
+#     add-on's signin page), with the page they asked for as referrer.
+#   - 403 sends them to the subscribe page (its subscribe page).
 #   - Anything else (the member service or signet down) opens nothing.
 #   - A public page needs no session.
 #
 # The member service also answers the pages' script and the mail's
-# unsubscribe link under /membership/ (membership: service), and the
-# members' signet is under /account/ (membership: signet, its
+# unsubscribe link under /membership/ (populi.yaml's service), and the
+# members' signet is under /account/ (populi.yaml's signet, its
 # base_path).  Both are on this host: the member's cookie must reach
 # them.
 #
@@ -31,7 +32,7 @@
 #
 # Nothing here names a level: which members a page opens to is the
 # member service's to say, from the build, so levels come and go in
-# site.yaml alone.  A membership: dir other than members is changed
+# populi.yaml alone.  A restricted: dir other than members is changed
 # here too.
 #
 # Members often arrive from a link in mail.  With signet's default

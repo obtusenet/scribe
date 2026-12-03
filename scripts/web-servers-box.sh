@@ -31,7 +31,7 @@ trap 'rm -r "$stage"' EXIT
 cp examples/web-servers/Caddyfile examples/web-servers/nginx.conf \
 	examples/web-servers/httpd.conf examples/web-servers/Caddyfile-levels \
 	examples/web-servers/nginx-levels.conf examples/web-servers/httpd-levels.conf \
-	examples/hooks/post-publish-notify scripts/web-servers-check.sh "$stage/"
+	examples/membership/hooks/populi-mail scripts/web-servers-check.sh "$stage/"
 SIGNET_SRC=${SIGNET_SRC:-../signet}
 
 build() {

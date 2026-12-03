@@ -193,37 +193,13 @@ and `--config` names the file.  `scribe init` writes a
 | `output_dir` | none | Where the site is built; relative to the content repository, so `../site-out` keeps it out of git |
 | `nav` | none | The pages in the navigation, in order, by slug.  An unpublished page is left out; a slug that names no page is an error |
 | `images.sizes` | `100vw` | The `sizes` of an image that has several sizes, like `"(max-width: 760px) 100vw, 760px"` |
-| `access` | none | The membership levels, in the order the editor offers them.  A page for a level is written into the members' directory (`membership.dir`), and the member service decides, page by page, who may open it.  None: every page is public |
-| `access[].name` | none, required | What a page names: lowercase letters, digits and dashes |
-| `access[].label` | the name | What the editor shows |
-| `access[].includes` | none | The levels whose pages this level gets as well, followed through: `vip` including `advanced` including `basic` gets the `basic` pages too |
-| `access[].paid` | `no` | Whether a member pays for the level.  Not acted on yet |
-| `membership` | none | Needed when `access` declares levels (`scribe-membership(7)`) |
-| `membership.enabled` | off | `true` builds the pages for members; `false`, or not given, builds them nowhere |
-| `membership.dir` | `members` | The directory every page for members is written into, whatever its levels; not `tags` or `assets`, and not a name the theme's or the site's `static/` uses |
-| `membership.service` | `/membership` | Where the pages' script finds the member service: a path on the site's host |
-| `membership.signet` | `/account` | Where the members' signet is on the site's host (its `base_path`): sign in, create an account, sign out |
-| `membership.signin` | `signin` | The page to sign in, or create an account |
-| `membership.signout` | `signout` | The page to sign out |
-| `membership.manage` | `account` | The member's own page: level, mail, add-ons' settings |
-| `membership.subscribe` | `subscribe` | The page the web server sends a reader without the level to |
-| `membership.license` | none | The agreement a member accepts; none when not given |
-| `membership.register` | `true` | Whether readers may create their own account at the members' signet; `false` and nothing offers it |
-| `membership.mail.types` | none | The page types, by name (not the editor's label), whose first publish is mailed to the members; a page with the flag `nomail` is not.  None: nothing is mailed |
-| `membership.addons` | none | Add-ons whose settings the member's page shows, a section each: `name`, `label`, `settings` (a path on the site's host) |
 | `video` | `[youtube, vimeo]` | The providers whose videos a page may show.  `[]` turns videos off |
 
-A key `site.yaml` does not have, at the top or inside a level, is
-ignored, and every build says so: `scribe build` on its standard error,
-`scribe serve` in its log, when it starts and on every build.
-
-The `membership` pages are slugs.  While membership is on, the build
-writes the sign-in, sign-out, account and subscribe pages from the
-site's page of the slug, published, or with scribe's own words when
-there is none; the license must be a published page of the site, and
-the editor refuses to unpublish or delete it.  A page of the site
-among them must be public.  Renaming one changes its line in
-`site.yaml`.
+A key `site.yaml` does not have is ignored, and every build says so:
+`scribe build` on its standard error, `scribe serve` in its log, when
+it starts and on every build.  `access` and `membership`, where a
+site's members were before 0.31.0, are an error that says where they
+went: members are an add-on now ([Members pages](#members-pages)).
 
 ### The editor under a path
 
@@ -462,8 +438,8 @@ drafts/<slug>.md` shows the same commits.
 **The slug is the file name.**  It follows the title until you type in
 the slug field yourself.  Changing it renames the page in one commit:
 the file moves, its assets move with it, the references to them in the
-body are rewritten, and `site.yaml`'s `nav` and `membership` pages
-follow.
+body are rewritten, and `site.yaml`'s `nav` and the add-ons' pages
+(their `addon.yaml`) follow.
 
 **Tags** are labels on a page, normalized like slugs (`Web Dev` becomes
 `web-dev`).  Each tag gets a page at `/tags/<tag>.html` when the theme
@@ -490,20 +466,32 @@ hand) fail the build.
 
 ### Members pages
 
-A site can keep pages for members.  `site.yaml` declares the levels
-(`access`, above), each with a directory, and a level may include
-others: `vip` including `basic` gets the `basic` pages too.  A page
-whose `access` names a level is a members page; a page without one is
-public.  In the editor, **Access** in the page details sets it.
-
-`membership` in `site.yaml` is the switch: with `enabled: true` the
-members pages are built; off, they are built nowhere, and the editor
-says so beside **Access**.  It also names the pages members are sent
-to (sign in, sign out, their account, subscribe, and an optional
-license), which are pages of the site like any other.
+A site can keep pages for members, through the members' add-on: a
+directory of the content repository, `addons/populi`, which
+`scribe-members init <content>` writes and the administrator commits
+(`scribe-addons(5)` is the contract every add-on keeps; a site without
+one has none of it).  Its `populi.yaml` declares the levels, and a
+level may include others: `vip` including `basic` gets the `basic`
+pages too.  A page whose `access` names a level is a members page; a
+page without one is public.  In the editor, **Access** in the page
+details sets it, from the levels the member service offers.
 `scribe-membership(7)` describes the whole of it, and its SETTING UP
 lists the steps; `examples/membership/members.yaml` and
 `examples/signet/signet-members.yaml` start the two configurations.
+
+| `populi.yaml` | Default | Meaning |
+|---|---|---|
+| `levels` | none, required | The levels, in the order the editor offers them: `name` (what a page names), `label`, `includes` (the levels whose pages this one gets too), `paid` (not acted on yet) |
+| `service` | `/membership` | Where the pages' script finds the member service: a path on the site's host |
+| `signet` | `/account` | Where the members' signet is on the site's host (its `base_path`) |
+| `register` | `true` | Whether readers may create their own account at the members' signet; `false` and nothing offers it |
+| `mail.types` | none | The page types, by name (not the editor's label), whose first publish is mailed to the members; a page with the flag `nomail` is not |
+| `addons` | none | Add-ons whose settings the member's page shows, a section each: `name`, `label`, `settings` (a path on the site's host) |
+
+The add-on's `addon.yaml` names the members' directory
+(`restricted: dir`, `members`) and the pages members are sent to, by
+role: sign in, sign out, their account, subscribe, and an optional
+license.
 
 **The member service**, `scribe-members(8)`, keeps the members in a
 SQLite database of its own: name, level, the license they accepted,
@@ -513,26 +501,27 @@ server's question (may this session open this page?) for Caddy and
 nginx, and serves the members' files itself for OpenBSD's httpd, which
 cannot ask (`examples/web-servers/*-levels*`).  The site's pages use its API to sign up,
 accept the license, turn mail on or off, and ask to be deleted; a
-mail's unsubscribe link needs no sign-in.  It runs as scribe's user and
-builds with `make members` (it needs cgo, for SQLite; scribe itself does
-not).  Its packages come in a later release.
+mail's unsubscribe link needs no sign-in.  It also serves the pages'
+script, and tells the editor the levels and who can read a page.  It
+runs as scribe's user and builds with `make members` (it needs cgo,
+for SQLite; scribe itself does not).
 
-**The membership pages** are scribe's own until the site publishes a
-page of the slug to give its words (the license is always the site's).
-The theme's `membership.html` writes them, with links to signet that
-work without JavaScript, and the shipped themes' `site-members.js`
-puts in their place what each is for: signing in and becoming a
-member, signing out, the member's settings and leaving, why a page did
-not open, and the license.  Scribe's pages are in no list, feed or
-sitemap.  `examples/membership/pages` has one of each to copy and
-reword, and `examples/signet/signet-theme.sh` gives signet's own pages
-the site's name and colours.
+**The members' pages** have the add-on's words
+(`addons/populi/pages/`) until the site publishes a page of the slug
+to give its own (the license is always the site's).  The theme's
+`templates/addons/populi.html` writes them, with links to signet that
+work without JavaScript, and the member service's script puts in their
+place what each is for: signing in and becoming a member, signing out,
+the member's settings and leaving, why a page did not open, and the
+license.  The add-on's pages are in no list, feed or sitemap.
+`examples/signet/signet-theme.sh` gives signet's own pages the site's
+name and colours.
 
 **Add-ons** (a comment service, say) build on the member service rather
 than keeping members of their own: signet says who the reader is,
 `scribe-members`' check says whether they may read a page, they keep
 their own tables in the member database, and each can have a section of
-settings on the member's page (`membership.addons`).
+settings on the member's page (`addons` in `populi.yaml`).
 `scribe-membership(7)`, ADD-ONS, is the contract.
 
 **The members' administration** is a panel of `scribe-members` at
@@ -545,15 +534,14 @@ claim `members: admin` (a third field `admin` in the roles file).  Set
 a browser.
 
 The build writes the site once: a public page at the root, and a page
-for members in the members' directory (`membership.dir`, `members` by
-default), whatever its levels:
+for members in the members' directory, whatever its levels:
 
 ```
 site-out/
 ├── index.html, feed.xml, tags/                every page, the members' marked
 ├── sitemap.xml                                public pages only
 ├── <slug>.html, assets/<slug>/                a public page; a members page's picture
-├── subscribe.html, signin.html, …             the membership pages, public
+├── subscribe.html, signin.html, …             the members' pages, public
 └── members/                                   the members' pages and their files,
     └── .access.json                           and each one's levels
 ```
@@ -563,7 +551,7 @@ the feed), by their title, description and picture, never their text,
 marked "Members"; a page's first image is public for that, its other
 files are not.  The sitemap leaves them out.  A reader who opens one is
 sent to sign in, or to the subscribe page; a member reads it.  Levels
-come and go in `site.yaml` without a page's address changing.
+come and go in `populi.yaml` without a page's address changing.
 
 **Who may open a page is the web server's to enforce**, asking the
 member service, since scribe does not serve the site.  The examples
@@ -575,19 +563,19 @@ goes to the subscribe page.  `scribe-members` decides from the
 `.access.json` the build writes.  `scribe-serve(8)` says what the web
 server must do.
 
-Hooks are told a page's levels and address; the search index sample
-lists the members' pages by title and description, and mail on publish
-mails the members who turned mail on and can read the page, through
-`scribe-members mail-publish`, each message with its own unsubscribe
-link ([Hooks](#hooks)).
+**The add-on's hooks**, in `examples/membership/hooks`, go behind
+`run-parts`: `populi-levels` refuses to publish a page for a level the
+site does not have, and `populi-mail` mails the members who turned mail
+on and can read the page, through `scribe-members mail-publish`, each
+message with its own unsubscribe link ([Hooks](#hooks)).
 
 **Mail** goes out on a page's first publish, only for the page types
-`membership: mail: types` names (none: nothing is mailed), and not for
-a page with the flag `#nomail`; the page details say which it is.  The
-messages are queued in the member database and sent through
-`mail.provider`: the system's `sendmail`, or Mailgun's API.  Bounces
-come back to an address of each message's own (`mail.bounces`, handed
-to `scribe-members bounce` by the mail service) or from Mailgun's event
+`mail: types` names (none: nothing is mailed), and not for a page with
+the flag `#nomail`; the page details say which it is.  The messages
+are queued in the member database and sent through `mail.provider`:
+the system's `sendmail`, or Mailgun's API.  Bounces come back to an
+address of each message's own (`mail.bounces`, handed to
+`scribe-members bounce` by the mail service) or from Mailgun's event
 log; an address that bounced, or whose member reported the mail as
 spam, is mailed no more until the member, or the administrator in the
 panel, says it works again.  The panel's Mail section shows what was
@@ -617,11 +605,11 @@ The theme describes each **Page type**; the `i` beside the menu shows
 the chosen type's description.  A page type the theme does not have is
 said under the menu, in red.
 
-On a site whose `site.yaml` declares membership levels, **Access** has a
-box per level.  None ticked is a public page.  A ticked level reaches the
-levels that include it too, and the `i` beside the boxes says who can
-read the page.  Publishing refuses a level the site does not have, and
-says so under the boxes, in red.
+On a site with the members' add-on, **Access** has a box per level,
+from the member service.  None ticked is a public page.  A ticked level
+reaches the levels that include it too, and the `i` beside the boxes
+says who can read the page; a level the site does not have is said
+under the boxes, in red, and the add-on's hook refuses to publish it.
 
 ### Search and the page list
 
@@ -733,15 +721,13 @@ and `run-parts` to run several for one event.  Nothing installs a hook
 into a site: that is the administrator's choice.  `scribe-hooks(8)` is
 the contract.
 
-On a site with membership levels a hook is told a page's levels, the
-levels it reaches and its address (`SCRIBE_ACCESS`, `SCRIBE_REACH`,
-`SCRIBE_URL`), and `post-build` the levels (`SCRIBE_LEVELS`); every hook
-is told whether membership is on (`SCRIBE_MEMBERSHIP`) and the members'
-directory (`SCRIBE_MEMBERS`).  The search index sample lists the
-members' pages by title and description, Pagefind indexes the public
-pages only,
-and mail on publish, with membership on, mails the members through
-`scribe-members mail-publish`, and with it off mails nobody.
+On a site with members a hook is told a page's levels and its address
+(`SCRIBE_ACCESS`, `SCRIBE_URL`), and every hook the members' directory
+(`SCRIBE_RESTRICTED`).  The search index sample lists the members'
+pages by title and description, and Pagefind indexes the public pages
+only.  The members' add-on brings its own hooks, to check a page's
+levels before it is published and to mail the members after
+(`scribe-membership(7)`, HOOKS).
 
 ## The content repository
 
@@ -792,6 +778,22 @@ commit is in the service's log, as `api: <action> <slug>: ...`:
 
 ## Upgrading
 
+- **To 0.31.0 (add-ons):** a site without members has nothing to
+  change.  A site with members moves them out of `site.yaml` into the
+  members' add-on: `scribe-members init <content>`, then the levels and
+  the rest of the `membership` section into `addons/populi/populi.yaml`,
+  the members' directory and the pages' slugs into its `addon.yaml`;
+  remove `access` and `membership` from `site.yaml`, and commit
+  (`scribe-membership(7)`, MOVING A SITE).  Replace the mail to the
+  members of `post-publish-notify` with the add-on's hooks,
+  `populi-levels` and `populi-mail`, behind `run-parts`.  A theme of
+  one's own moves `membership.html` to `templates/addons/populi.html`
+  and writes the add-on's templates (`addon "populi/head"`, `"populi/box"`,
+  `"populi/note"`, `addonurl "populi" "manage"`) in place of
+  `.Membership`, `.Members`, `.Subscribe` and `levels`; its copy of
+  `site-members.js` can go, since the member service serves it.  Hooks
+  are told `SCRIBE_RESTRICTED` in place of `SCRIBE_MEMBERS`, and no
+  more `SCRIBE_REACH`, `SCRIBE_LEVELS` or `SCRIBE_MEMBERSHIP`.
 - **To 0.30.0 (the apps bar):** nothing to change.  The editor shows a
   bar of icons for the apps in `/etc/scribe/apps.d` (scribe.yaml
   `apps:`), one file per app; with no directory there is no bar.  Copy
@@ -939,7 +941,8 @@ man scribe             # the commands
 man scribe-serve       # the server, its configuration and the proxy
 man scribe-content     # the content repository and site.yaml
 man scribe-themes      # themes: how a site looks, and how to make one
-man scribe-membership  # members: the levels, membership and the web server
+man scribe-membership  # members: the add-on, its levels and the web server
+man scribe-addons      # add-ons: what one brings to a site
 man scribe-members     # the member service
 man scribe-api         # the HTTP API
 man scribe-hooks       # the hook contract

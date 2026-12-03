@@ -230,11 +230,11 @@ editor shares the site's host.
 
 ## Members pages
 
-A site can declare membership levels, and a page can name the levels
-that may read it.  The build writes such a page once, into one
-members' directory, and the web server guards the directory by asking
-the member service, page by page, whether the session's level reaches
-it.
+A site with the members' add-on (`addons/populi`, see Add-ons) has
+membership levels, and a page can name the levels that may read it.
+The build writes such a page once, into the add-on's restricted
+directory, and the web server guards the directory by asking the
+member service, page by page, whether the session's level reaches it.
 
 - **One site, not a copy per level.**  Until 0.28.0 a page was copied
   into a directory per level that could read it, so that the web
@@ -245,7 +245,7 @@ it.
   `/members/` whatever their levels, and every list shows them, marked,
   without their text (as Ghost did for the site this was made for).
   The address of a page no longer depends on the levels, so levels
-  come and go in `site.yaml` alone.
+  come and go in the add-on's `populi.yaml` alone.
 - **The build says, the member service decides.**  The build writes
   `/members/.access.json`, each page's levels, swapped in with the
   site, so the member service decides from the site being served, not
@@ -263,18 +263,18 @@ it.
 - **A redirect to the subscribe page.**  A reader without the level is
   sent to a page the site publishes, which can say how to join.  The
   web server sends it, since only it knows the answer.
-- **One switch, `membership: enabled`.**  A site with levels says
-  whether they are in use; off, the members pages are built nowhere
-  rather than anywhere by default, so turning members off can never put
-  their pages on the public site.  A site with levels and no
-  `membership` section does not build: the choice is written down.
-- **The pages members are sent to are built in, and the site's words
-  win** (sign in, sign out, their account, subscribe).  Until 0.27.0
-  the site had to write each; a site that does not care what they say
-  should not have to.  A published page of the slug gives the words;
-  the license alone has none of scribe's, since its words are the
-  agreement.  The theme writes them with links that work without
-  JavaScript.
+- **The add-on's directory is the switch.**  Until 0.31.0 it was
+  `site.yaml`'s `membership: enabled`.  A page with `access` on a site
+  without the add-on is refused and stops the build, rather than going
+  anywhere by default, so removing members can never put their pages on
+  the public site.
+- **The pages members are sent to have the add-on's words, and the
+  site's win** (sign in, sign out, their account, subscribe).  Until
+  0.27.0 the site had to write each; a site that does not care what
+  they say should not have to.  A published page of the slug gives the
+  words; the license alone has none of the add-on's, since its words
+  are the agreement.  The theme writes them with links that work
+  without JavaScript.
 - **A member service apart from the editor.**  Members are kept by
   `scribe-members`, its own program and process, so the editor's server
   never answers a member and a member's account can never reach it.
@@ -299,18 +299,19 @@ it.
 - **The feed lists the members' pages, the sitemap does not.**  A feed
   reader cannot sign in, but its reader can, from the link; a crawler
   would only be sent to sign in.
-- **Facts, not policy, for add-ons.**  Hooks are told the levels a page
-  reaches and its addresses; what to do with them (mail, search, a
-  comment engine's rules) is the hook's or the add-on's.
+- **Facts, not policy, for add-ons.**  Hooks are told a page's
+  `access` and its address; what the names mean (who can read it, who
+  is mailed) is the members' add-on's, and its own hooks act on them.
 
 ### Mail to the members
 
 - **Opt-in by page type.**  Mail goes out on a first publish only for
-  the types `membership: mail: types` names, and not for a page with
+  the types `populi.yaml`'s `mail: types` names, and not for a page with
   `#nomail`.  Until 0.29.0 every first publish was mailed; a site that
   turns membership on should not start mailing its static pages.  A
-  type is named as `theme.yaml` has it, and a name the theme lacks stops
-  the build, since a label in its place would mail nothing silently.
+  type is named as `theme.yaml` has it (until 0.31.0 the build refused
+  a name the theme lacked; the build no longer reads the add-on's
+  settings, and the editor's i beside the tags says what is mailed).
 - **Providers compiled in, chosen in `members.yaml`.**  Go's plugin
   package is not on OpenBSD and is fragile elsewhere; a provider is one
   file implementing an interface and registering itself, so adding one
@@ -371,6 +372,12 @@ no one has thought of yet are add-ons (`scribe-addons(5)`).
   (`.Addons.<name>`), so one theme serves sites with and without it.
   "Has" means the content repository has it: a build runs anywhere and
   asks no server.
+- **Said once.**  The members' directory and the pages' slugs are in
+  `addon.yaml`, where scribe reads them; the member service reads the
+  same file rather than repeating them, and a theme links an add-on's
+  page by its role (`addonurl "populi" "manage"`), not its slug.  The
+  members' script is the member service's to serve, not a copy in
+  every theme.
 - **Hooks before new machinery.**  A check before a publish, mail after
   it: the hooks already do that, so an add-on uses them rather than
   scribe calling it.

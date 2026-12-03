@@ -127,9 +127,8 @@ func noAddon(string, any) (template.HTML, error) { return "", nil }
 
 // addonPages answers, for each page the site's add-ons supply, whether
 // the site has published it (the site's words; it must be public) or
-// not (the add-on's words, from its pages/<slug>.md).  taken are the
-// slugs site.yaml membership has its pages at.
-func addonPages(set *addons.Set, contentDir string, bySlug map[string]page.Page, taken map[string]bool) ([]addonPage, error) {
+// not (the add-on's words, from its pages/<slug>.md).
+func addonPages(set *addons.Set, contentDir string, bySlug map[string]page.Page) ([]addonPage, error) {
 	var out []addonPage
 	if set == nil {
 		return nil, nil
@@ -137,9 +136,6 @@ func addonPages(set *addons.Set, contentDir string, bySlug map[string]page.Page,
 	for i := range set.List {
 		a := &set.List[i]
 		for _, ap := range a.Pages {
-			if taken[ap.Slug] {
-				return nil, fmt.Errorf("build: %s is a page of addons/%s and of site.yaml membership", ap.Slug, a.Name)
-			}
 			p, ok := bySlug[ap.Slug]
 			if ok && p.Frontmatter.Published {
 				if p.Frontmatter.Access != nil {
@@ -183,3 +179,26 @@ func (b *builder) addonPageOf(slug string) (*AddonView, string) {
 	}
 	return nil, ""
 }
+
+// addonURLFunc is the addonurl function of the templates: {{addonurl
+// "populi" "manage"}} is the address of the page an add-on supplies for
+// that role, "" when the site has no such add-on or it no such page, so
+// a theme links to it only on a site that has it.  An add-on's pages are
+// public: /<slug>.html.
+func addonURLFunc(set *addons.Set) func(string, string) string {
+	return func(name, role string) string {
+		a := set.Get(name)
+		if a == nil {
+			return ""
+		}
+		for _, p := range a.Pages {
+			if p.Role == role {
+				return "/" + p.Slug + ".html"
+			}
+		}
+		return ""
+	}
+}
+
+// noAddonURL stands for addonURLFunc while the templates are parsed.
+func noAddonURL(string, string) string { return "" }

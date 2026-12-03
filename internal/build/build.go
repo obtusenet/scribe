@@ -58,20 +58,14 @@ type PageView struct {
 	// Content is the page's text as HTML.  Empty for a members page in
 	// a list, the feed or a tag page: its text is only on its own page.
 	Content template.HTML
-	// Members is true for a page with access: for members only.
-	Members bool
-	// Restricted is the same (scribe-addons(5)): the page's text is
-	// only in the restricted directory.
+	// Restricted is true for a page with access (scribe-addons(5)):
+	// its text is only in the restricted directory.
 	Restricted bool
 	// Picture is the public address of the page's first image, "" when
 	// it has none; PictureSrcset its sizes, as an img srcset
 	// (picture.go).  A members page's picture is public too.
 	Picture       string
 	PictureSrcset string
-	// Builtin is true for a membership page the site has no page for:
-	// the title, description and Content are scribe's own words
-	// (scribe-membership(7), THE PAGES).
-	Builtin bool
 }
 
 // pageURL is the url function of the templates: a page's address as
@@ -102,10 +96,6 @@ func pickFlag(pages []PageView, name string, want bool) []PageView {
 
 // rootTagURL is the tagurl function of the templates.
 func rootTagURL(tag string) string { return "/tags/" + tag + ".html" }
-
-// noLevels is the levels function until the site gives its own
-// (templatesFor).
-func noLevels(PageView) []string { return nil }
 
 // tmplExec abstracts html/template and text/template execution.
 type tmplExec interface {
@@ -139,24 +129,17 @@ func Run(contentDir, outDir string) error {
 		return err
 	}
 
-	// The site's add-ons (scribe-addons(5)).  One that serves the
-	// restricted pages takes the place of site.yaml membership, which
-	// cannot be on beside it: two answers to where a page's text goes.
+	// The site's add-ons (scribe-addons(5)); the one that serves the
+	// restricted pages, if any.
 	siteAddons, err := addons.Load(contentDir)
 	if err != nil {
 		return fmt.Errorf("build: %w", err)
 	}
 	restricted := siteAddons.Restricted()
-	if restricted != nil && site.MembershipOn() {
-		return fmt.Errorf("build: addons/%s serves the restricted pages, and site.yaml membership is on: one of the two", restricted.Name)
-	}
 
 	th, err := theme.Load(contentDir, site.Theme)
 	if err != nil {
 		return fmt.Errorf("build: %w", err)
-	}
-	if err := checkMailTypes(site, th); err != nil {
-		return err
 	}
 
 	pages, err := loadPages(contentDir)
@@ -166,21 +149,17 @@ func Run(contentDir, outDir string) error {
 	if err := checkIDs(pages); err != nil {
 		return err
 	}
-	// A page for a level the site does not have stops the build: built
-	// anyway, it would be public, or nowhere.  With an add-on serving
-	// the restricted pages the names are the add-on's, and only their
-	// shape is scribe's (page.Parse has checked it).  A block of an
-	// add-on the site has not, or a key it does not declare, stops it
-	// too.
+	// A page with access on a site with no add-on to serve it stops the
+	// build: built anyway, it would be public, or nowhere.  The names
+	// are the add-on's, and only their shape is scribe's (page.Parse
+	// has checked it).  A block of an add-on the site has not, or a key
+	// it does not declare, stops it too.
 	for _, p := range pages {
 		if err := siteAddons.CheckBlocks(p.Frontmatter); err != nil {
 			return fmt.Errorf("build: pages/%s.md: %w", p.Slug, err)
 		}
-		if restricted != nil {
-			continue
-		}
-		if err := site.CheckAccess(p.Frontmatter.Access); err != nil {
-			return fmt.Errorf("build: pages/%s.md: %w", p.Slug, err)
+		if restricted == nil && p.Frontmatter.Access != nil {
+			return fmt.Errorf("build: pages/%s.md: %w", p.Slug, addons.ErrNoRestricted)
 		}
 	}
 	bySlug := map[string]page.Page{}
@@ -202,52 +181,12 @@ func Run(contentDir, outDir string) error {
 			return fmt.Errorf("build: nav slug %q has no page", slug)
 		}
 	}
-	// The pages membership names are where the web server and the
-	// member service send readers, some of them not signed in: each is
-	// written, for everyone.  A published page of the slug gives the
-	// words; without one, scribe's own are used, except for the license,
-	// whose words are the agreement.
-	var builtin []config.MemberPage
-	written := map[string]bool{}
-	for _, mp := range site.MemberPages() {
-		p, ok := bySlug[mp.Slug]
-		published := ok && p.Frontmatter.Published
-		switch {
-		case published && p.Frontmatter.Access != nil:
-			return fmt.Errorf("build: pages/%s.md is the %s page (site.yaml membership), so it must be public: remove its access", p.Slug, mp.Role)
-		case published:
-		case !mp.CanBeBuiltin() && !ok:
-			return fmt.Errorf("build: site.yaml membership: %s names %q, which has no page: write it, or name another (scribe-membership(7))", mp.Role, mp.Slug)
-		case !mp.CanBeBuiltin():
-			return fmt.Errorf("build: pages/%s.md is the %s page (site.yaml membership), so it must be published", p.Slug, mp.Role)
-		case !written[mp.Slug]:
-			// One page may be named twice (one page to sign in and
-			// out): written once, as the first role.
-			mp.Builtin = true
-			builtin = append(builtin, mp)
-		}
-		written[mp.Slug] = true
-	}
-	// The pages the add-ons supply (scribe-addons(5), PAGES), written
-	// for everyone like those of membership.
-	fromAddons, err := addonPages(siteAddons, contentDir, bySlug, written)
+	// The pages the add-ons supply (scribe-addons(5), PAGES): where
+	// the web server and the add-on send readers, some of them not
+	// signed in, so each is written, for everyone.
+	fromAddons, err := addonPages(siteAddons, contentDir, bySlug)
 	if err != nil {
 		return err
-	}
-	// Membership off: the pages for members are not built at all, and
-	// the site has no levels to write.
-	if !site.MembershipOn() && restricted == nil {
-		public := live[:0:0]
-		for _, p := range live {
-			if p.Frontmatter.Access == nil {
-				public = append(public, p)
-			}
-		}
-		if n := len(live) - len(public); n > 0 {
-			Warn("scribe: build: membership is off (site.yaml membership: enabled), so %d page(s) for members are not built", n)
-		}
-		live = public
-		site.Access = nil
 	}
 
 	tplHTML, err := loadHTMLTemplates(th.Templates())
@@ -279,12 +218,13 @@ func Run(contentDir, outDir string) error {
 	if st, err := os.Stat(outDir); err == nil && st.IsDir() {
 		cp.live = outDir
 	}
-	b := &builder{site: site, th: th, contentDir: contentDir, tmp: tmp, live: live, bySlug: bySlug, cp: cp, builtin: builtin,
+	b := &builder{site: site, th: th, contentDir: contentDir, tmp: tmp, live: live, bySlug: bySlug, cp: cp,
 		addons: siteAddons, fromAddons: fromAddons}
-	v := newView(site, live)
+	dir := ""
 	if restricted != nil {
-		v = newRestrictedView(restricted.Restricted.Dir, live)
+		dir = restricted.Restricted.Dir
 	}
+	v := newView(dir, live)
 	public, err := b.tree(v, tplHTML)
 	if err != nil {
 		return err
@@ -322,26 +262,6 @@ func Run(contentDir, outDir string) error {
 	}
 
 	return swap(outDir, tmp)
-}
-
-// checkMailTypes refuses a page type in membership: mail: types that
-// the theme does not declare: a type's name, not its label, is what is
-// written there, and a wrong one would mail nothing without a word.
-func checkMailTypes(site config.Site, th *theme.Theme) error {
-	if site.Membership == nil || site.Membership.Mail == nil {
-		return nil
-	}
-	for _, t := range site.Membership.Mail.Types {
-		if th.HasType(t) {
-			continue
-		}
-		names := make([]string, len(th.Types))
-		for i, ty := range th.Types {
-			names[i] = ty.Name
-		}
-		return fmt.Errorf("build: site.yaml membership: mail: types: %q is not a page type of the theme %s (%s); the names, not the labels the editor shows", t, th.Dir, strings.Join(names, ", "))
-	}
-	return nil
 }
 
 // checkIDs refuses two live pages with one ID: an add-on keyed on it
@@ -416,7 +336,7 @@ func cdata(v any) string {
 
 func loadHTMLTemplates(dir string) (*template.Template, error) {
 	t := template.New("").Funcs(template.FuncMap{"date": fmtDate, "url": pageURL, "tagurl": rootTagURL,
-		"withflag": withFlag, "withoutflag": withoutFlag, "levels": noLevels, "addon": noAddon})
+		"withflag": withFlag, "withoutflag": withoutFlag, "addon": noAddon, "addonurl": noAddonURL})
 	pat := filepath.Join(dir, "*.html")
 	matches, err := filepath.Glob(pat)
 	if err != nil {

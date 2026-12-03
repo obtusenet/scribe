@@ -17,10 +17,10 @@
 //   - the colour scheme toggle does not switch, or is not remembered;
 //   - with JavaScript off, the page is empty or the toggle shows, or a
 //     membership page lacks the theme's links to signet and the site;
-//   - on a site with levels, a membership page is not filled, or does not
-//     send the member service what it should (the service is stubbed);
-//     sign in, sign out and subscribe are scribe's own pages there, the
-//     account and the license the examples'.
+//   - on a site with the members' add-on, one of its pages is not
+//     filled, or does not send the member service what it should (the
+//     service is stubbed; its script is served as the service would);
+//     the pages have the add-on's words, the license the example's.
 //
 // SHOTS, when given, receives a screenshot of each page at each width
 // and scheme, to be looked at.
@@ -49,12 +49,15 @@ const { chromium } = playwright.default ?? playwright
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript',
   '.png': 'image/png', '.xml': 'application/xml', '.json': 'application/json', '.svg': 'image/svg+xml' }
 
+const MEMBERS_JS = new URL('../internal/members/static/members.js', import.meta.url).pathname
+
 function serve(root) {
   const server = http.createServer((req, res) => {
     let p = decodeURIComponent(new URL(req.url, 'http://x').pathname)
     if (p.endsWith('/')) p += 'index.html'
-    const file = path.join(root, path.normalize(p))
-    if (!file.startsWith(root) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+    // The members' script is the member service's, not the site's.
+    const file = p === '/membership/members.js' ? MEMBERS_JS : path.join(root, path.normalize(p))
+    if ((file !== MEMBERS_JS && !file.startsWith(root)) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
       res.writeHead(404).end('not found')
       return
     }
@@ -67,7 +70,7 @@ function serve(root) {
 const WIDTHS = [[360, 740], [768, 1024], [1280, 900]]
 
 // The member service, stubbed, for the membership pages of a site with
-// levels (site-members.js): each page is shown in the state it is most
+// the members' add-on (its members.js): each page is shown in the state it is most
 // for, unless state() says another.  Changes are recorded in posts and
 // answered as the service would.
 const LEVELS = [{ name: 'basic', label: 'Basic members', paid: false }, { name: 'vip', label: 'VIP', paid: true }]
@@ -454,10 +457,10 @@ for (const theme of fs.readdirSync(sites).sort()) {
   // shows.  The membership pages give the theme's links, which work, and
   // say that the rest needs JavaScript.
   const NOSCRIPT_LINKS = {
-    'signin.html': { 'Sign in': '/account/login?referrer=%2Fsignin.html', 'Create an account': '/account/register' },
+    'signin.html': { 'Sign in': '/account/login?referrer=%2fsignin.html', 'Create an account': '/account/register' },
     'signout.html': { 'Sign out': '/account/logout' },
-    'account.html': { 'Sign in': '/account/login?referrer=%2Fsignin.html', 'Change your password': '/account/account', 'Sign out': '/signout.html' },
-    'subscribe.html': { 'Sign in': '/account/login?referrer=%2Fsignin.html', 'Become a member': '/signin.html' },
+    'account.html': { 'Sign in': '/account/login?referrer=%2fsignin.html', 'Change your password': '/account/account', 'Sign out': '/signout.html' },
+    'subscribe.html': { 'Sign in': '/account/login?referrer=%2fsignin.html', 'Become a member': '/signin.html' },
   }
   {
     const ctx = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 360, height: 740 } })

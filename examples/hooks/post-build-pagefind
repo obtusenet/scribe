@@ -19,7 +19,7 @@
 # Pagefind has no OpenBSD build; this is for a host that has one.
 # PAGEFIND names the program if it is not on the PATH.
 #
-# On a site with members ($SCRIBE_MEMBERS set) only the public pages are
+# On a site with members ($SCRIBE_RESTRICTED set) only the public pages are
 # indexed: the pages at the root and the tag pages, so that no members
 # page's text is in the search.  Pagefind cannot leave a directory out,
 # so it is given the public pages by name (--glob).  The members' pages
@@ -36,7 +36,7 @@ if ! command -v "$PAGEFIND" >/dev/null 2>&1; then
 	echo "post-build-pagefind: $PAGEFIND is not installed"
 	exit 1
 fi
-if [ -n "${SCRIBE_MEMBERS:-}" ]; then
+if [ -n "${SCRIBE_RESTRICTED:-}" ]; then
 	"$PAGEFIND" --site "$out" --glob '{*.html,tags/*.html}'
 else
 	"$PAGEFIND" --site "$out"

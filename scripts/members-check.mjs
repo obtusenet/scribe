@@ -67,7 +67,10 @@ function signet(cookie, claims) {
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'members-check-'))
 const write = (p, s, mode) => { fs.mkdirSync(path.dirname(path.join(dir, p)), { recursive: true }); fs.writeFileSync(path.join(dir, p), s, { mode }) }
-write('content/site.yaml', 'title: Harbour Notes\nbase_url: http://127.0.0.1\naccess:\n  - name: basic\n    label: Basic members\n  - name: vip\n    label: VIP\n    includes: [basic]\n    paid: yes\nmembership:\n  enabled: true\n  mail:\n    types: [page]\n')
+write('content/site.yaml', 'title: Harbour Notes\nbase_url: http://127.0.0.1\n')
+// The members' add-on (scribe-members init writes one like it).
+write('content/addons/populi/addon.yaml', 'contract: 1\nrestricted: {dir: members}\npages:\n  - {role: signin, slug: signin}\n  - {role: signout, slug: signout}\n  - {role: manage, slug: account}\n  - {role: subscribe, slug: subscribe}\ndata: populi.yaml\n')
+write('content/addons/populi/populi.yaml', 'levels:\n  - name: basic\n    label: Basic members\n  - name: vip\n    label: VIP\n    includes: [basic]\n    paid: yes\nmail:\n  types: [page]\n')
 // A post to mail, and a sendmail that keeps the envelope sender it is
 // given (bounce+<token>@...), so a bounce can be handed back to it.
 write('content/pages/gold.md', '---\ntitle: Gold\npublished: true\naccess: [basic]\n---\n\nThe gold.\n')
@@ -124,7 +127,7 @@ const run = (args, env, input) => new Promise((resolve) => {
   p.stdin.end(input || '')
 })
 const cfg = ['--config', path.join(dir, 'members.yaml')]
-const pub = await run(['mail-publish', ...cfg], { SCRIBE_SLUG: 'gold', SCRIBE_TITLE: 'Gold', SCRIBE_REACH: 'basic vip', SCRIBE_URL: 'http://127.0.0.1/members/gold.html' })
+const pub = await run(['mail-publish', ...cfg], { SCRIBE_SLUG: 'gold', SCRIBE_TITLE: 'Gold', SCRIBE_URL: 'http://127.0.0.1/members/gold.html' })
 want(pub.code === 0 && /queued 1, sent 1/.test(pub.out), 'mail-publish mails Gold to Ann: ' + pub.out.trim())
 const envelope = fs.readFileSync(path.join(dir, 'envelope'), 'utf8').trim()
 want(/^bounce\+[0-9a-f]{24}@harbour\.example$/.test(envelope), 'each message has its own bounce address: ' + envelope)

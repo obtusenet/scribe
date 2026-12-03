@@ -91,28 +91,35 @@ printf '# nobody yet\n' > hooks/publish-notify.list
 out=$(notify env SCRIBE_WAS=draft) || no "notify: an empty list failed"
 case $out in *"nobody to tell"*) ;; *) no "notify empty list said: $out" ;; esac
 
-# With membership: never PUBLISH_NOTIFY.  On, scribe-members mails, in
-# the background, with the page in its environment; off, nobody.
-mailed() { ls "$T" | sed -n 's/^mail\.//p' | tr '\n' ' '; }
+# ---- the members' hooks (examples/membership/hooks), with a
+# scribe-members that says how it was run.
+M=$H/../membership/hooks
 cat > "$T/bin/fake-members" <<FAKE
 #!/bin/sh
-echo "\$* \$SCRIBE_SLUG \$SCRIBE_REACH" > "$T/members.ran"
+echo "\$* \$SCRIBE_SLUG \${SCRIBE_ACCESS:-}" > "$T/members.ran"
+[ "\${SCRIBE_ACCESS:-}" != nope ] || { echo "access names nope"; exit 1; }
 FAKE
 chmod +x "$T/bin/fake-members"
-out=$(notify env SCRIBE_WAS=draft SCRIBE_MEMBERSHIP=off 2>&1) || no "notify, membership off, failed"
-[ -z "$(mailed)" ] || no "notify, membership off, mailed $(mailed)"
-case $out in *"membership is off"*) ;; *) no "notify, membership off, said: $out" ;; esac
 rm -f "$T/members.ran"
-out=$(notify env SCRIBE_WAS=draft SCRIBE_MEMBERSHIP=on SCRIBE_REACH="basic vip" \
-	MEMBERS_COMMAND="$T/bin/fake-members" MEMBERS_CONFIG=/etc/scribe/m.yaml 2>&1) || no "notify, membership on, failed"
+SCRIBE_EVENT=pre-publish MEMBERS_COMMAND="$T/bin/fake-members" sh "$M/populi-levels" || no "populi-levels: a public page refused"
+[ ! -f "$T/members.ran" ] || no "populi-levels: asked for a public page"
+SCRIBE_EVENT=pre-publish SCRIBE_ACCESS="basic vip" MEMBERS_COMMAND="$T/bin/fake-members" MEMBERS_CONFIG=/etc/scribe/m.yaml \
+	sh "$M/populi-levels" || no "populi-levels: refused basic vip"
+[ "$(cat "$T/members.ran" 2>/dev/null)" = "hook pre-publish --config /etc/scribe/m.yaml p basic vip" ] ||
+	no "populi-levels ran: $(cat "$T/members.ran" 2>/dev/null)"
+out=$(SCRIBE_EVENT=pre-publish SCRIBE_ACCESS=nope MEMBERS_COMMAND="$T/bin/fake-members" sh "$M/populi-levels") &&
+	no "populi-levels: did not refuse"
+[ "$out" = "access names nope" ] || no "populi-levels said: $out"
+rm -f "$T/members.ran"
+SCRIBE_EVENT=post-publish SCRIBE_WAS=draft SCRIBE_ACCESS=basic MEMBERS_COMMAND="$T/bin/fake-members" \
+	MEMBERS_CONFIG=/etc/scribe/m.yaml PATH=$T/bin:$PATH sh "$M/populi-mail" >/dev/null || no "populi-mail failed"
 i=0; while [ $i -lt 20 ] && [ ! -f "$T/members.ran" ]; do sleep 0.1; i=$((i+1)); done
-[ "$(cat "$T/members.ran" 2>/dev/null)" = "mail-publish --config /etc/scribe/m.yaml p basic vip" ] ||
-	no "notify, membership on, ran: $(cat "$T/members.ran" 2>/dev/null)"
-[ -z "$(mailed)" ] || no "notify, membership on, mailed the list too: $(mailed)"
+[ "$(cat "$T/members.ran" 2>/dev/null)" = "mail-publish --config /etc/scribe/m.yaml p basic" ] ||
+	no "populi-mail ran: $(cat "$T/members.ran" 2>/dev/null)"
 rm -f "$T/members.ran"
-notify env SCRIBE_WAS=published SCRIBE_MEMBERSHIP=on MEMBERS_COMMAND="$T/bin/fake-members" >/dev/null
+SCRIBE_EVENT=post-publish SCRIBE_WAS=published MEMBERS_COMMAND="$T/bin/fake-members" PATH=$T/bin:$PATH sh "$M/populi-mail" >/dev/null
 sleep 0.3
-[ ! -f "$T/members.ran" ] || no "notify, membership on, mailed a republish"
+[ ! -f "$T/members.ran" ] || no "populi-mail mailed a republish"
 
 # ---- post-build-search-index
 printf -- '---\ntitle: "Live \\"one\\""\npublished: true\n---\nSome *text*.\n' > pages/live.md
@@ -133,7 +140,7 @@ printf -- '---\ntitle: Gold\npublished: true\ndescription: "For the \\"gold\\" f
 printf -- '---\ntitle: Club\npublished: true\naccess: [basic]\n---\nsecret club\n' > pages/club.md
 mkdir -p "$T/out/members"
 : > "$T/out/members/club.html"; : > "$T/out/members/gold.html"
-SCRIBE_MEMBERS=members SCRIBE_EVENT=post-build sh "$H/post-build-search-index" >/dev/null || no "search index with members failed"
+SCRIBE_RESTRICTED=members SCRIBE_EVENT=post-build sh "$H/post-build-search-index" >/dev/null || no "search index with members failed"
 idx=$(cat "$T/out/search-index.json" 2>/dev/null)
 case $idx in
 '[{"url":"/members/club.html","title":"Club","text":"","members":true},{"url":"/members/gold.html","title":"Gold","text":"For the \"gold\" few","members":true},{"url":"/live.html","title":"Live \"one\"","text":"Some text ."},{"url":"/quote.html","title":"It'"'"'s","text":"x"}]') ;;
@@ -147,7 +154,7 @@ rm -f pages/gold.md pages/club.md
 printf '#!/bin/sh\necho "$@" > %s/pagefind.args\n' "$T" > "$T/bin/pagefind"; chmod +x "$T/bin/pagefind"
 PATH=$T/bin:$PATH SCRIBE_EVENT=post-build sh "$H/post-build-pagefind" || no "pagefind failed"
 [ "$(cat "$T/pagefind.args")" = "--site $T/out" ] || no "pagefind args: $(cat "$T/pagefind.args")"
-PATH=$T/bin:$PATH SCRIBE_MEMBERS=members SCRIBE_EVENT=post-build sh "$H/post-build-pagefind" || no "pagefind with members failed"
+PATH=$T/bin:$PATH SCRIBE_RESTRICTED=members SCRIBE_EVENT=post-build sh "$H/post-build-pagefind" || no "pagefind with members failed"
 [ "$(cat "$T/pagefind.args")" = "--site $T/out --glob {*.html,tags/*.html}" ] || no "pagefind with levels args: $(cat "$T/pagefind.args")"
 PAGEFIND=/nonexistent/pagefind SCRIBE_EVENT=post-build sh "$H/post-build-pagefind" >/dev/null && no "pagefind missing did not fail"
 

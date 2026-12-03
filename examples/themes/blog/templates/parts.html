@@ -11,26 +11,8 @@
 <script src="/blog.js" defer></script>
 <script src="/site-search.js" defer></script>
 <script src="/site-video.js" defer></script>
-{{- template "membership-script" .}}{{end}}
+{{- addon "populi/head" .}}{{end}}
 
-{{/* With membership on, the script that fills the membership pages,
-     told where everything is (scribe-membership(7)). */}}
-{{define "membership-script"}}{{with .Membership}}
-<script src="/site-members.js" defer data-service="{{.Service}}" data-signet="{{.Signet}}" data-signin="{{.Signin}}" data-signout="{{.Signout}}" data-manage="{{.Manage}}" data-subscribe="{{.Subscribe}}" data-license="{{.License}}" data-register="{{.Register}}"></script>{{end}}{{end}}
-
-{{/* Where the membership pages' script writes, after the page's text,
-     on a membership page only.  Its links work without JavaScript; the
-     script puts in their place what the reader can do (signed in or
-     not, a member or not).  The license page has no links: answering
-     it needs the script. */}}
-{{define "membership-box"}}{{with .Membership}}{{if .Page}}<div class="membership" id="membership"{{if eq .Page "license"}} hidden{{end}}>
-{{- if eq .Page "signin"}}<p class="membership-actions"><a href="{{.Login}}">Sign in</a>{{with .Register}} <a href="{{.}}">Create an account</a>{{end}}</p>
-{{- else if eq .Page "signout"}}<p class="membership-actions"><a href="{{.Logout}}">Sign out</a></p>
-{{- else if eq .Page "manage"}}<p class="membership-actions"><a href="{{.Login}}">Sign in</a> <a href="{{.Account}}">Change your password</a> <a href="{{.Signout}}">Sign out</a></p>
-{{- else if eq .Page "subscribe"}}<p class="membership-actions"><a href="{{.Login}}">Sign in</a> <a href="{{.Signin}}">Become a member</a></p>
-{{- end}}</div>
-<noscript><p class="membership-noscript">The rest of this page needs JavaScript.</p></noscript>
-{{end}}{{end}}{{end}}
 
 {{/* A page's name: its title, or its slug when it has none. */}}
 {{define "name"}}{{if .Title}}{{.Title}}{{else}}{{.Slug}}{{end}}{{end}}
@@ -41,18 +23,19 @@
 
 {{/* A page for members, in a list: marked, so a reader knows it opens
      to members only.  Its title, description and picture are public. */}}
-{{define "members-mark"}}{{if .Members}} <span class="members-mark">Members</span>{{end}}{{end}}
+{{define "members-mark"}}{{if .Restricted}} <span class="members-mark">Members</span>{{end}}{{end}}
 
-{{/* On a page for members: the levels it is for. */}}
-{{define "members-note"}}{{if .Page.Members}}<p class="members-note">For members{{with levels .Page}}: {{range $i, $l := .}}{{if $i}}, {{end}}{{$l}}{{end}}{{end}}</p>{{end}}{{end}}
+{{/* On a page for members: who it is for.  The members' add-on names
+     its levels (populi/note); on a site without it, it is only marked. */}}
+{{define "members-note"}}{{if .Page.Restricted}}{{with addon "populi/note" .}}{{.}}{{else}}<p class="members-note">For members</p>{{end}}{{end}}{{end}}
 
 {{define "masthead"}}<a class="skip" href="#main">Skip to the content</a>
 <header class="masthead">
   <a class="site-name" href="{{template "home" .}}">{{.Site.Title}}</a>
   <button type="button" class="scheme" data-theme-toggle hidden>Auto</button>
-  {{if or .Nav .Membership}}<nav aria-label="Site">
+  {{$account := addonurl "populi" "manage"}}{{if or .Nav $account}}<nav aria-label="Site">
     {{range .Nav}}<a href="{{url .}}">{{template "name" .}}</a>
-    {{end}}{{with .Membership}}<a href="{{.Manage}}">Account</a>
+    {{end}}{{with $account}}<a href="{{.}}">Account</a>
   {{end}}</nav>{{end}}
 </header>{{end}}
 
@@ -103,7 +86,6 @@
   </header>
   <div class="prose">
 {{.Page.Content}}
-{{template "membership-box" .}}
   </div>
   {{- with .Page.Tags}}
   <footer class="filed">

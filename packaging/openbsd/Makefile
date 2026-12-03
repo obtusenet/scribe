@@ -172,6 +172,8 @@ do-install:
 	cd ${WRKSRC}/examples && \
 	    find apps themes membership -type d -exec ${INSTALL_DATA_DIR} ${EXDIR}/{} \; && \
 	    find apps themes membership -type f -exec ${INSTALL_DATA} {} ${EXDIR}/{} \;
+	${INSTALL_SCRIPT} ${WRKSRC}/examples/membership/hooks/populi-levels \
+	    ${WRKSRC}/examples/membership/hooks/populi-mail ${EXDIR}/membership/hooks/
 	${INSTALL_MAN} ${WRKSRC}/man/scribe.1 ${PREFIX}/man/man1
 	${INSTALL_MAN} ${WRKSRC}/man/scribe-content.5 ${PREFIX}/man/man5
 	${INSTALL_MAN} ${WRKSRC}/man/scribe-themes.5 ${PREFIX}/man/man5

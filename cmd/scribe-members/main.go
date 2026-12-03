@@ -24,7 +24,6 @@ import (
 	"time"
 
 	"github.com/obtusenet/scribe/internal/auth"
-	"github.com/obtusenet/scribe/internal/config"
 	"github.com/obtusenet/scribe/internal/members"
 	"github.com/obtusenet/scribe/internal/page"
 	"github.com/obtusenet/scribe/internal/serve"
@@ -36,7 +35,10 @@ func usage() {
 
 commands:
   serve [--config FILE]   answer the web server and the site's pages
-  check [--config FILE]   read the configuration, site.yaml and the database, and say what is wrong
+  check [--config FILE]   read the configuration, the site's membership and the database, and say what is wrong
+  init CONTENT            write the add-on's directory, addons/populi, into a content repository
+  hook pre-publish [--config FILE]
+                          refuse a page whose access names no level (a pre-publish hook)
   mail-publish [--config FILE]
                           mail the members about the page a post-publish hook is told of
   bounce --rcpt ADDRESS [--config FILE]
@@ -70,7 +72,7 @@ func main() {
 		defer svc.Store.Close()
 		if os.Args[1] == "check" {
 			// The warnings were said by setup, as serve says them.
-			fmt.Println("scribe-members: the configuration, site.yaml and the database are good")
+			fmt.Println("scribe-members: the configuration, the site's membership and the database are good")
 			return
 		}
 		svc.Log.Printf("scribe-members %s: %s on %s (%s)", version.Version, svc.Content, listen, serve.ProtocolFor(listen))
@@ -78,6 +80,27 @@ func main() {
 		if err := serve.Run(ctx, listen, svc); err != nil {
 			svc.Log.Fatalf("scribe-members: %v", err)
 		}
+	case "init":
+		if len(os.Args) != 3 {
+			usage()
+		}
+		wrote, err := members.Init(os.Args[2])
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "scribe-members: init:", err)
+			os.Exit(1)
+		}
+		for _, f := range wrote {
+			fmt.Println("wrote", f)
+		}
+		fmt.Println("scribe-members: change the levels in populi.yaml, then commit addons/populi (scribe-membership(7))")
+	case "hook":
+		if len(os.Args) < 3 || os.Args[2] != "pre-publish" {
+			usage()
+		}
+		fs := flag.NewFlagSet("hook", flag.ExitOnError)
+		path := fs.String("config", members.DefaultConfig, "the configuration file")
+		fs.Parse(os.Args[3:])
+		os.Exit(prePublish(*path))
 	case "mail-publish":
 		fs := flag.NewFlagSet(os.Args[1], flag.ExitOnError)
 		path := fs.String("config", members.DefaultConfig, "the configuration file")
@@ -100,8 +123,9 @@ const mailEvery = 30 * time.Second
 
 // mailPublish mails the members about the page in a post-publish hook's
 // environment (scribe-hooks(8)): SCRIBE_SLUG, SCRIBE_TITLE,
-// SCRIBE_DESCRIPTION, SCRIBE_URL and SCRIBE_REACH, when the page's type
-// is one site.yaml's membership: mail: types names and it has no nomail
+// SCRIBE_DESCRIPTION and SCRIBE_URL, to the members whose level can read
+// it (its access, as the page says it), when the page's type is one
+// populi.yaml's mail: types names and it has no nomail
 // flag.  It queues the messages and sends them, and says what became of
 // them; one that failed for good is told on the standard error, and the
 // exit status is 1.  One that may go later is left to the service.
@@ -111,13 +135,13 @@ func mailPublish(ctx context.Context, path string) int {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
-	site, err := config.Load(cfg.Content)
+	site, err := members.LoadSite(cfg.Content)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "scribe-members: %v\n", err)
 		return 1
 	}
 	if !site.MembershipOn() {
-		fmt.Println("scribe-members: membership is off: nobody mailed")
+		fmt.Println("scribe-members: the site has no addons/populi: nobody mailed")
 		return 0
 	}
 	slug := os.Getenv("SCRIBE_SLUG")
@@ -142,10 +166,15 @@ func mailPublish(ctx context.Context, path string) int {
 	}
 	switch {
 	case !site.MailsType(typ):
-		fmt.Printf("scribe-members: %s is not mailed: its type %q is not in site.yaml's membership: mail: types\n", slug, typ)
+		fmt.Printf("scribe-members: %s is not mailed: its type %q is not in populi.yaml's mail: types\n", slug, typ)
 		return 0
-	case slices.Contains(pg.Frontmatter.Flags, config.NoMailFlag):
-		fmt.Printf("scribe-members: %s is not mailed: it has the flag %s\n", slug, config.NoMailFlag)
+	case slices.Contains(pg.Frontmatter.Flags, members.NoMailFlag):
+		fmt.Printf("scribe-members: %s is not mailed: it has the flag %s\n", slug, members.NoMailFlag)
+		return 0
+	case pg.Frontmatter.Access != nil && len(site.Reach(pg.Frontmatter.Access)) == 0:
+		// A page for members whose levels are none of the site's: no
+		// member can read it, so nobody is told of it.
+		fmt.Printf("scribe-members: %s is not mailed: its access names no level of the site\n", slug)
 		return 0
 	}
 	prov, err := members.NewProvider(cfg.Mail)
@@ -168,7 +197,7 @@ func mailPublish(ctx context.Context, path string) int {
 		Title:       os.Getenv("SCRIBE_TITLE"),
 		Description: os.Getenv("SCRIBE_DESCRIPTION"),
 		URL:         os.Getenv("SCRIBE_URL"),
-		Reach:       strings.Fields(os.Getenv("SCRIBE_REACH")),
+		Reach:       members.LevelNames(site.Reach(pg.Frontmatter.Access)),
 	}
 	d := members.MailPublished(ctx, store, cfg.Content, site, cfg.Mail, prov, key, p, time.Now())
 	for _, e := range d.Errors {
@@ -177,6 +206,39 @@ func mailPublish(ctx context.Context, path string) int {
 	fmt.Printf("scribe-members: %s: queued %d, sent %d, to send again %d, failed %d (%s)\n",
 		slug, d.Queued, d.Sent, d.Retrying, d.Failed, prov.Name())
 	if d.Failed > 0 || len(d.Errors) > d.Retrying {
+		return 1
+	}
+	return 0
+}
+
+// prePublish is the pre-publish hook (scribe-hooks(8)): it refuses a
+// page whose access (SCRIBE_ACCESS) names a level the site does not
+// have, which nobody could read.  What it prints is what the editor
+// shows.  A public page, or a site without the add-on, passes.
+func prePublish(path string) int {
+	access := strings.Fields(os.Getenv("SCRIBE_ACCESS"))
+	if len(access) == 0 {
+		return 0
+	}
+	content := os.Getenv("SCRIBE_CONTENT")
+	if content == "" {
+		cfg, err := members.LoadConfig(path)
+		if err != nil {
+			fmt.Println(err)
+			return 1
+		}
+		content = cfg.Content
+	}
+	site, err := members.LoadSite(content)
+	if err != nil {
+		fmt.Printf("the site's membership does not load: %v\n", err)
+		return 1
+	}
+	if !site.MembershipOn() {
+		return 0
+	}
+	if err := site.CheckAccess(access); err != nil {
+		fmt.Println(err)
 		return 1
 	}
 	return 0
@@ -232,7 +294,7 @@ func setup(path string) (*members.Service, string, error) {
 	if err != nil {
 		return nil, "", err
 	}
-	site, err := config.Load(cfg.Content)
+	site, err := members.LoadSite(cfg.Content)
 	if err != nil {
 		return nil, "", fmt.Errorf("scribe-members: %w", err)
 	}
@@ -244,7 +306,7 @@ func setup(path string) (*members.Service, string, error) {
 		logger.Printf("scribe-members: warning: %s", w)
 	}
 	if !site.MembershipOn() {
-		logger.Printf("scribe-members: membership is off in %s/site.yaml: every request is refused until it is on", cfg.Content)
+		logger.Printf("scribe-members: %s has no addons/populi: every request is refused until it has (scribe-members init)", cfg.Content)
 	}
 	key, err := cfg.Signet.APIKey()
 	if err != nil {

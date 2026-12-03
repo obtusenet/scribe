@@ -24,7 +24,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/obtusenet/scribe/internal/auth"
-	"github.com/obtusenet/scribe/internal/config"
 	"github.com/obtusenet/scribe/internal/page"
 )
 
@@ -64,9 +63,9 @@ type Service struct {
 	Provider Provider
 
 	mu      sync.Mutex
-	site    config.Site
+	site    Site
 	siteErr error
-	siteAt  time.Time // site.yaml's modification time when read
+	siteAt  string // the settings files' times and sizes when read
 
 	// The build's access file, read again when it changes.
 	access     map[string][]string
@@ -88,22 +87,27 @@ func (s *Service) logf(format string, args ...any) {
 	}
 }
 
-// loadSite answers site.yaml, read again when it has changed.
-func (s *Service) loadSite() (config.Site, error) {
-	st, err := os.Stat(filepath.Join(s.Content, "site.yaml"))
+// loadSite answers the site's membership, read again when site.yaml or
+// one of the add-on's files has changed (settingsFiles).
+func (s *Service) loadSite() (Site, error) {
+	var stamp string
+	for _, f := range settingsFiles(s.Content) {
+		if st, err := os.Stat(f); err == nil {
+			stamp += st.ModTime().String() + fmt.Sprint(st.Size()) + ";"
+		} else {
+			stamp += "-;"
+		}
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if err == nil && !st.ModTime().Equal(s.siteAt) {
-		s.site, s.siteErr = config.Load(s.Content)
-		s.siteAt = st.ModTime()
-	} else if err != nil {
-		s.siteErr = err
-		s.siteAt = time.Time{}
+	if stamp != s.siteAt {
+		s.site, s.siteErr = LoadSite(s.Content)
+		s.siteAt = stamp
 	}
 	return s.site, s.siteErr
 }
 
-func (s *Service) outDir(site config.Site) string {
+func (s *Service) outDir(site Site) string {
 	if s.Out != "" {
 		return s.Out
 	}
@@ -146,7 +150,7 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	http.NotFound(w, r)
 }
 
-func (s *Service) serviceRoute(w http.ResponseWriter, r *http.Request, site config.Site, rest string) {
+func (s *Service) serviceRoute(w http.ResponseWriter, r *http.Request, site Site, rest string) {
 	if rest == "admin" {
 		http.Redirect(w, r, strings.TrimRight(site.Membership.Service, "/")+"/admin/", http.StatusMovedPermanently)
 		return
@@ -164,6 +168,10 @@ func (s *Service) serviceRoute(w http.ResponseWriter, r *http.Request, site conf
 		s.handleUnsubscribe(w, r)
 	case rest == "api/me" && r.Method == http.MethodGet:
 		s.handleMe(w, r, site)
+	case rest == "api/levels" && r.Method == http.MethodGet:
+		s.handleLevels(w, site)
+	case rest == "members.js" && (r.Method == http.MethodGet || r.Method == http.MethodHead):
+		serveScript(w, r)
 	case strings.HasPrefix(rest, "api/") && r.Method == http.MethodPost:
 		if msg := sameSiteJSON(r); msg != "" {
 			writeErr(w, http.StatusForbidden, msg)
@@ -178,6 +186,8 @@ func (s *Service) serviceRoute(w http.ResponseWriter, r *http.Request, site conf
 			s.handleMail(w, r)
 		case "api/delete":
 			s.handleDelete(w, r)
+		case "api/describe/access", "api/describe/tags":
+			s.handleDescribe(w, r, site, strings.TrimPrefix(rest, "api/describe/"))
 		default:
 			writeErr(w, http.StatusNotFound, "no such endpoint")
 		}
@@ -198,7 +208,7 @@ const accessFile = ".access.json"
 // belongs to: /<dir>/<slug>.html, or one of its files,
 // /<dir>/assets/<slug>/<file>.  false for a path outside the members'
 // directory, or one that is no page's.
-func pageOfPath(site config.Site, p string) (string, bool) {
+func pageOfPath(site Site, p string) (string, bool) {
 	rest, ok := strings.CutPrefix(p, "/"+site.Membership.Dir+"/")
 	if !ok {
 		return "", false
@@ -218,7 +228,7 @@ func pageOfPath(site config.Site, p string) (string, bool) {
 // pageLevels answers the levels of a members page from the build's
 // access file, read again when it changes; false for a page that is not
 // in it.  An error is a site that cannot be read.
-func (s *Service) pageLevels(site config.Site, slug string) ([]string, bool, error) {
+func (s *Service) pageLevels(site Site, slug string) ([]string, bool, error) {
 	p := filepath.Join(s.outDir(site), site.Membership.Dir, accessFile)
 	st, err := os.Stat(p)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -260,7 +270,7 @@ const (
 // page slug: a member, active, who has accepted the current license
 // when the site has one, and whose level is one of the page's levels or
 // includes one of them.
-func (s *Service) decide(r *http.Request, site config.Site, slug string) verdict {
+func (s *Service) decide(r *http.Request, site Site, slug string) verdict {
 	levels, ok, err := s.pageLevels(site, slug)
 	switch {
 	case err != nil:
@@ -318,7 +328,7 @@ func (s *Service) decide(r *http.Request, site config.Site, slug string) verdict
 // auth_request takes no other answer.  A path outside the members'
 // directory is a mistake in the web server's configuration: 400, and
 // nothing opens.
-func (s *Service) handleCheck(w http.ResponseWriter, r *http.Request, site config.Site) {
+func (s *Service) handleCheck(w http.ResponseWriter, r *http.Request, site Site) {
 	w.Header().Set("Cache-Control", "no-store")
 	u, err := url.ParseRequestURI(r.Header.Get("X-Forwarded-Uri"))
 	if err != nil {
@@ -358,7 +368,7 @@ func (s *Service) handleCheck(w http.ResponseWriter, r *http.Request, site confi
 
 // siteHas reports whether the built site has a file at the path; true
 // when it cannot tell, so that nothing opens.
-func (s *Service) siteHas(site config.Site, file string) bool {
+func (s *Service) siteHas(site Site, file string) bool {
 	root, err := os.OpenRoot(s.outDir(site))
 	if err != nil {
 		return true
@@ -406,7 +416,7 @@ func cleanPath(p string) (string, bool) {
 // the page they asked for as referrer.  A path that is no members
 // page's, or names a file starting with a dot (the access file), is
 // 404.
-func (s *Service) serveMembersFile(w http.ResponseWriter, r *http.Request, site config.Site, p string) {
+func (s *Service) serveMembersFile(w http.ResponseWriter, r *http.Request, site Site, p string) {
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
@@ -532,14 +542,14 @@ func (s *Service) session(w http.ResponseWriter, r *http.Request) (string, bool)
 }
 
 // licenseVersion is the version of the site's license (LicenseVersion).
-func (s *Service) licenseVersion(site config.Site) (string, error) {
+func (s *Service) licenseVersion(site Site) (string, error) {
 	return LicenseVersion(s.Content, site)
 }
 
 // LicenseVersion is the version of the site's license: its page's
 // updated time, which the editor sets on every save, or its date, or
 // failing both its content's hash.  A member accepts each version.
-func LicenseVersion(contentDir string, site config.Site) (string, error) {
+func LicenseVersion(contentDir string, site Site) (string, error) {
 	slug := site.Membership.License
 	raw, err := os.ReadFile(filepath.Join(contentDir, "pages", slug+".md"))
 	if err != nil {
@@ -607,7 +617,7 @@ type meOut struct {
 // handleMe answers who is signed in and as what member, and what the
 // pages need to offer: the levels and the license.  Without a session
 // it is still 200, with signed_in false, so a page can offer to sign in.
-func (s *Service) handleMe(w http.ResponseWriter, r *http.Request, site config.Site) {
+func (s *Service) handleMe(w http.ResponseWriter, r *http.Request, site Site) {
 	out := meOut{Levels: []levelOut{}, Addons: []addonOut{}}
 	for _, l := range site.Access {
 		out.Levels = append(out.Levels, levelOut{l.Name, l.Label, l.Paid})
@@ -679,7 +689,7 @@ func checkName(n string) (string, string) {
 // handleSignup makes the signed-in account a member: a name, a level,
 // and on a site with a license, its current version accepted.  Paid
 // levels are not checked yet: scribe takes no payments.
-func (s *Service) handleSignup(w http.ResponseWriter, r *http.Request, site config.Site) {
+func (s *Service) handleSignup(w http.ResponseWriter, r *http.Request, site Site) {
 	email, ok := s.session(w, r)
 	if !ok {
 		return
@@ -731,7 +741,7 @@ func (s *Service) handleSignup(w http.ResponseWriter, r *http.Request, site conf
 }
 
 // handleLicense records the member's answer to the current license.
-func (s *Service) handleLicense(w http.ResponseWriter, r *http.Request, site config.Site) {
+func (s *Service) handleLicense(w http.ResponseWriter, r *http.Request, site Site) {
 	email, ok := s.session(w, r)
 	if !ok {
 		return

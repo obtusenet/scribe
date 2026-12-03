@@ -20,22 +20,32 @@ import (
 	"github.com/obtusenet/scribe/internal/auth"
 )
 
-const testSite = `title: T
-base_url: https://site.test
-access:
+const testSite = "title: T\nbase_url: https://site.test\n"
+
+// testAddon and testSettings are the site's membership: the add-on's
+// addon.yaml and populi.yaml.
+const testAddon = `contract: 1
+restricted: {dir: members}
+pages:
+  - {role: signin, slug: signin}
+  - {role: signout, slug: signout}
+  - {role: manage, slug: account}
+  - {role: subscribe, slug: subscribe}
+  - {role: license, slug: terms}
+data: populi.yaml
+`
+
+const testSettings = `levels:
   - name: basic
     label: Basic
   - name: vip
     label: VIP
     includes: [basic]
     paid: yes
-membership:
-  enabled: true
-  license: terms
-  addons:
-    - name: comments
-      label: Comments
-      settings: /scholia/api/settings
+addons:
+  - name: comments
+    label: Comments
+    settings: /scholia/api/settings
 `
 
 func license(updated string) string {
@@ -60,8 +70,10 @@ func newHarness(t *testing.T) *harness {
 	h.content = t.TempDir()
 	out := t.TempDir()
 	files := map[string]string{
-		filepath.Join(h.content, "site.yaml"):         testSite,
-		filepath.Join(h.content, "pages", "terms.md"): license("2026-11-01T10:00:00Z"),
+		filepath.Join(h.content, "site.yaml"):                       testSite,
+		filepath.Join(h.content, "addons", AddonName, "addon.yaml"): testAddon,
+		filepath.Join(h.content, "addons", AddonName, SettingsFile): testSettings,
+		filepath.Join(h.content, "pages", "terms.md"):               license("2026-11-01T10:00:00Z"),
 		// The build's members' directory: club is for basic, gold for
 		// vip, and the access file says so.
 		filepath.Join(out, "members", ".access.json"):            `{"club":["basic"],"gold":["vip"],"odd":["basic"]}`,
@@ -481,12 +493,10 @@ func TestLevelFiles(t *testing.T) {
 func TestMembershipOff(t *testing.T) {
 	h := newHarness(t)
 	h.member("b", "b@example.com", "basic")
-	// A new time, so the service reads site.yaml again.
-	off := strings.Replace(testSite, "enabled: true", "enabled: false", 1)
-	p := filepath.Join(h.content, "site.yaml")
-	os.WriteFile(p, []byte(off), 0o644)
-	later := time.Now().Add(time.Minute)
-	os.Chtimes(p, later, later)
+	// Without the add-on's directory the site has no members.
+	if err := os.RemoveAll(filepath.Join(h.content, "addons")); err != nil {
+		t.Fatal(err)
+	}
 	if got := h.check("b", "/members/club.html"); got != 503 {
 		t.Errorf("check: %d, want 503", got)
 	}

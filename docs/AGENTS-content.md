@@ -102,7 +102,7 @@ The body of the page.
 | `description` | no | One line summary, used in the index and the feed. |
 | `author` | no | The author of the page. |
 | `template` | no | The page type: which of the theme's templates renders it. Defaults to `page`. Must be a type the theme declares. |
-| `access` | no | The membership levels the page is for, a list of names from `site.yaml`'s `access` (`[basic]`). Leave it out for a public page; never write `access: []`, which is an error. |
+| `access` | no | The membership levels the page is for, a list of names from the members' add-on's `addons/populi/populi.yaml` (`[basic]`). Leave it out for a public page; never write `access: []`, which is an error. A site without the add-on refuses a page with `access`. |
 | `tags` | no | Labels. Normalized like slugs: `Web Dev` becomes `web-dev`. A quoted `"#name"` entry is a flag, and is moved to `flags`. |
 | `flags` | no | Marks for the theme (`[featured]`), normalized like tags. They make no tag pages or feed categories; a template asks for them (see section 5). Write them here, not as `- #featured` in `tags`: an unquoted `#` starts a YAML comment, and the empty entry is an error. |
 
@@ -207,10 +207,10 @@ the tags stripped and a comment left behind. If a page needs something the
 Markdown does not have, it needs a **template** that produces it, not HTML in
 the body.
 
-**A page body is never a template either.** `{{.Membership.Login}}`,
+**A page body is never a template either.** `{{addonurl "populi" "signin"}}`,
 `{{.Site.Title}}` or any other `{{...}}` in a page is printed as it is
-written: the body is Markdown only. A link that depends on `site.yaml`
-(the sign-in page's link to signet, say) belongs in the theme's
+written: the body is Markdown only. A link that depends on the site's
+settings (the sign-in page's link to signet, say) belongs in a
 template, which has the data; the page holds words.
 
 **What does work:**
@@ -277,32 +277,37 @@ nav:
 | `nav` | no | The pages shown in the navigation, in order, by slug. |
 | `video` | no | The providers whose videos a page may show: `[youtube, vimeo]` when not given; `[]` for none. |
 | `images.sizes` | no | How wide the theme shows an image, as an HTML `sizes` attribute (`"(max-width: 760px) 100vw, 760px"`); the browser reads it to pick one of an image's sizes. Defaults to `100vw`. |
-| `access` | no | The membership levels, each with `name`, and optionally `label`, `includes` and `paid`. A level has no `dir` (an error since 0.28.0): every page for members is in one directory, `membership: dir`, `members` by default. Needs `membership`. |
-| `membership` | with `access` | `enabled: true` builds the pages for members; `false` builds them nowhere. Also names, by slug, the pages members are sent to: `signin`, `signout`, `manage` (default `account`), `subscribe`, and an optional `license`; whether readers may create their own account at signet (`register`, default `true`); where the members' signet is (`signet`, default `/account`), and
-the add-ons whose settings the member's page shows (`addons`: `name`,
-`label`, `settings`), and which page types are mailed to the members
-when first published (`mail: types: [page]`, by the type's name in
-`theme.yaml`, not its label; none: nothing is mailed; a page with the
-flag `nomail` is not). See `man/scribe-membership(7)`. |
+| `access`, `membership` | — | Gone since scribe 0.31.0, and an error: members are the add-on `addons/populi` (below). |
 
-**The `membership` pages are built in, except the license.** While
-membership is on, scribe writes the sign-in, sign-out, account and
-subscribe pages itself, with its own words, unless `pages/` has a
-published page of that slug: then that page gives the title,
-description and text. A page there must have no `access`. The license
-has no built-in words: when `license` is set, its page must be in
-`pages/`, published, or the build fails:
+**Members are an add-on.** A site with members has `addons/populi/`,
+written by `scribe-members init` (see `man/scribe-membership(7)` and
+`man/scribe-addons(5)`): `addon.yaml`, which says where the members'
+pages go (`restricted: dir`) and the slugs of the pages members are
+sent to, by role (`signin`, `signout`, `manage`, `subscribe`, and an
+optional `license`); `populi.yaml`, the levels (`name`, and optionally
+`label`, `includes`, `paid`), `register`, `signet`, `service`, the
+add-ons whose settings the member's page shows (`addons`), and which
+page types are mailed when first published (`mail: types: [page]`, by
+the type's name in `theme.yaml`); `pages/<slug>.md`, the words of the
+pages members are sent to; and `templates/`, what themes write of
+members. Do not write that directory by hand from nothing: run
+`scribe-members init`, then edit it.
+
+**The add-on's pages have the add-on's words, except the license.**
+The build writes the sign-in, sign-out, account and subscribe pages
+from `addons/populi/pages/`, unless `pages/` has a published page of
+that slug: then that page gives the title, description and text. A
+page there must have no `access`. The license has no words of the
+add-on's: when `addon.yaml` names one, its page must be in `pages/`,
+published, or the build fails:
 
 ```
-build: site.yaml membership: license names "terms", which has no page: write it, or name another (scribe-membership(7))
+build: the site has no published page terms, and addons/populi has no pages/terms.md for it
 ```
 
 Write them as ordinary pages, short, and only to change the words: the
-theme's `membership.html` adds the links to signet, and its script the
-forms and buttons, after their text. `examples/membership/pages` has
-one of each to start from. Never put a top-level `subscribe:` key in
-`site.yaml`: since scribe 0.26.0 it is `membership: subscribe:`, and the
-old key is an error.
+theme's `templates/addons/populi.html` adds the links to signet, and
+the member service's script the forms and buttons, after their text.
 
 **`nav` holds slugs, not titles** — and this is the most common reason a
 build fails.
@@ -337,7 +342,7 @@ themes that ship are `basic` (from `scribe init`), and `blog`, `news` and
 themes/<name>/
 ├── theme.yaml       its name and its page types
 ├── templates/       page.html, index.html, feed.xml.tmpl, sitemap.xml.tmpl
-│                    (required), tags.html and membership.html
+│                    (required), tags.html and addons/populi.html
 │                    (optional), one file per other
 │                    page type, and files of shared {{define}} pieces
 └── static/          css, js, images: copied to the root of the site
@@ -349,7 +354,7 @@ themes/<name>/
 | `templates/page.html` | HTML, renders a page | yes |
 | `templates/index.html` | HTML, lists the pages | yes |
 | `templates/tags.html` | HTML, one page per tag | no — without it, no tag pages are written |
-| `templates/membership.html` | HTML, the membership pages (sign in, sign out, account, subscribe, license) | no — without it, they use the page's type; it gets `.Membership.Page`, `.Login`, `.Register`, `.Logout`, `.Account` and `.Page.Builtin` |
+| `templates/addons/populi.html` | HTML, the members' add-on's pages (sign in, sign out, account, subscribe, license) | only on a site with the add-on, whose build stops without it; it gets `.Addon.Role` (`signin`, `signout`, `manage`, `subscribe`, `license`) and writes `{{addon "populi/box" .}}` after the text |
 | `templates/feed.xml.tmpl` | text, the RSS feed | yes |
 | `templates/sitemap.xml.tmpl` | text, the sitemap | yes |
 
@@ -563,9 +568,7 @@ with these in the environment (one with no value is not set):
 | `SCRIBE_TITLE`, `SCRIBE_DESCRIPTION`, `SCRIBE_URL` | The page's title, description, and address on the site. A members page's is in the members' directory: `<base_url>/members/<slug>.html`. |
 | `SCRIBE_URLS` | The same address, as a list of one. |
 | `SCRIBE_ACCESS` | A members page's levels as its `access` says them, separated by spaces. Not set for a public page. |
-| `SCRIBE_REACH` | Every level whose members may read a members page (its own, and each that includes one), in `site.yaml`'s order. Not set for a public page. |
-| `SCRIBE_LEVELS` | `post-build`: the names of the site's levels, separated by spaces. Not set without levels, or while membership is off. |
-| `SCRIBE_MEMBERS` | The members' directory (`membership: dir`) under `SCRIBE_OUT`. Not set while membership is off. |
+| `SCRIBE_RESTRICTED` | The members' directory (`restricted: dir` of the add-on) under `SCRIBE_OUT`. Not set on a site without the add-on. |
 | `SCRIBE_WAS` | Publish and unpublish: the state before — `draft` for a first publish. |
 | `SCRIBE_ASSET` | `post-asset-upload`: the uploaded file, relative. |
 
@@ -598,11 +601,11 @@ the event's name and put the hooks in `hooks/<event>.d/`. The samples, in
 pre-publish check, image sizes with ImageMagick, mail on publish, a search
 index for the site with `site-search.js`, and Pagefind.  On a site with
 levels the search index lists the members' pages by their title and
-description, never their text, Pagefind indexes the public pages only, and mail on
-publish, with membership on, goes to the members who can read the page,
-from the member database (`scribe-members mail-publish`); with
-membership off, to nobody. `SCRIBE_MEMBERSHIP` (`on`, `off`, or unset)
-tells a hook which.
+description, never their text, and Pagefind indexes the public pages
+only. The members' add-on has its own hooks, in
+`examples/membership/hooks/`: `populi-levels` (pre-publish) refuses a
+level the site does not have, and `populi-mail` (post-publish) mails the
+members who can read the page.
 
 A hook is given scribe's environment less any `SCRIBE_*` variable, so a
 variable not in the table above is not set.

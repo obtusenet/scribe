@@ -13,8 +13,6 @@ import (
 	"net/url"
 	"strings"
 	"time"
-
-	"github.com/obtusenet/scribe/internal/config"
 )
 
 // Mail on publish (scribe-membership(7)): when membership is on, only
@@ -110,7 +108,7 @@ type Published struct {
 }
 
 // UnsubscribeURL is the link in a member's mail that turns it off.
-func UnsubscribeURL(site config.Site, key string) string {
+func UnsubscribeURL(site Site, key string) string {
 	return site.BaseURL + strings.TrimRight(site.Membership.Service, "/") + "/unsubscribe?key=" + url.QueryEscape(key)
 }
 
@@ -125,7 +123,7 @@ func oneLine(name, v string) error {
 // Compose writes the message to one member about a page.  token, when
 // not empty, makes its Message-ID, <token@the sender's domain>, by
 // which a provider's reports and a bounce name it.
-func Compose(site config.Site, from string, m Member, p Published, now time.Time, token string) ([]byte, error) {
+func Compose(site Site, from string, m Member, p Published, now time.Time, token string) ([]byte, error) {
 	sender, err := mail.ParseAddress(from)
 	if err != nil {
 		return nil, fmt.Errorf("members: mail.from %q: %w", from, err)
@@ -196,7 +194,7 @@ type Delivery struct {
 // it reaches) and sends what the queue has due.  A publish queued
 // already queues nothing.  One message that fails does not stop the
 // others.
-func MailPublished(ctx context.Context, store *Store, contentDir string, site config.Site, m Mail, prov Provider, key string, p Published, now time.Time) Delivery {
+func MailPublished(ctx context.Context, store *Store, contentDir string, site Site, m Mail, prov Provider, key string, p Published, now time.Time) Delivery {
 	if !site.MembershipOn() {
 		return Delivery{}
 	}
@@ -234,7 +232,7 @@ const deliverBatch = 100
 // Deliver sends what the queue has due, through prov.  A member who no
 // longer gets mail (unsubscribed, bounced, left) since the message was
 // queued is not sent it.
-func Deliver(ctx context.Context, store *Store, site config.Site, m Mail, prov Provider, now time.Time) Delivery {
+func Deliver(ctx context.Context, store *Store, site Site, m Mail, prov Provider, now time.Time) Delivery {
 	var d Delivery
 	for {
 		batch, err := store.Claim(ctx, now, deliverBatch)
@@ -270,7 +268,7 @@ func Deliver(ctx context.Context, store *Store, site config.Site, m Mail, prov P
 // mail.
 var errNoLongerMailed = errors.New("the member no longer gets mail")
 
-func deliverOne(ctx context.Context, store *Store, site config.Site, m Mail, prov Provider, q Queued, now time.Time) (string, error) {
+func deliverOne(ctx context.Context, store *Store, site Site, m Mail, prov Provider, q Queued, now time.Time) (string, error) {
 	mem, err := store.Get(ctx, q.Email)
 	if errors.Is(err, ErrNoMember) {
 		return "", errNoLongerMailed

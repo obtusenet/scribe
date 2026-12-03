@@ -15,6 +15,12 @@
 .Cm check
 .Op Fl -config Ar file
 .Nm
+.Cm init
+.Ar content
+.Nm
+.Cm hook pre-publish
+.Op Fl -config Ar file
+.Nm
 .Cm mail-publish
 .Op Fl -config Ar file
 .Nm
@@ -34,18 +40,25 @@ The web server asks
 whether a session may open a page for members, and the site's pages
 ask it who is signed in and change what a member may change
 .Pq Xr scribe-membership 7 .
+It is the program of the members' add-on
+.Pq Xr scribe-addons 5 ,
+whose directory in the content repository,
+.Pa addons/populi ,
+says the levels and the rest.
 .Pp
 It runs as scribe's user, which can read the content repository and the
 built site, with its own address and database.
-It answers only while
-.Cm membership: enabled
-is true in
-.Pa site.yaml ;
+It answers only while the content repository has
+.Pa addons/populi ;
 otherwise every request is
 .Dq 503 Service Unavailable ,
 and nothing of the levels opens.
 .Pa site.yaml
-is read again when it changes.
+and the add-on's
+.Pa addon.yaml
+and
+.Pa populi.yaml
+are read again when one changes.
 .Bl -tag -width Ds
 .It Cm serve
 Answer the web server and the pages, on the address
@@ -54,15 +67,39 @@ names, until a signal stops it.
 .It Cm check
 Read the configuration,
 .Pa site.yaml ,
-the signet key and the database, say what is wrong, and stop.
+the add-on's files, the signet key and the database, say what is
+wrong, and stop.
+.It Cm init
+Write the add-on's directory,
+.Pa addons/populi ,
+into the content repository at
+.Ar content ,
+for the administrator to change and commit
+.Pq Xr scribe-membership 7 , THE ADD-ON .
+It writes nothing over a directory that is there, and commits nothing.
+.It Cm hook pre-publish
+The check of a
+.Pa pre-publish
+hook: refuse a page whose
+.Ev SCRIBE_ACCESS
+names a level the site does not have, with a line the editor shows,
+and the exit status 1.
+A public page, or a site without the add-on, passes.
+The content repository is
+.Ev SCRIBE_CONTENT ,
+or the configuration's
+.Cm content .
+The add-on's
+.Pa populi-levels
+hook runs it.
 .It Cm mail-publish
 Mail the members about the page a
 .Pa post-publish
 hook is told of
 .Pq Sx MAIL ON PUBLISH ;
-the sample
-.Pa post-publish-notify
-runs it.
+the add-on's
+.Pa populi-mail
+hook runs it.
 .It Cm bounce
 Record a bounce of the members' mail, which the mail service hands
 over on the standard input
@@ -96,8 +133,8 @@ for a FastCGI Unix socket, as
 Required.
 .It Cm content
 The content repository:
-.Pa site.yaml
-and the license page are read from it.
+.Pa site.yaml ,
+the add-on's directory and the license page are read from it.
 Required.
 .It Cm out
 The built site: its members' access file is read from it
@@ -238,9 +275,9 @@ Not given: the sender's address, and bounces are not read.
 .El
 .Sh ACCESS
 The pages for members are in one directory of the site,
-.Cm membership: dir
-of
-.Pa site.yaml
+.Cm restricted: dir
+of the add-on's
+.Pa addon.yaml
 .Pq Pa /members ,
 and the build writes beside them
 .Pa .access.json ,
@@ -262,9 +299,9 @@ levels or includes one of them.
 A paid level is not checked yet: scribe takes no payments.
 .Sh THE WEB SERVER
 Everything is under
-.Cm membership: service
-of
-.Pa site.yaml ,
+.Cm service
+of the add-on's
+.Pa populi.yaml ,
 .Pa /membership
 by default, on the site's own host:
 .Bl -tag -width Ds
@@ -372,9 +409,9 @@ when it is not ok: the page tells the member, and turning mail on again
 clears it.
 .Cm addons
 is
-.Cm membership: addons
+.Cm addons
 of
-.Pa site.yaml ,
+.Pa populi.yaml ,
 for an active member
 .Pq Xr scribe-membership 7 , ADD-ONS .
 Without a session it is 200 with
@@ -417,6 +454,29 @@ From then the member opens nothing and gets no mail, and the log says
 to lock the account in signet, which the administrator does:
 .Nm
 cannot.
+.El
+.Ss The script and the editor
+Answered to anyone: nothing in them is secret.
+.Bl -tag -width Ds
+.It GET Pa <service>/members.js
+The pages' script, which the add-on's
+.Ql populi/head
+template loads on every page
+.Pq Xr scribe-membership 7 , THE TEMPLATES .
+.It GET Pa /api/levels
+The Access boxes of the editor's page details
+.Pq Xr scribe-addons 5 , FIELDS :
+.Dl [{"name", "label", "note"}]
+in order, the note saying what a level includes and whether it is
+paid.
+.It POST Pa /api/describe/access , Pa /api/describe/tags
+What the editor shows behind the
+.Sy i
+button of Access and of the tags, for the page as its details are:
+.Dl {"slug", "frontmatter"} \(-> {"text", "error"}
+Of Access, who can read it, or an error naming a level the site does
+not have; of the tags, whether its first publish is mailed
+.Pq Sx MAIL ON PUBLISH .
 .El
 .Ss Unsubscribing
 .Bl -tag -width Ds
@@ -513,13 +573,14 @@ hook's environment
 .Ev SCRIBE_SLUG ,
 .Ev SCRIBE_TITLE ,
 .Ev SCRIBE_DESCRIPTION ,
-.Ev SCRIBE_URL
 and
-.Ev SCRIBE_REACH ,
-and the page itself from the content repository.
+.Ev SCRIBE_URL ,
+and the page itself, with its
+.Cm access ,
+from the content repository.
 It mails only a page whose type
-.Pa site.yaml Ns 's
-.Cm membership: mail: types
+.Pa populi.yaml Ns 's
+.Cm mail: types
 names and that has no
 .Cm nomail
 flag
@@ -528,9 +589,10 @@ with no types, nothing is mailed.
 It mails each member who is active, has mail on, whose address works
 .Pq Sx BOUNCES ,
 has accepted the license as it is now (on a site with one), and whose
-level can read the page: any level for a public page, else one of
-.Ev SCRIBE_REACH .
-With membership off it mails nobody.
+level can read the page: any level for a public page, else one of its
+levels or one that includes one; a page whose levels are none of the
+site's is mailed to nobody.
+On a site without the add-on it mails nobody.
 .Pp
 Each member gets a message of their own, in UTF-8, with the page's
 title as its subject, the description and the address, and a link that

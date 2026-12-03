@@ -14,6 +14,7 @@ import (
 	"os/signal"
 	"syscall"
 
+	"github.com/obtusenet/scribe/internal/addons"
 	"github.com/obtusenet/scribe/internal/api"
 	"github.com/obtusenet/scribe/internal/apps"
 	"github.com/obtusenet/scribe/internal/auth"
@@ -50,13 +51,9 @@ func main() {
 			os.Exit(1)
 		}
 		ev := hooks.Event{Name: "post-build", Env: map[string]string{}}
-		if site, err := config.Load(*content); err == nil {
-			ev.Env["SCRIBE_LEVELS"] = site.LevelsEnv()
-			if v := site.MembershipEnv(); v != "" {
-				ev.Env["SCRIBE_MEMBERSHIP"] = v
-			}
-			if v := site.MembersDirEnv(); v != "" {
-				ev.Env["SCRIBE_MEMBERS"] = v
+		if set, err := addons.Load(*content); err == nil {
+			if a := set.Restricted(); a != nil {
+				ev.Env["SCRIBE_RESTRICTED"] = a.Restricted.Dir
 			}
 		}
 		if w := hooks.New(*content, resolved, log.Default()).Fire(ev); w != "" {

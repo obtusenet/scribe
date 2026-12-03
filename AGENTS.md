@@ -20,7 +20,8 @@ to be handed to an LLM.
 | How it works and why: the repository, git, roles, hooks | `docs/DESIGN.md` |
 | Commands, settings, proxy requirements | `man/scribe.1`, `man/scribe-serve.8` |
 | The content repository and its files | `man/scribe-content.5` |
-| Members: levels, membership, the member service | `man/scribe-membership.7`, `man/scribe-members.8` |
+| Add-ons: what one brings to a site, the contract | `man/scribe-addons.5` |
+| Members: the add-on, its levels, the member service | `man/scribe-membership.7`, `man/scribe-members.8` |
 | Themes | `man/scribe-themes.5` |
 | The HTTP API | `man/scribe-api.8` |
 | The hook contract | `man/scribe-hooks.8` |

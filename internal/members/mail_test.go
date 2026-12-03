@@ -13,8 +13,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/obtusenet/scribe/internal/config"
 )
 
 // fakeSendmail is a sendmail that keeps each message in dir, named after
@@ -36,7 +34,7 @@ func fakeSendmail(t *testing.T) (string, string) {
 }
 
 // mailSite is the harness's site, with members of each kind.
-func mailSite(t *testing.T) (*harness, config.Site) {
+func mailSite(t *testing.T) (*harness, Site) {
 	t.Helper()
 	h := newHarness(t)
 	ctx := context.Background()
@@ -64,7 +62,7 @@ func mailSite(t *testing.T) (*harness, config.Site) {
 		t.Fatal(err)
 	}
 	add("fail@example.com", "Fay", "vip", true, termsV1)
-	site, err := config.Load(h.content)
+	site, err := LoadSite(h.content)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -143,10 +141,7 @@ func TestMailPublishedRecipients(t *testing.T) {
 	}
 	// Membership off: nobody.
 	off := site
-	m := *site.Membership
-	f := false
-	m.Enabled = &f
-	off.Membership = &m
+	off.Membership = nil
 	if d := MailPublished(ctx, h.svc.Store, h.content, off, cfg, prov, "x:2", Published{Slug: "x"}, time.Now()); d.Sent != 0 || d.Errors != nil {
 		t.Errorf("membership off: %+v", d)
 	}

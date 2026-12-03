@@ -7,8 +7,8 @@
 # database, cookie and secret.  Signet 0.16.0 or later
 # (signet-config.yaml(5) has every key).
 #
-# It is under /account on the site's host (base_path; membership:
-# signet in site.yaml), which the web server sends to it.  scribe-members
+# It is under /account on the site's host (base_path; signet in
+# the members' add-on's populi.yaml), which the web server sends to it.  scribe-members
 # asks its /account/api/v1/validate as a registered client:
 #
 #   signet client-add --config /etc/signet-members/config.yaml scribe-members

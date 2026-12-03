@@ -173,7 +173,7 @@ The examples in
 .Pa examples/web-servers/
 do this.
 .Ss Membership levels
-A site with members
+A site with the members' add-on
 .Pq Xr scribe-membership 7
 has its pages for members in one directory,
 .Pa /members/ ,
@@ -206,11 +206,11 @@ over FastCGI, and it decides and serves the files.
 .It
 200 serves the file; 401, not signed in, sends the visitor to the
 site's sign-in page
-.Pq Cm membership: signin ;
+.Pq the add-on's Cm signin No page ;
 403, signed in and not a member whose level reaches the page, to the
 subscribe
 page
-.Pq Cm membership: subscribe ;
+.Pq its Cm subscribe No page ;
 each with
 .Ql ?referrer=
 and the page asked for.
@@ -222,15 +222,15 @@ are sent with the same headers as
 .Pa /assets/ ,
 and need the level like the page.
 .It
-One rule covers every level, so levels come and go in
-.Pa site.yaml
+One rule covers every level, so levels come and go in the add-on's
+.Pa populi.yaml
 alone.
 .It
 The member service's
 .Pa /membership/
 and the members' signet's
 .Pa /account/
-.Pq Cm membership: service , signet
+.Pq Pa populi.yaml Ns 's Cm service No and Cm signet
 are on the site's host too: the member's cookie must reach them, and
 signet sends a visitor back only to an address on its own host.
 .El

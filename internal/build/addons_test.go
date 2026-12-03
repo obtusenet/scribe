@@ -13,8 +13,8 @@ import (
 
 const addonsSiteYAML = "title: Add-ons\nbase_url: https://example.test\ntheme: lv\n"
 
-// addonSite is levelSite without site.yaml membership or its pages
-// (an empty body is not written), with addons/ given in extra.
+// addonSite is levelSite without the members' add-on or its pages (an
+// empty body is not written), with addons/ given in extra.
 func addonSite(t *testing.T, extra map[string]string) string {
 	t.Helper()
 	files := map[string]string{
@@ -24,6 +24,10 @@ func addonSite(t *testing.T, extra map[string]string) string {
 		"pages/account.md":   "",
 		"pages/subscribe.md": "",
 	}
+	for k := range levelsAddon {
+		files[k] = ""
+	}
+	files["themes/lv/templates/addons/populi.html"] = ""
 	for k, v := range extra {
 		files[k] = v
 	}
@@ -65,14 +69,14 @@ func TestBuildAddonRestricted(t *testing.T) {
 }
 
 // Failing closed: a page with access and nothing to serve it, an add-on
-// block the site has not, a key not declared, an add-on and site.yaml
-// membership both, a contract too new.
+// block the site has not, a key not declared, site.yaml membership as
+// it was before add-ons, a contract too new.
 func TestBuildAddonRefuses(t *testing.T) {
 	for name, c := range map[string]struct {
 		files map[string]string
 		want  string
 	}{
-		"access, no add-on": {map[string]string{}, "no add-on serves the restricted pages"},
+		"access, no add-on": {map[string]string{}, "none of the site's add-ons serves the restricted pages"},
 		"an unknown block": {map[string]string{
 			"addons/populi/addon.yaml": "contract: 1\nrestricted: {dir: club}\n",
 			"pages/x.md":               "---\ntitle: X\ncomments: {open: true}\n---\n\nX.\n",
@@ -81,10 +85,9 @@ func TestBuildAddonRefuses(t *testing.T) {
 			"addons/populi/addon.yaml": "contract: 1\nrestricted: {dir: club}\n",
 			"pages/x.md":               "---\ntitle: X\npopuli: {plan: gold}\n---\n\nX.\n",
 		}, "populi.plan: populi declares no such key"},
-		"both": {map[string]string{
-			"addons/populi/addon.yaml": "contract: 1\nrestricted: {dir: club}\n",
-			"site.yaml":                levelsSiteYAML,
-		}, "site.yaml membership is on: one of the two"},
+		"site.yaml membership, gone": {map[string]string{
+			"site.yaml": levelsSiteYAML + "membership: {enabled: true}\n",
+		}, "membership: since scribe 0.31.0 a site's members are the add-on addons/populi"},
 		"a newer contract": {map[string]string{
 			"addons/populi/addon.yaml": "contract: 9\n",
 		}, "a newer scribe is needed"},

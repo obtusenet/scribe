@@ -1,8 +1,9 @@
 {{- /* Copyright (c) 2026 Obtuse Networking LLC. SPDX-License-Identifier: MIT */ -}}
-{{/* The membership pages: sign in, sign out, the account, subscribe and
-     the license (scribe-themes(5)).  Not a page type: the builder uses
-     it for those pages only, whether their words are the site's page or
-     scribe's own (.Page.Builtin). */ -}}
+{{/* The pages of the members' add-on, populi (scribe-addons(5),
+     PAGES): sign in, sign out, the account, subscribe and the license.
+     Not a page type: the builder uses it for those pages only, whether
+     their words are the site's page or the add-on's (.Addon.Role says
+     which page it is). */ -}}
 <!DOCTYPE html>
 <html lang="{{.Site.Language}}">
 <head>
@@ -17,7 +18,7 @@
 {{template "dochead" .}}
 <div class="doc-body">
 {{.Page.Content}}
-{{template "membership-box" .}}
+{{addon "populi/box" .}}
 </div>
 </article>
 </main>

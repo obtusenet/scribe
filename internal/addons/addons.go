@@ -94,6 +94,11 @@ var (
 	siteDirs = map[string]bool{"assets": true, "tags": true, "static": true}
 )
 
+// ErrNoRestricted refuses a page with access on a site none of whose
+// add-ons serves the restricted pages: built anyway, it would be public,
+// or nowhere.
+var ErrNoRestricted = errors.New("it has access, and none of the site's add-ons serves the restricted pages (restricted: in addons/<name>/addon.yaml, scribe-addons(5)); the members' add-on is written by scribe-members init")
+
 // Set is the add-ons of a site.  The zero Set, and a nil one, is a site
 // with none.
 type Set struct {

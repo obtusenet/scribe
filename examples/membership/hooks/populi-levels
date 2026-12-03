@@ -1,0 +1,26 @@
+#!/bin/sh
+# Copyright (c) 2026 Obtuse Networking LLC
+# SPDX-License-Identifier: MIT
+#
+# populi-levels: refuse to publish a page whose access names a level
+# the site does not have (scribe-membership(7)), which nobody could
+# read.  A pre-publish hook (scribe-hooks(8)), for hooks/pre-publish.d/
+# behind run-parts:
+#
+#   cp populi-levels hooks/pre-publish.d/50-populi-levels
+#
+# It runs scribe-members hook pre-publish, from the PATH or where the
+# packages put it, or MEMBERS_COMMAND; MEMBERS_CONFIG is its --config
+# when set.  What it says is what the editor shows.
+
+set -u
+[ -n "${SCRIBE_ACCESS:-}" ] || exit 0
+if [ -z "${MEMBERS_COMMAND:-}" ]; then
+	MEMBERS_COMMAND=scribe-members
+	if ! command -v scribe-members >/dev/null 2>&1; then
+		for p in /usr/local/sbin/scribe-members /usr/local/bin/scribe-members /usr/sbin/scribe-members /usr/bin/scribe-members; do
+			[ -x "$p" ] && { MEMBERS_COMMAND=$p; break; }
+		done
+	fi
+fi
+exec "$MEMBERS_COMMAND" hook pre-publish ${MEMBERS_CONFIG:+--config "$MEMBERS_CONFIG"}

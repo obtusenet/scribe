@@ -237,26 +237,29 @@ done
 pass "git history records every action"
 
 # --- members pages -----------------------------------------------------------
-# Two levels, vip including basic, and membership on.  A page for
-# members is in members/, whatever its levels, listed for everyone
-# without its text, and at the root once public.  Of the pages membership
-# names, the site has its own subscribe page; scribe writes the others.
+# The members' add-on, as scribe-members init writes it: two levels, vip
+# including basic.  A page for members is in members/, whatever its
+# levels, listed for everyone without its text, and at the root once
+# public.  Of the add-on's pages, the site has its own subscribe page;
+# the others are written with the add-on's words.
 curl -sf -X POST -H "$UH" -H "$JH" -d '{"title":"Join us"}' "$API/pages" >/dev/null ||
 	fail "creating the subscribe page"
 curl -sf -X POST -H "$UH" "$API/pages/join-us/publish" | grep -q '"published":true' ||
 	fail "publishing the subscribe page"
 git -C "$CONTENT" mv pages/join-us.md pages/subscribe.md 2>/dev/null ||
 	fail "naming the subscribe page"
-git -C "$CONTENT" -c user.name=e2e -c user.email=e2e@example.test commit -qm "subscribe page" ||
-	fail "committing the subscribe page"
-cat >> "$CONTENT/site.yaml" <<'YAML'
-access:
+mkdir -p "$CONTENT/addons"
+cp -R internal/members/skeleton "$CONTENT/addons/populi"
+cat > "$CONTENT/addons/populi/populi.yaml" <<'YAML'
+levels:
   - name: basic
+    label: Basic
   - name: vip
     includes: [basic]
-membership:
-  enabled: true
 YAML
+git -C "$CONTENT" add addons
+git -C "$CONTENT" -c user.name=e2e -c user.email=e2e@example.test commit -qm "subscribe page, the members' add-on" ||
+	fail "committing the subscribe page and the add-on"
 etag=$(curl -sf -X POST -H "$UH" -H "$JH" -d '{"title":"Members E2E"}' "$API/pages" |
 	sed -n 's/.*"etag":"\([0-9a-f]*\)".*/\1/p')
 # save_access level-json: save members-e2e with that access ("null": none).
@@ -275,6 +278,7 @@ publish_members() {
 		fail "publishing members-e2e"
 	etag=$(curl -sf -H "$UH" "$API/pages/members-e2e" | sed -n 's/.*"etag":"\([0-9a-f]*\)".*/\1/p')
 }
+curl -sf -H "$UH" "$API/addons" | grep -q '"restricted":"populi"' || fail "/api/addons does not name the members' add-on"
 save_access '["basic"]'
 publish_members
 [ -f "$OUT/members/members-e2e.html" ] || fail "a basic page is not in members/"
@@ -285,12 +289,14 @@ grep -q '/members/members-e2e.html' "$OUT/index.html" && grep -q '/members/membe
 	fail "the public index and feed do not list the members page"
 ! grep -q 'members-e2e' "$OUT/sitemap.xml" || fail "the sitemap names a members page"
 ! grep -q 'Members only text' "$OUT/index.html" "$OUT/feed.xml" || fail "a list has a members page's text"
+grep -q 'For members: Basic' "$OUT/members/members-e2e.html" || fail "the members page does not name its level"
 [ -f "$OUT/subscribe.html" ] || fail "no subscribe page"
 grep -q '<title>Join us' "$OUT/subscribe.html" || fail "the site's subscribe page is not the one written"
-grep -q '<title>Sign in' "$OUT/signin.html" || fail "the sign-in page is not scribe's own"
-[ -f "$OUT/signout.html" ] && [ -f "$OUT/account.html" ] || fail "scribe did not write the pages the site lacks"
-! grep -q 'signin.html' "$OUT/sitemap.xml" "$OUT/feed.xml" || fail "the feed or sitemap names a built-in page"
-pass "a members page is in members/, listed without its text, out of the sitemap; scribe writes the membership pages the site lacks"
+grep -q '<title>Sign in' "$OUT/signin.html" || fail "the sign-in page does not have the add-on's words"
+grep -q 'src="/membership/members.js"' "$OUT/signin.html" || fail "the sign-in page does not load the members' script"
+[ -f "$OUT/signout.html" ] && [ -f "$OUT/account.html" ] || fail "the add-on's pages the site lacks are not written"
+! grep -q 'signin.html' "$OUT/sitemap.xml" "$OUT/feed.xml" || fail "the feed or sitemap names an add-on's page"
+pass "a members page is in members/, listed without its text, out of the sitemap; the add-on's pages are written"
 save_access '["vip"]'
 publish_members
 [ -f "$OUT/members/members-e2e.html" ] || fail "a vip page is not in members/"
@@ -301,26 +307,19 @@ publish_members
 [ -f "$OUT/members-e2e.html" ] || fail "made public, the page is not at the root"
 [ ! -f "$OUT/members/members-e2e.html" ] || fail "made public, the page is still in members/"
 pass "made public, it is at the root only"
-save_access '["gold"]'
-code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "$UH" "$API/pages/members-e2e/publish")
-[ "$code" = 400 ] || fail "publishing a level the site lacks: $code, want 400"
-[ -f "$OUT/members-e2e.html" ] || fail "a refused publish changed the site"
-pass "a level the site does not have is refused, and the site is left alone"
-curl -sf -H "$UH" "$API/site" | grep -q '"role":"subscribe","slug":"subscribe","builtin":false' ||
-	fail "/api/site does not say the subscribe page is the site's"
 code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "$UH" "$API/pages/subscribe/unpublish")
-[ "$code" = 200 ] || fail "unpublishing the subscribe page while membership is on: $code, want 200"
-grep -q '<title>Members only' "$OUT/subscribe.html" || fail "unpublished, the subscribe page is not scribe's own"
-curl -sf -H "$UH" "$API/site" | grep -q '"role":"subscribe","slug":"subscribe","builtin":true' ||
-	fail "/api/site does not say the subscribe page is built in"
-pass "the site's subscribe page unpublished, scribe writes its own"
-# Membership off: the pages for members are not built.
+[ "$code" = 200 ] || fail "unpublishing the subscribe page: $code, want 200"
+grep -q '<title>Members only' "$OUT/subscribe.html" || fail "unpublished, the subscribe page does not have the add-on's words"
+pass "the site's subscribe page unpublished, the add-on's words are written"
+# Without the add-on, a page for members is refused, and the site left
+# alone.
+git -C "$CONTENT" rm -rq addons
+git -C "$CONTENT" -c user.name=e2e -c user.email=e2e@example.test commit -qm "no add-on" || fail "removing the add-on"
 save_access '["basic"]'
-sed -i.bak 's/^  enabled: true$/  enabled: false/' "$CONTENT/site.yaml" && rm -f "$CONTENT/site.yaml.bak"
-publish_members
-[ ! -e "$OUT/members" ] && [ ! -f "$OUT/members-e2e.html" ] ||
-	fail "membership off, and the site has a page for members: $(ls "$OUT")"
-pass "membership off: a page for members is built nowhere"
+code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "$UH" "$API/pages/members-e2e/publish")
+[ "$code" = 400 ] || fail "publishing a members page with no add-on: $code, want 400"
+[ -f "$OUT/members-e2e.html" ] || fail "a refused publish changed the site"
+pass "without the add-on, a page for members is refused, and the site is left alone"
 save_access null
 
 # --- flags -----------------------------------------------------------------

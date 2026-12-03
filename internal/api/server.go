@@ -16,6 +16,7 @@ import (
 	"log"
 	"net/http"
 	"net/url"
+	"os"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -102,28 +103,18 @@ type Server struct {
 
 // hookEvent is what a hook is told about an event on a page: who, in
 // what role, and for a page event the page's file, title and address
-// (scribe-hooks(8)): its levels, the levels it reaches and its addresses
-// on the site, and for post-build the site's levels.  env adds or
-// overrides.
+// (scribe-hooks(8)): its access and its address on the site, and the
+// restricted directory of the add-on that serves the restricted pages.
+// env adds or overrides.
 func (s *Server) hookEvent(r *http.Request, name, slug string, env map[string]string) hooks.Event {
 	e := hooks.Event{Name: name, Slug: slug, User: userFrom(r), Role: string(roleFrom(r)),
 		Env: map[string]string{}}
 	site, siteErr := config.Load(s.repo.Dir())
-	if v := site.MembershipEnv(); siteErr == nil && v != "" {
-		e.Env["SCRIBE_MEMBERSHIP"] = v
-	}
-	if v := site.MembersDirEnv(); siteErr == nil && v != "" {
-		e.Env["SCRIBE_MEMBERS"] = v
-		e.Env["SCRIBE_RESTRICTED"] = v
-	}
 	// The add-on that serves the restricted pages (scribe-addons(5))
 	// names their directory.
 	restricted := s.restrictedAddon()
 	if restricted != nil {
 		e.Env["SCRIBE_RESTRICTED"] = restricted.Restricted.Dir
-	}
-	if name == "post-build" && siteErr == nil {
-		e.Env["SCRIBE_LEVELS"] = site.LevelsEnv()
 	}
 	if slug != "" && name != "post-build" {
 		e.Env["SCRIBE_PAGE"] = s.repo.WorkingFile(slug)
@@ -138,17 +129,17 @@ func (s *Server) hookEvent(r *http.Request, name, slug string, env map[string]st
 			}
 		}
 		if siteErr == nil {
-			// A level the site lacks reaches nothing: the page has no
-			// address until it is fixed, and the publish refuses it.
-			if access != nil && restricted != nil {
-				u := site.BaseURL + "/" + restricted.Restricted.Dir + "/" + slug + ".html"
-				e.Env["SCRIBE_URL"], e.Env["SCRIBE_URLS"] = u, u
-			} else if urls := site.PageURLs(slug, access); len(urls) > 0 {
-				e.Env["SCRIBE_URL"] = urls[0]
-				e.Env["SCRIBE_URLS"] = strings.Join(urls, " ")
+			// A restricted page on a site with no add-on to serve it has
+			// no address: the publish refuses it.
+			u := ""
+			switch {
+			case access == nil:
+				u = site.BaseURL + "/" + slug + ".html"
+			case restricted != nil:
+				u = site.BaseURL + "/" + restricted.Restricted.Dir + "/" + slug + ".html"
 			}
-			if access != nil && site.MembershipOn() {
-				e.Env["SCRIBE_REACH"] = strings.Join(config.LevelNames(site.Reach(access)), " ")
+			if u != "" {
+				e.Env["SCRIBE_URL"], e.Env["SCRIBE_URLS"] = u, u
 			}
 		}
 	}
@@ -600,45 +591,16 @@ func (s *Server) handleTheme(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, th)
 }
 
-// handleSite answers what the editor needs of site.yaml: the membership
-// levels, which the page details offer as Access, the subscribe page's
-// slug, and whether membership is on with the pages it names, each
-// with builtin: true when the site has no published page of its slug,
-// so the build writes scribe's own words.  A site.yaml that does not
-// load is a 500 carrying the reason, as for the theme: the site will
-// not build either.
+// handleSite answers what the editor needs of site.yaml: the video
+// providers it allows.  A site.yaml that does not load is a 500 carrying
+// the reason, as for the theme: the site will not build either.
 func (s *Server) handleSite(w http.ResponseWriter, r *http.Request) {
 	site, err := config.Load(s.repo.Dir())
 	if err != nil {
 		writeErr(w, 500, err.Error())
 		return
 	}
-	levels := site.Access
-	if levels == nil {
-		levels = []config.Level{}
-	}
-	// The page types whose first publish is mailed to the members.
-	mailTypes := []string{}
-	if site.MembershipOn() && site.Membership.Mail != nil {
-		mailTypes = append(mailTypes, site.Membership.Mail.Types...)
-	}
-	pages := []config.MemberPage{}
-	for _, p := range site.MemberPages() {
-		st := s.repo.State(p.Slug)
-		p.Builtin = p.CanBeBuiltin() && st != gitrepo.StatePublished && st != gitrepo.StateModified
-		pages = append(pages, p)
-	}
-	writeJSON(w, 200, map[string]any{
-		"levels":    levels,
-		"subscribe": site.SubscribeSlug(),
-		"membership": map[string]any{
-			"enabled": site.MembershipOn(),
-			"dir":     site.MembersDirEnv(),
-			"pages":   pages,
-			"mail":    map[string]any{"types": mailTypes},
-		},
-		"video": site.Videos(),
-	})
+	writeJSON(w, 200, map[string]any{"video": site.Videos()})
 }
 
 // handleServerVersion reports the version of the server, which the
@@ -1065,7 +1027,7 @@ func (s *Server) handleDelete(w http.ResponseWriter, r *http.Request) {
 		s.forbid(w, r, "the page is on the site: deleting it takes it off, which a publisher must do")
 		return
 	}
-	if msg := s.memberPageInUse(slug, "deleted"); msg != "" {
+	if msg := s.addonPageInUse(slug, "deleted"); msg != "" {
 		writeErr(w, 409, msg)
 		return
 	}
@@ -1161,54 +1123,46 @@ func (s *Server) rebuild(r *http.Request, slug string) string {
 	return s.fire(r, "post-build", slug, nil)
 }
 
-// accessProblem says why a page with these levels cannot be published,
-// and the status to answer with; "" when it can.  The levels must be
-// the site's, and the subscribe page must be public, since the web
-// server sends a reader without a level there.
+// accessProblem says why a page with this access cannot be published,
+// and the status to answer with; "" when it can.  An add-on must serve
+// the restricted pages (the names are its own, and its pre-publish hook
+// says whether it knows them), and its own pages, which visitors who are
+// not signed in are sent to, must be public (scribe-addons(5)).
 func (s *Server) accessProblem(slug string, access []string) (string, int) {
 	if access == nil {
-		// A public page needs nothing of site.yaml.
 		return "", 0
 	}
-	site, err := config.Load(s.repo.Dir())
-	if err != nil {
-		return err.Error(), 500
+	a := s.restrictedAddon()
+	if a == nil {
+		return addons.ErrNoRestricted.Error(), 400
 	}
-	// An add-on serves the restricted pages: the names are its own, and
-	// its pre-publish hook says whether it knows them (scribe-addons(5)).
-	// Its own pages, which visitors who are not signed in are sent to,
-	// must be public.
-	if a := s.restrictedAddon(); a != nil {
-		for _, p := range a.Pages {
-			if p.Slug == slug {
-				return "this is the " + p.Role + " page of " + a.Name + ", which visitors who are not signed in are sent to: it must be public", 400
-			}
+	for _, p := range a.Pages {
+		if p.Slug == slug {
+			return "this is the " + p.Role + " page of " + a.Name + ", which visitors who are not signed in are sent to: it must be public", 400
 		}
-		return "", 0
-	}
-	if err := site.CheckAccess(access); err != nil {
-		return err.Error(), 400
-	}
-	if role := site.MemberPageRole(slug); role != "" {
-		return "this is the " + role + " page (site.yaml membership), which readers who are not signed in are sent to: it must be public", 400
 	}
 	return "", 0
 }
 
-// memberPageInUse says why a page membership names may not be taken
-// off the site (done: "deleted", "unpublished"), or "" when it may.
-// Only the license page is kept: the build needs it while membership
-// is on, since scribe has no words for the agreement.  The others may
-// go, and the build writes scribe's own words in their place.  A
-// site.yaml that does not load is left to the build to report.
-func (s *Server) memberPageInUse(slug, done string) string {
-	site, err := config.Load(s.repo.Dir())
+// addonPageInUse says why a page an add-on supplies may not be taken off
+// the site (done: "deleted", "unpublished"), or "" when it may: the
+// add-on has no words of its own for it (addons/<name>/pages/<slug>.md),
+// so the build would stop without it.  Add-ons that cannot be read are
+// left to the build to report.
+func (s *Server) addonPageInUse(slug, done string) string {
+	set, err := addons.Load(s.repo.Dir())
 	if err != nil {
 		return ""
 	}
-	for _, p := range site.MemberPages() {
-		if p.Slug == slug && !p.CanBeBuiltin() {
-			return "this is the " + p.Role + " page (site.yaml membership), which the site needs while membership is on: name another page there before this one is " + done
+	for _, a := range set.List {
+		for _, p := range a.Pages {
+			if p.Slug != slug {
+				continue
+			}
+			f := filepath.Join(s.repo.Dir(), addons.Dir, a.Name, "pages", slug+".md")
+			if _, err := os.Stat(f); err != nil {
+				return "this is the " + p.Role + " page of " + a.Name + ", which has no words of its own for it (addons/" + a.Name + "/pages/" + slug + ".md): give it some, or name another page in its addon.yaml, before this one is " + done
+			}
 		}
 	}
 	return ""
@@ -1255,7 +1209,7 @@ func (s *Server) handleSetPublished(want bool) http.HandlerFunc {
 			}
 		}
 		if !want {
-			if msg := s.memberPageInUse(slug, "unpublished"); msg != "" {
+			if msg := s.addonPageInUse(slug, "unpublished"); msg != "" {
 				writeErr(w, 409, msg)
 				return
 			}
@@ -1441,18 +1395,12 @@ func (s *Server) restrictedAddon() *addons.Addon {
 }
 
 // addonProblem says why a page cannot be published for its add-ons
-// (scribe-addons(5)): the add-ons cannot be read, one serves the
-// restricted pages while site.yaml membership is on, or the page has a
+// (scribe-addons(5)): the add-ons cannot be read, or the page has a
 // block the site cannot take.  Each would stop the build after it.
 func (s *Server) addonProblem(slug string, fm page.Frontmatter) (string, int) {
 	set, err := addons.Load(s.repo.Dir())
 	if err != nil {
 		return err.Error(), 500
-	}
-	if a := set.Restricted(); a != nil {
-		if site, err := config.Load(s.repo.Dir()); err == nil && site.MembershipOn() {
-			return "addons/" + a.Name + " serves the restricted pages, and site.yaml membership is on: one of the two", 500
-		}
 	}
 	if err := set.CheckBlocks(fm); err != nil {
 		return "pages/" + slug + ".md: " + err.Error(), 400

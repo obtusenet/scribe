@@ -18,7 +18,7 @@ import { accountPath } from './base'
 import { controlsFor, EVERYTHING, mayFrom, type May } from './roles'
 import { outcome, refusal } from './outcome'
 import { typeOptions, type ThemeInfo } from './pagetype'
-import { accessField, accessHint, accessOptions, mailHint, type SiteInfo } from './access'
+import { accessField, accessOptions, type Level, type SiteInfo } from './access'
 import {
   askChoices,
   askInfo,
@@ -89,10 +89,10 @@ interface State {
   theme: ThemeInfo | null
   /** Why the theme did not load, shown under the menu. */
   themeError: string
-  /** The site's membership levels, for the Access boxes; null until
-   * they load, or when site.yaml does not. */
+  /** What the editor needs of site.yaml (the video providers); null
+   * until it loads, or when it does not. */
   site: SiteInfo | null
-  /** Why site.yaml did not load, shown under the boxes. */
+  /** Why site.yaml did not load. */
   siteError: string
   /** True while the page is shown as Markdown, in the text box, rather
    * than in the formatted editor. */
@@ -312,9 +312,10 @@ function renderFilterControls(fs: Facets, f: Filter) {
   accessSelect.hidden = fs.levels.length === 0
 }
 
-/** A level's label from site.yaml, or its name when the site lacks it. */
+/** A level's label, as the add-on that serves the restricted pages
+ * offers it, or its name. */
 function levelLabel(name: string): string {
-  return state.site?.levels.find((l) => l.name === name)?.label || name
+  return accessLevels()?.find((l) => l.name === name)?.label || name
 }
 
 /** A lock on a page for members, naming who it is for; null for a
@@ -536,15 +537,13 @@ function renderTypeHint() {
   renderMailHint()
 }
 
-/** Whether publishing the page mails the members, as its type and its
- * flags stand in the details. */
+/** What an add-on says of the tags, as the details stand: the members'
+ * add-on says whether publishing the page mails the members. */
 function renderMailHint() {
-  const type = el<HTMLSelectElement>('fm-template').value
-  const flags = splitTagsField(el<HTMLInputElement>('fm-tags').value).flags
-  const labelOf = (name: string) => state.theme?.types.find((t) => t.name === name)?.label ?? name
-  // An add-on that says something of the tags says it instead.
+  // What an add-on says of the tags (the members' add-on: whether the
+  // page is mailed).
   const said = ownField(state.addons, 'tags')?.info ? state.addonInfo['tags'] : undefined
-  const text = said ? (said.text ?? '') : mailHint(state.site, type, flags, labelOf)
+  const text = said?.text ?? ''
   el<HTMLElement>('fm-mail-info').textContent = text
   el<HTMLButtonElement>('btn-mail-info').hidden = text === ''
   const hint = el<HTMLElement>('fm-tags-hint')
@@ -564,7 +563,7 @@ function checkedAccess(): string[] {
  * then they show, marked, so the reason the publish is refused is on
  * the screen. */
 function renderAccess(current: string[]) {
-  const options = accessOptions(accessSite(), current)
+  const options = accessOptions(accessLevels(), current)
   const field = el<HTMLFieldSetElement>('fm-access-field')
   field.hidden = options.length === 0 && !accessError() && !ownField(state.addons, 'access')
   el<HTMLElement>('fm-access').replaceChildren(
@@ -592,7 +591,7 @@ function renderAccess(current: string[]) {
 function renderAccessHint() {
   const names = checkedAccess()
   const hint = el<HTMLElement>('fm-access-hint')
-  const missing = accessOptions(accessSite(), names).some((o) => o.missing && o.checked)
+  const missing = accessOptions(accessLevels(), names).some((o) => o.missing && o.checked)
   const field = ownField(state.addons, 'access')
   const said = field?.info ? state.addonInfo['access'] : undefined
   const error =
@@ -600,12 +599,12 @@ function renderAccessHint() {
     (missing
       ? field
         ? `This page names a level ${field.addon} does not offer: it will not be readable until it is unticked.`
-        : 'This page names a level site.yaml does not have: it cannot be published until it is unticked.'
+        : 'No add-on of the site serves pages for members: this page cannot be published until its levels are unticked.'
       : '') ||
     said?.error ||
     ''
-  // An add-on that serves the restricted pages says who can read them.
-  const info = error ? '' : field ? (said?.text ?? '') : accessHint(state.site, names)
+  // The add-on that serves the restricted pages says who can read them.
+  const info = error ? '' : (said?.text ?? '')
   hint.textContent = error
   hint.dataset.kind = error ? 'error' : ''
   el<HTMLElement>('fm-access-info').textContent = info
@@ -619,7 +618,7 @@ function renderAttention() {
   const opt = el<HTMLSelectElement>('fm-template').selectedOptions[0]
   const typeMissing = opt?.dataset.missing === 'true'
   const names = checkedAccess()
-  const accessMissing = accessOptions(accessSite(), names).some((o) => o.missing && o.checked)
+  const accessMissing = accessOptions(accessLevels(), names).some((o) => o.missing && o.checked)
   const siteBroken = accessError() !== '' && names.length > 0
   el<HTMLButtonElement>('meta-attention').hidden = !(state.themeError || typeMissing || accessMissing || siteBroken)
 }
@@ -650,20 +649,20 @@ async function loadAddons() {
   await Promise.all(asks)
 }
 
-/** Where the Access boxes come from: the choices of the add-on that
- * serves the restricted pages, or site.yaml's levels. */
-function accessSite(): SiteInfo | null {
-  if (ownField(state.addons, 'access')) {
-    return { levels: choicesAsLevels(state.choices['access'] ?? []), subscribe: '' }
-  }
-  return state.site
+/** The Access boxes' levels: the choices of the add-on that serves the
+ * restricted pages; none on a site without one; null while they have
+ * not loaded, or could not be. */
+function accessLevels(): Level[] | null {
+  if (state.addons === null) return null
+  if (!ownField(state.addons, 'access')) return []
+  const choices = state.choices['access']
+  return choices ? choicesAsLevels(choices) : null
 }
 
 /** Why the Access boxes could not be drawn. */
 function accessError(): string {
   if (state.addonsError) return state.addonsError
-  if (ownField(state.addons, 'access')) return state.choiceErrors['access'] ?? ''
-  return state.siteError
+  return ownField(state.addons, 'access') ? (state.choiceErrors['access'] ?? '') : ''
 }
 
 /** The fields of the add-ons' blocks, as drawn, by key. */

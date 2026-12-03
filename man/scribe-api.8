@@ -104,40 +104,13 @@ None: an empty list.
 .It GET Pa /api/site
 What the editor needs of
 .Pa site.yaml :
-the membership levels, which it offers as Access, the subscribe page's
-slug (empty when membership is off), and whether membership is on,
-with the pages it names
-.Pq Xr scribe-membership 7 :
-.Bd -literal -offset indent
-{"levels": [{"name", "label", "includes", "paid"}],
- "subscribe",
- "membership": {"enabled", "dir",
-                "pages": [{"role", "slug", "builtin"}],
-                "mail": {"types"}},
- "video"}
-.Ed
-.Pp
-.Cm builtin
-is true for a page the site has not published, which the build writes
-with scribe's own words; always false for the license, which has none.
-.Cm mail.types
-is the page types whose first publish is mailed to the members
-.Pq Cm membership: mail: types ;
-empty when none is.
-.Cm dir
-is the members' directory, where a page with
-.Cm access
-is written, empty when membership is off; a level has had no
-.Cm dir
-since 0.28.0.
-.Pp
-.Cm video
-is the video providers the site allows, which the editor's
+.Dl {"video"}
+the video providers the site allows, which the editor's
 .Sy Video
 button accepts.
-.Cm levels
-is empty for a site with none
-.Pq Xr scribe-content 5 .
+Before scribe 0.31.0 it gave the membership levels and pages too;
+those are the members' add-on's now, and the editor asks it
+.Pq Pa /api/addons .
 A
 .Pa site.yaml
 that does not load is answered
@@ -194,12 +167,12 @@ different, and is never given by a save.
 A client that does not know the field cannot wipe it.
 .Pp
 .Cm access ,
-the page's membership levels, is kept as sent, like
+who the page is for, is kept as sent, like
 .Cm template ;
-whether the site has the levels is checked when the page is published.
+whether the site can serve it is checked when the page is published.
 Left out, the page is public from its next publish, so a client that
 does not know the field must send it back as it read it.
-An empty list, a name given twice, or one that cannot be a level is
+An empty list, a name given twice, or one that cannot be a name is
 refused with 400, and the page is left as it was.
 .Pp
 .Cm commit
@@ -209,13 +182,13 @@ fill the history with commits.
 .It DELETE Pa /api/pages/<slug>
 Remove a page and its assets.
 A page that was on the site is taken off it: the site is rebuilt.
-The license page
-.Pa site.yaml Ns 's
-.Cm membership
-names, while membership is on, is refused with
+A page an add-on supplies that the add-on has no words for, such as
+the members' license, is refused with
 .Dq 409 Conflict ,
 since the build needs it; the same for unpublishing it.
-The other pages it names may go: scribe writes its own in their place.
+The other pages it supplies may go: the build writes the add-on's words
+in their place
+.Pq Xr scribe-addons 5 , PAGES .
 The answer is
 .Cm {"ok": true} ,
 with a
@@ -232,21 +205,18 @@ A page whose
 another page has, such as a file copied by hand, is refused with
 .Dq 409 Conflict ,
 naming the other page.
-A page whose
+A page with
 .Cm access
-names a level
-.Pa site.yaml
-does not have, or a members page that is one of the pages
-.Pa site.yaml Ns 's
-.Cm membership
-names, is refused with
+on a site none of whose add-ons serves the restricted pages, or one of
+an add-on's pages with
+.Cm access ,
+is refused with
 .Dq 400 Bad Request ,
 saying why, before anything is published: the build would fail on it.
-A members page is checked against
-.Pa site.yaml ,
-so one that does not load is
-.Dq 500 Internal Server Error ;
-a public page needs nothing of it.
+Whether the add-on knows the names is its
+.Pa pre-publish
+hook's to say
+.Pq Xr scribe-addons 5 .
 The answer is
 .Cm {\(dqslug\(dq, \(dqpublished\(dq, \(dqetag\(dq, \(dqstate\(dq, \(dqid\(dq} ,
 with a

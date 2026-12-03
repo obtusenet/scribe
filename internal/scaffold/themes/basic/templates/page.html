@@ -18,7 +18,6 @@
   {{- if not .Page.Date.IsZero}}<time datetime="{{date .Page.Date}}">{{date .Page.Date}}</time>{{end -}}
 </p>{{end}}
 {{.Page.Content}}
-{{template "membership-box" .}}
 {{- with .Page.Tags}}<p class="tags">
 {{range .}}<a href="{{tagurl .}}">{{.}}</a>
 {{end}}</p>{{end}}

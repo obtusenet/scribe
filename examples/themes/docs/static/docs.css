@@ -252,8 +252,8 @@ ol.chapters-list a::before { content: counter(page) "  "; color: var(--ochre); f
   html { scroll-behavior: smooth; }
 }
 
-/* Membership: what site-members.js writes on the pages site.yaml's
- * membership names (scribe-membership(7)).  Buttons and fields take the
+/* Membership: what the members' script writes on the pages of the
+ * members' add-on (scribe-membership(7)).  Buttons and fields take the
  * text's colour, so they keep its contrast in every scheme. */
 .membership { margin: 2rem 0; padding-top: 1rem; border-top: 1px solid var(--rule); }
 .membership h2 { font-size: 1.15rem; margin: 1.5rem 0 .5rem; }

@@ -1,30 +1,29 @@
 // Copyright (c) 2026 Obtuse Networking LLC
 // SPDX-License-Identifier: MIT
 //
-// Membership (scribe-membership(7)).  On the pages site.yaml's
-// membership names, this asks the member service who is signed in and
-// offers what the page is for: to sign in or become a member, to sign
-// out, to manage the membership, to say why a page did not open, or to
-// answer the license.  The pages are the site's own, written in the
-// editor; without this script their text and links still work.
+// Membership (scribe-membership(7)).  On the pages the add-on names
+// (addons/populi/addon.yaml, pages), this asks the member service who is
+// signed in and offers what the page is for: to sign in or become a
+// member, to sign out, to manage the membership, to say why a page did
+// not open, or to answer the license.  The pages are built by scribe in
+// the site's theme; without this script their text and links still
+// work.
 //
-// The theme loads it only when membership is on:
+// The service serves it, at <service>/members.js; the add-on's template
+// populi/head loads it on every page of a site with the add-on:
 //
-//   <script src="/site-members.js" defer data-service="/membership"
+//   <script src="/membership/members.js" defer data-service="/membership"
 //     data-signet="/account" data-signin="/signin.html" ...></script>
 //
-// and puts <div class="membership" id="membership"> after a membership
-// page's text, which this fills: what is in it (the theme's links, for a
-// reader without JavaScript) is replaced once the member service
-// answers (the box is then marked data-filled), and kept when it does
-// not.  data-register is signet's page
-// for creating an account, or empty when readers may not (site.yaml's
-// membership: register); a theme that does not give it offers signet's
-// /register.  It speaks only to the site's own
-// host, and writes no HTML it is given: every word on the page is set
-// as text.
-//
-// The same file is in every theme that ships with scribe.
+// and its template populi/box puts <div class="membership"
+// id="membership"> after the text of one of its pages, which this
+// fills: what is in it (links, for a reader without JavaScript) is
+// replaced once the member service answers (the box is then marked
+// data-filled), and kept when it does not.  data-register is signet's
+// page for creating an account, or empty when readers may not
+// (populi.yaml register); without it, signet's /register.  It speaks
+// only to the site's own host, and writes no HTML it is given: every
+// word on the page is set as text.
 (function () {
   'use strict'
   var me = document.currentScript

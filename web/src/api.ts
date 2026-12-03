@@ -21,9 +21,8 @@ export interface Frontmatter {
   description?: string
   author?: string
   template?: string
-  /** The membership levels of site.yaml the page is for; absent for a
-   * public page.  The editor keeps it through a save (the form starts
-   * from the loaded front matter); 26.7 adds the control. */
+  /** The levels the page is for, as the add-on that serves the
+   * restricted pages names them; absent for a public page. */
   access?: string[]
   tags?: string[]
   /** Marks for the theme, written "#name" in the Tags field. */
@@ -220,7 +219,7 @@ export const api = {
     await fetch(logoutPath(), { method: 'POST', headers: { Accept: 'application/json' } })
   },
 
-  /** The site's membership levels and its subscribe page. */
+  /** What the editor needs of site.yaml: the video providers. */
   site(): Promise<SiteInfo> {
     return request<SiteInfo>('/api/site')
   },

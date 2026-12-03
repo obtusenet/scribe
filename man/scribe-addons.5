@@ -43,8 +43,8 @@ The add-on reads the content repository as any program may: the
 contract between them is files and addresses, not code, so an add-on
 can be written in any language.
 .Pp
-The members' add-on,
-.Xr populi 8 ,
+The members' add-on, populi
+.Pq Xr scribe-membership 7 ,
 is the one scribe's own examples are written for.
 .Sh THE ADD-ON DIRECTORY
 .Bd -literal -offset indent
@@ -59,7 +59,7 @@ addons/<name>/
 The directory's name is the add-on's name: lower case letters, digits
 and dashes, as a slug.
 An add-on's program, or the administrator, writes the directory
-.Pq Ic populi init ;
+.Pq Ic scribe-members init ;
 it is committed like the rest of the site, and scribe never writes it.
 .Sh ADDON.YAML
 .Bd -literal -offset indent
@@ -305,6 +305,14 @@ which stops the build when the template is not there, even where the
 .Ic {{if}}
 around it is false, so a theme could not be built without the add-on.
 .Pp
+The function
+.Ic addonurl
+gives the address of a page an add-on supplies, by its role, and
+nothing on a site without it:
+.Bd -literal -offset indent
+{{with addonurl "populi" "manage"}}<a href="{{.}}">Account</a>{{end}}
+.Ed
+.Pp
 A theme replaces one of them with its own,
 .Pa templates/addons/<name>/<template>.html ,
 to keep the site's look.
@@ -340,7 +348,9 @@ it mails, indexes or tells its program after.
 Several hooks answer one event through
 .Pa run-parts ,
 from
-.Pa examples/hooks :
+.Pa examples/hooks ;
+the members' add-on's are in
+.Pa examples/membership/hooks :
 .Bd -literal -offset indent
 hooks/pre-publish         run-parts
 hooks/pre-publish.d/50-populi-levels
@@ -377,13 +387,14 @@ an add-on page the theme has no template for.
 .Sh SEE ALSO
 .Xr scribe-content 5 ,
 .Xr scribe-themes 5 ,
-.Xr populi 8 ,
+.Xr scribe-membership 7 ,
 .Xr scribe-hooks 8 ,
+.Xr scribe-members 8 ,
 .Xr scribe-serve 8
 .Sh HISTORY
 Add-ons came in scribe 0.31.0.
 Before, membership was part of scribe, in
 .Pa site.yaml
 .Cm membership ;
-.Xr populi 8
+.Xr scribe-membership 7
 says how to move a site.

@@ -12,31 +12,38 @@ import (
 	"testing"
 )
 
-// The sample site with levels: the survey (in the nav, with an image
-// and tags) is for basic members, and vip includes basic.
+// The sample site with the members' add-on as scribe-members init
+// writes it, with two levels and a license: the survey (in the nav, with
+// an image and tags) is for basic members, and vip includes basic.
 func levelsSampleSite(t *testing.T, name, src string) string {
 	t.Helper()
 	dir := sampleSite(t, name, src)
-	site, err := os.ReadFile(filepath.Join(dir, "site.yaml"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	site = append(site, []byte("access:\n  - name: basic\n    label: Basic members\n  - name: vip\n    label: VIP\n    includes: [basic]\nmembership:\n  enabled: true\n  license: license\n")...)
-	if err := os.WriteFile(filepath.Join(dir, "site.yaml"), site, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	// The pages membership names: the license and the account page are
-	// the examples' (scribe-membership(7)); sign in, sign out and
-	// subscribe are scribe's own.
-	examples := filepath.Join("..", "..", "examples", "membership", "pages")
-	for _, name := range []string{"license.md", "account.md"} {
-		b, err := os.ReadFile(filepath.Join(examples, name))
+	addon := filepath.Join(dir, "addons", "populi")
+	copyTree(t, filepath.Join("..", "members", "skeleton"), addon)
+	edit := func(file, old, new string) {
+		t.Helper()
+		b, err := os.ReadFile(file)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(filepath.Join(dir, "pages", name), b, 0o644); err != nil {
+		if !strings.Contains(string(b), old) {
+			t.Fatalf("%s lacks %q", file, old)
+		}
+		if err := os.WriteFile(file, []byte(strings.Replace(string(b), old, new, 1)), 0o644); err != nil {
 			t.Fatal(err)
 		}
+	}
+	edit(filepath.Join(addon, "populi.yaml"), "  - name: basic\n    label: Basic\n",
+		"  - name: basic\n    label: Basic members\n  - name: vip\n    label: VIP\n    includes: [basic]\n")
+	edit(filepath.Join(addon, "addon.yaml"), "  - {role: subscribe, slug: subscribe}\n",
+		"  - {role: subscribe, slug: subscribe}\n  - {role: license, slug: license}\n")
+	// The license is the site's page (scribe-membership(7)).
+	b, err := os.ReadFile(filepath.Join("..", "..", "examples", "membership", "pages", "license.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "pages", "license.md"), b, 0o644); err != nil {
+		t.Fatal(err)
 	}
 	p := filepath.Join(dir, "pages", "harbour-survey.md")
 	survey, err := os.ReadFile(p)
@@ -63,8 +70,8 @@ func brokenLinks(t *testing.T, out string) []string {
 		}
 		b, _ := os.ReadFile(p)
 		for _, m := range localRef.FindAllStringSubmatch(string(b), -1) {
-			if strings.HasPrefix(m[1], "/account/") {
-				continue // the members' signet, not the site
+			if strings.HasPrefix(m[1], "/account/") || strings.HasPrefix(m[1], "/membership/") {
+				continue // the members' signet and service, not the site
 			}
 			target := filepath.Join(out, filepath.FromSlash(m[1]))
 			if strings.HasSuffix(m[1], "/") {
@@ -136,22 +143,22 @@ func TestExampleThemesWithLevels(t *testing.T) {
 					t.Errorf("the site has a level's directory %s/", gone)
 				}
 			}
-			// The membership pages, written by the theme's
-			// membership.html whether their words are the site's or
-			// scribe's, carry the script, told where things are, and the
-			// box it fills, with the links that work without it; every
-			// page links the account.
+			// The add-on's pages, written by the theme's
+			// addons/populi.html whether their words are the site's or
+			// the add-on's, carry the script, told where things are, and
+			// the box it fills, with the links that work without it;
+			// every page links the account.
 			boxes := map[string]string{
-				"signin.html":    `<div class="membership" id="membership"><p class="membership-actions"><a href="/account/login?referrer=%2Fsignin.html">Sign in</a> <a href="/account/register">Create an account</a></p></div>`,
+				"signin.html":    `<div class="membership" id="membership"><p class="membership-actions"><a href="/account/login?referrer=%2fsignin.html">Sign in</a> <a href="/account/register">Create an account</a></p></div>`,
 				"signout.html":   `<div class="membership" id="membership"><p class="membership-actions"><a href="/account/logout">Sign out</a></p></div>`,
-				"account.html":   `<div class="membership" id="membership"><p class="membership-actions"><a href="/account/login?referrer=%2Fsignin.html">Sign in</a> <a href="/account/account">Change your password</a> <a href="/signout.html">Sign out</a></p></div>`,
-				"subscribe.html": `<div class="membership" id="membership"><p class="membership-actions"><a href="/account/login?referrer=%2Fsignin.html">Sign in</a> <a href="/signin.html">Become a member</a></p></div>`,
+				"account.html":   `<div class="membership" id="membership"><p class="membership-actions"><a href="/account/login?referrer=%2fsignin.html">Sign in</a> <a href="/account/account">Change your password</a> <a href="/signout.html">Sign out</a></p></div>`,
+				"subscribe.html": `<div class="membership" id="membership"><p class="membership-actions"><a href="/account/login?referrer=%2fsignin.html">Sign in</a> <a href="/signin.html">Become a member</a></p></div>`,
 				"license.html":   `<div class="membership" id="membership" hidden></div>`,
 			}
 			for f, box := range boxes {
 				body := read(t, out, f)
 				for _, want := range []string{
-					`<script src="/site-members.js" defer data-service="/membership" data-signet="/account" data-signin="/signin.html" data-signout="/signout.html" data-manage="/account.html" data-subscribe="/subscribe.html" data-license="/license.html" data-register="/account/register"></script>`,
+					`<script src="/membership/members.js" defer data-service="/membership" data-signet="/account" data-signin="/signin.html" data-signout="/signout.html" data-manage="/account.html" data-subscribe="/subscribe.html" data-license="/license.html" data-register="/account/register"></script>`,
 					box,
 					`class="membership-noscript"`,
 					`membership-page`,
@@ -188,8 +195,9 @@ func TestExampleThemesLinks(t *testing.T) {
 			if err := Run(dir, out); err != nil {
 				t.Fatal(err)
 			}
-			// No membership: nothing of it on the site.
-			if idx := read(t, out, "index.html"); strings.Contains(idx, "site-members.js") || strings.Contains(idx, `id="membership"`) {
+			// No members' add-on: nothing of it on the site.
+			if idx := read(t, out, "index.html"); strings.Contains(idx, "members.js") || strings.Contains(idx, `id="membership"`) ||
+				strings.Contains(idx, "Account") {
 				t.Errorf("a site without membership carries its script or box")
 			}
 			if broken := brokenLinks(t, out); len(broken) > 0 {
@@ -205,12 +213,12 @@ func TestExampleThemesNoRegister(t *testing.T) {
 	for name, src := range themeDirs {
 		t.Run(name, func(t *testing.T) {
 			dir := levelsSampleSite(t, name, src)
-			p := filepath.Join(dir, "site.yaml")
-			site, err := os.ReadFile(p)
+			p := filepath.Join(dir, "addons", "populi", "populi.yaml")
+			b, err := os.ReadFile(p)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := os.WriteFile(p, append(site, "  register: false\n"...), 0o644); err != nil {
+			if err := os.WriteFile(p, []byte(strings.Replace(string(b), "register: true", "register: false", 1)), 0o644); err != nil {
 				t.Fatal(err)
 			}
 			out := filepath.Join(t.TempDir(), "site")
@@ -220,8 +228,7 @@ func TestExampleThemesNoRegister(t *testing.T) {
 			body := read(t, out, "signin.html")
 			for _, want := range []string{
 				`data-register=""`,
-				`<p class="membership-actions"><a href="/account/login?referrer=%2Fsignin.html">Sign in</a></p>`,
-				`Accounts are made by the site`,
+				`<p class="membership-actions"><a href="/account/login?referrer=%2fsignin.html">Sign in</a></p>`,
 			} {
 				if !strings.Contains(body, want) {
 					t.Errorf("signin.html lacks %s", want)

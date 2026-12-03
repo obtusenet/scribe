@@ -91,7 +91,7 @@ make themes-check   # every shipped theme in a headless browser
 free port, and cleans up after itself.
 
 `make themes-check` builds a sample site with each shipped theme, and
-again with membership levels (`<theme>-levels`, where the harbour
+again with the members' add-on (`<theme>-levels`, where the harbour
 survey is a page for basic members), and opens every page at a phone's,
 a tablet's and a desktop's width, light and dark.  It fails on sideways scrolling, a request to another site,
 low contrast, a broken colour scheme toggle, or a page that needs

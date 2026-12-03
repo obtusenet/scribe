@@ -29,8 +29,8 @@
 # (8182), nginx-levels.conf (8282) and httpd-levels.conf (8382), each
 # with a real scribe-members (over HTTP for Caddy and nginx, FastCGI for
 # httpd) and the members' signet under /account (HTTP, and for httpd a
-# second one over FastCGI on the same database).  The site gets two
-# levels, basic and vip, which includes basic, and membership on; a
+# second one over FastCGI on the same database).  The site gets the
+# members' add-on, with two levels, basic and vip, which includes basic; a
 # page of each is published through the editor, and three accounts
 # sign in through the site, two of which sign up through the member
 # API.  Checked:
@@ -49,7 +49,7 @@
 #     never served;
 #   - the member API answers through the web server;
 #   - a page published for basic mails its members (the sample
-#     post-publish-notify hook, scribe-members mail-publish, and a
+#     populi-mail hook, scribe-members mail-publish, and a
 #     sendmail that keeps the messages in a directory: nothing leaves),
 #     each message with the RFC 8058 headers and a working unsubscribe
 #     link;
@@ -335,12 +335,12 @@ CONF
 	chown "$RUNAS" "$D/conf/members-$1.yaml"
 	as_user "cd $D/home && HOME=$D/home exec $D/scribe-members serve --config $D/conf/members-$1.yaml >>$D/log/members-$1.log 2>&1 & echo \$! > $D/home/members-$1.pid"
 	pids="$pids $(cat "$D/home/members-$1.pid")"
-	cp "$DIR/post-publish-notify" "$D/conf/post-publish-notify"
-	chmod 0755 "$D/conf/post-publish-notify"
+	cp "$DIR/populi-mail" "$D/conf/populi-mail"
+	chmod 0755 "$D/conf/populi-mail"
 	install -d -o "$RUNAS" -m 0755 "$D/$1/content/hooks"
 	cat > "$D/$1/content/hooks/post-publish" <<HOOK
 #!/bin/sh
-MEMBERS_COMMAND=$D/scribe-members MEMBERS_CONFIG=$D/conf/members-$1.yaml exec sh $D/conf/post-publish-notify
+MEMBERS_COMMAND=$D/scribe-members MEMBERS_CONFIG=$D/conf/members-$1.yaml exec sh $D/conf/populi-mail
 HOOK
 	chown "$RUNAS" "$D/$1/content/hooks/post-publish"
 	chmod 0755 "$D/$1/content/hooks/post-publish"
@@ -450,21 +450,31 @@ levels_check() {
 	set -- $(ports "$s")
 	editor=http://127.0.0.1:$2
 	echo "--- $s levels ($OS): site ${members##*:}"
-	# The pages membership names, public, before membership is on.
+	# The members' add-on's pages, public, before the add-on is there.
 	publish signin Signin public
 	publish signout Signout public
 	publish account Account public
 	publish subscribe Subscribe public
-	cat >> "$D/$s/content/site.yaml" <<YAML
-access:
+	mkdir -p "$D/$s/content/addons/populi"
+	cat > "$D/$s/content/addons/populi/addon.yaml" <<YAML
+contract: 1
+restricted: {dir: members}
+pages:
+  - {role: signin, slug: signin}
+  - {role: signout, slug: signout}
+  - {role: manage, slug: account}
+  - {role: subscribe, slug: subscribe}
+data: populi.yaml
+YAML
+	cat > "$D/$s/content/addons/populi/populi.yaml" <<YAML
+levels:
   - name: basic
   - name: vip
     includes: [basic]
-membership:
-  enabled: true
-  mail:
-    types: [page]
+mail:
+  types: [page]
 YAML
+	chown -R "$RUNAS" "$D/$s/content/addons" 2>/dev/null || true
 	start_members "$s"
 	publish club Club basic
 	publish gold Gold vip

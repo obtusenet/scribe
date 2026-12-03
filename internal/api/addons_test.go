@@ -74,11 +74,6 @@ func TestPublishWithRestrictedAddon(t *testing.T) {
 	if code, doc := doMap(t, h.ts, "POST", "/api/pages/signin/publish", nil, ""); code != 400 || !strings.Contains(str(doc["error"]), "the signin page of populi") {
 		t.Errorf("an add-on's page, restricted: %d %v", code, doc)
 	}
-	// And beside site.yaml membership: refused.
-	os.WriteFile(filepath.Join(h.dir, "site.yaml"), []byte("title: T\nbase_url: https://site.test/\naccess: [{name: gold}]\nmembership: {enabled: true}\n"), 0o644)
-	if code, doc := doMap(t, h.ts, "POST", "/api/pages/g/publish", nil, ""); code != 500 || !strings.Contains(str(doc["error"]), "one of the two") {
-		t.Errorf("both: %d %v", code, doc)
-	}
 }
 
 // The editor is told the restricted add-on and every field.

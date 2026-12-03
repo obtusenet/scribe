@@ -100,5 +100,7 @@ post-install-EXAMPLES-on:
 	${INSTALL_DATA} ${WRKSRC}/examples/signet/scribe-roles.csv \
 		${WRKSRC}/examples/signet/signet-members.yaml ${STAGEDIR}${EXAMPLESDIR}/signet
 	cd ${WRKSRC}/examples && ${COPYTREE_SHARE} "apps themes membership" ${STAGEDIR}${EXAMPLESDIR}
+	${INSTALL_SCRIPT} ${WRKSRC}/examples/membership/hooks/populi-levels \
+		${WRKSRC}/examples/membership/hooks/populi-mail ${STAGEDIR}${EXAMPLESDIR}/membership/hooks
 
 .include <bsd.port.mk>

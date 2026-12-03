@@ -15,7 +15,7 @@
 # sent to sign in when they open it, as from any list.  Which pages
 # there are is read from the site the build wrote: a page is in the
 # index when the build wrote it, at the root or in the members'
-# directory ($SCRIBE_MEMBERS).
+# directory ($SCRIBE_RESTRICTED).
 #
 # Pagefind ranks better; post-build-pagefind plugs it in instead, or as
 # well.  This is built with awk, which every system has.
@@ -26,7 +26,7 @@
 #   SCRIBE_EVENT   post-build
 #   SCRIBE_OUT     where the site was written
 #   SCRIBE_CONTENT the content repository
-#   SCRIBE_MEMBERS the members' directory; unset without membership
+#   SCRIBE_RESTRICTED the restricted pages' directory; unset without them
 #   SCRIBE_USER    who caused the build
 #   SCRIBE_SLUG    the page whose change caused the build; empty for scribe build
 
@@ -67,7 +67,7 @@ index() {
 
 # entries <file>...: the entries of the index, comma separated.
 entries() {
-	awk -v out="$out" -v dir="${SCRIBE_MEMBERS:-}" '
+	awk -v out="$out" -v dir="${SCRIBE_RESTRICTED:-}" '
 	function esc(s) {
 		gsub(/\\/, "\\\\", s)
 		gsub(/"/, "\\\"", s)

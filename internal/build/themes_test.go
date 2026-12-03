@@ -153,11 +153,6 @@ func TestThemesCarryTheVideoScript(t *testing.T) {
 	sameAsBasic(t, "site-video.js")
 }
 
-// The same for the membership pages' script.
-func TestThemesCarryTheMembersScript(t *testing.T) {
-	sameAsBasic(t, "site-members.js")
-}
-
 func sameAsBasic(t *testing.T, file string) {
 	t.Helper()
 	want, err := os.ReadFile(filepath.Join("..", "scaffold", "themes", "basic", "static", file))

@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/obtusenet/scribe/internal/addons"
 	"github.com/obtusenet/scribe/internal/config"
 	"github.com/obtusenet/scribe/internal/page"
 )
@@ -455,6 +456,8 @@ func (r *Repo) WriteAsIf(slug, newSlug, etag string, data []byte, action, user s
 
 // writeAs is WriteAs with the lock held.
 func (r *Repo) writeAs(slug, newSlug string, data []byte, action, user string) error {
+	// The add-ons' files a rename changed, which go in its commit.
+	var addonFiles []string
 	if newSlug != slug {
 		for _, p := range []string{r.pagePath(newSlug), r.draftPath(newSlug)} {
 			if _, err := os.Stat(p); err == nil {
@@ -504,14 +507,19 @@ func (r *Repo) writeAs(slug, newSlug string, data []byte, action, user string) e
 		if err != nil {
 			return err
 		}
-		// The membership pages are named by slug too; renamed, the build
-		// would stop on a page that is not there.
-		subChanged, err := config.RenameMemberSlug(r.dir, slug, newSlug)
+		if navChanged {
+			if _, err := r.git("add", "--", "site.yaml"); err != nil {
+				return err
+			}
+		}
+		// The pages add-ons supply are named by slug too; renamed, the
+		// build would stop on a page that is not there.
+		addonFiles, err = addons.RenamePageSlug(r.dir, slug, newSlug)
 		if err != nil {
 			return err
 		}
-		if navChanged || subChanged {
-			if _, err := r.git("add", "--", "site.yaml"); err != nil {
+		for _, f := range addonFiles {
+			if _, err := r.git("add", "--", f); err != nil {
 				return err
 			}
 		}
@@ -543,10 +551,11 @@ func (r *Repo) writeAs(slug, newSlug string, data []byte, action, user string) e
 	if newSlug != slug {
 		msg = fmt.Sprintf("%s -> %s: %s by %s", slug, newSlug, action, displayUser(user))
 	}
-	if err := r.commit(user, msg,
-		"pages/"+slug+".md", "drafts/"+slug+".md", "assets/"+slug,
-		"pages/"+newSlug+".md", "drafts/"+newSlug+".md", "assets/"+newSlug,
-		"site.yaml"); err != nil {
+	paths := append([]string{
+		"pages/" + slug + ".md", "drafts/" + slug + ".md", "assets/" + slug,
+		"pages/" + newSlug + ".md", "drafts/" + newSlug + ".md", "assets/" + newSlug,
+		"site.yaml"}, addonFiles...)
+	if err := r.commit(user, msg, paths...); err != nil {
 		return err
 	}
 	if newSlug != slug {

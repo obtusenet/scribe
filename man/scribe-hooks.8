@@ -143,70 +143,38 @@ The page's address on the site:
 .Cm base_url
 and
 .Pa /<slug>.html ,
-or for a members page
-.Pa /<members>/<slug>.html
-.Pq Ev SCRIBE_MEMBERS ,
-whatever its levels.
-Not set for a members page whose levels the site does not have, or
-while membership is off, when it is not built
-.Pq Xr scribe-membership 7 .
+or for a restricted page
+.Pa /<dir>/<slug>.html
+.Pq Ev SCRIBE_RESTRICTED ,
+whatever its access.
+Not set for a restricted page on a site with no add-on to serve it,
+whose publish is refused
+.Pq Xr scribe-addons 5 .
 .It Ev SCRIBE_URLS
 The same, as a list: a page has one address since scribe 0.28.0,
 when the site stopped being written once per level.
 .It Ev SCRIBE_ACCESS
-A members page's levels, as its
-.Cm access
-says them, separated by spaces
-.Pq Xr scribe-content 5 .
+A restricted page's
+.Cm access ,
+its names separated by spaces
+.Pq Xr scribe-content 5 ;
+they are the add-on's, which scribe does not interpret.
 Not set for a public page.
-.It Ev SCRIBE_REACH
-Every level whose members may read a members page, separated by
-spaces, in the order of
-.Pa site.yaml :
-its own, and each that includes one of them.
-A page for
-.Li basic ,
-which
-.Li vip
-includes, reaches
-.Dq basic vip .
-Not set for a public page, or while membership is off.
-.It Ev SCRIBE_LEVELS
-For
-.Pa post-build ,
-the names of the site's levels, separated by spaces.
-Not set for a site with none, or while membership is off.
-Before scribe 0.28.0 it gave
-.Ar name Ns = Ns Ar dir
-pairs.
-.It Ev SCRIBE_MEMBERS
-The members' directory,
-.Cm membership: dir
-of
-.Pa site.yaml ,
-where the build writes the pages for members, under
-.Ev SCRIBE_OUT .
-Not set while membership is off, or for a site without it.
 .It Ev SCRIBE_RESTRICTED
 The directory the restricted pages are written to, under
 .Ev SCRIBE_OUT :
 that of the add-on that serves them
-.Pq Xr scribe-addons 5 ,
-or
-.Ev SCRIBE_MEMBERS .
-Not set for a site with neither.
-.It Ev SCRIBE_MEMBERSHIP
-.Li on
-or
-.Li off ,
-as
-.Cm membership: enabled
-says in
-.Pa site.yaml
-.Pq Xr scribe-membership 7 ;
-not set for a site without a
-.Cm membership
-section.
+.Pq Xr scribe-addons 5 .
+Not set for a site without one.
+Before scribe 0.31.0 it was
+.Ev SCRIBE_MEMBERS ,
+and membership told hooks of
+.Ev SCRIBE_REACH ,
+.Ev SCRIBE_LEVELS
+and
+.Ev SCRIBE_MEMBERSHIP ;
+the members' add-on knows its levels, and its own hooks use them
+.Pq Xr scribe-membership 7 , HOOKS .
 .It Ev SCRIBE_WAS
 For the publish and unpublish events, the page's state before:
 .Li draft
@@ -273,19 +241,10 @@ page with
 .Ev PUBLISH_NOTIFY
 is a file of addresses, a program that prints them, or one address for
 the mail system to expand.
-On a site with membership
-.Pq Ev SCRIBE_MEMBERSHIP
-the list is not used: with membership on,
-.Ql scribe-members mail-publish
-.Pq Xr scribe-members 8
-mails the members who turned mail on and whose level can read the page,
-each with an unsubscribe link, in the background, and says what it did
-to syslog;
-.Ev MEMBERS_COMMAND
-names the program and
-.Ev MEMBERS_CONFIG
-its configuration.
-With membership off nobody is mailed.
+A site with members mails them with the members' add-on's own hook,
+.Pa populi-mail
+.Pq Xr scribe-membership 7 , HOOKS ,
+not this one.
 .It Pa post-build-search-index
 Writes
 .Pa search-index.json

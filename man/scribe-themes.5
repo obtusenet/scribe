@@ -45,7 +45,7 @@ themes/<name>/
 │   ├── feed.xml.tmpl   required: the RSS feed
 │   ├── sitemap.xml.tmpl  required
 │   ├── tags.html       optional: one page per tag
-│   ├── membership.html optional: the membership pages
+│   ├── addons/<name>.html  the pages an add-on supplies
 │   ├── <type>.html     one for each other page type in theme.yaml
 │   └── <other>.html    pieces the templates share
 └── static/             stylesheets, scripts, images and fonts,
@@ -108,10 +108,9 @@ a template of that name is there, and the editor shows the type as
 missing so the author can see why.
 Changing themes therefore means giving each page a type the new theme
 has, or declaring the old names in the new theme.
-.Cm index ,
-.Cm tags
+.Cm index
 and
-.Cm membership
+.Cm tags
 are not types: a theme that declares one does not load.
 .Ss Shared pieces
 Every
@@ -310,94 +309,55 @@ Every tag of the site, sorted.
 The tag of the page being rendered.
 .It .Items
 The feed items: the twenty most recent published pages.
-.It .Level
-Always empty since scribe 0.28.0, when the site stopped being written
-once per level; kept so that a theme that asks
-.Ql {{with .Level}}
-still builds.
-.It .Levels
-Every level of the site, in the order
-.Pa site.yaml
-declares them; empty for a site with none.
-.It .Subscribe
-The address of the subscribe page, where the web server sends a reader
-who lacks a page's level; empty when membership is off
-.Pq Xr scribe-membership 7 .
-.It .Membership
-The addresses of the pages
-.Pa site.yaml Ns 's
-.Cm membership
-names, as
-.Pa /<slug>.html :
-.Va .Signin ,
-.Va .Signout ,
-.Va .Manage ,
-.Va .Subscribe ,
-and
-.Va .License
-(empty when there is none);
-.Va .Service ,
-where a script finds the member service, and
-.Va .Signet ,
-where the members' signet is; signet's own pages:
-.Va .Login ,
-signing in and coming back to the sign-in page
-.Pq Pa /account/login?referrer=%2Fsignin.html ,
-.Va .Register ,
-creating an account (empty with
-.Cm register: false ) ,
-.Va .Logout
-and
-.Va .Account ,
-the password and second factor; and
-.Va .Page ,
-which membership page is being written:
-.Cm signin ,
-.Cm signout ,
-.Cm manage ,
-.Cm subscribe ,
-.Cm license ,
-or empty on every other page.
-Nil when membership is off, so
-.Ql {{with .Membership}}<a href="{{.Signin}}">Sign in</a>{{end}}
-shows the link only on a site with members.
+.It .Addons
+Each add-on of the site, by name, with its data
+.Pq Sx ADD-ONS .
 .El
 .Pp
-A site with levels is written once.
+Before scribe 0.31.0 templates were given
+.Va .Level ,
+.Va .Levels ,
+.Va .Subscribe
+and
+.Va .Membership ;
+membership is an add-on now
+.Pq Xr scribe-membership 7 , THE TEMPLATES ,
+and a theme that asks for them does not build.
+.Pp
+A site with restricted pages is written once.
 .Sq .Pages ,
 .Sq .Nav ,
 .Sq .Tags
 and the feed's
 .Sq .Items
-hold every published page, the pages for members with the rest; the
+hold every published page, the restricted pages with the rest; the
 sitemap's
 .Sq .Pages
 and
 .Sq .Nav
 the public pages only.
-A members page in a list has no
+A restricted page in a list has no
 .Va .Content :
-its text is only on its own page, which the web server opens to
-members.
+its text is only on its own page, which the web server opens to those
+the add-on lets in.
 Links to a page are written with
 .Cm url ,
 which answers
-.Pa /<members>/<slug>.html
-for a members page.
-The themes that come with scribe mark a members page in their lists and
-name its levels on it:
+.Pa /<dir>/<slug>.html
+for a restricted page.
+The themes that come with scribe mark a restricted page in their lists
+and, with the members' add-on, name its levels on it:
 .Bd -literal -offset indent
-{{define "members-mark"}}{{if .Members}}
+{{define "members-mark"}}{{if .Restricted}}
   <span class="members-mark">Members</span>{{end}}{{end}}
 
-{{define "members-note"}}{{if .Page.Members}}
-  <p class="members-note">For members{{with levels .Page}}:
-  {{range $i, $l := .}}{{if $i}}, {{end}}{{$l}}{{end}}{{end}}</p>
-  {{end}}{{end}}
+{{define "members-note"}}{{if .Page.Restricted}}
+  {{with addon "populi/note" .}}{{.}}{{else}}
+  <p class="members-note">For members</p>{{end}}{{end}}{{end}}
 .Ed
 .Pp
 and their feed templates write
-.Ql {{if .Members}}[Members] {{end}}
+.Ql {{if .Restricted}}[Members] {{end}}
 before the title, and leave out
 .Ql content:encoded
 for it.
@@ -405,18 +365,20 @@ for it.
 Which of these a template receives depends on the template:
 .Bl -tag -width "feed.xml.tmpl" -compact
 .It Cm index
-.Sq .Site .Pages .Nav .Tags .Level .Levels .Subscribe .Membership
+.Sq .Site .Pages .Nav .Tags .Addons
 .It Cm page
-.Sq .Site .Page .Nav .Tags .Level .Levels .Subscribe .Membership
+.Sq .Site .Page .Nav .Tags .Addons
 .It Cm tags
-.Sq .Site .Tag .Pages .Tags .Nav .Level .Levels .Subscribe .Membership
-.It Cm membership
+.Sq .Site .Tag .Pages .Tags .Nav .Addons
+.It Cm addons/<name>
 as
-.Cm page
+.Cm page ,
+and
+.Sq .Addon
 .It Cm feed.xml.tmpl
-.Sq .Site .Items
+.Sq .Site .Items .Addons
 .It Cm sitemap.xml.tmpl
-.Sq .Site .Pages .Nav .Tags .Level .Levels .Subscribe .Membership
+.Sq .Site .Pages .Nav .Tags .Addons
 .El
 .Pp
 A page, and every entry in
@@ -434,9 +396,9 @@ The slug of the page, which is also the name of the file it is written to.
 The address of the page:
 .Pa /<slug>.html
 for a public page,
-.Pa /<members>/<slug>.html
-for a members page
-.Pq Cm membership: dir .
+.Pa /<dir>/<slug>.html
+for a restricted page, in the restricted directory of the add-on that
+serves them.
 .Cm url
 answers the same.
 .It Va .Published
@@ -460,16 +422,18 @@ unless the page spells it out.
 .It Va .Tags
 The tags of the page, as a list.
 .It Va .Access
-The membership levels the page is for, as its front matter says them;
-empty for a public page.
-.It Va .Members
-True for a page for members (one with
+The names of those the page is for, as its front matter says them
+(the members' add-on's levels); empty for a public page.
+.It Va .Restricted
+True for a restricted page (one with
 .Va .Access ) .
+Before scribe 0.31.0 it was
+.Va .Members .
 .It Va .Picture
 The public address of the page's first image,
 .Pa /assets/<slug>/<file> ,
 empty for a page without one: a list's picture of the page.
-A members page's picture is public too, its other files are not.
+A restricted page's picture is public too, its other files are not.
 .It Va .PictureSrcset
 The picture's sizes, as an
 .Ql img
@@ -477,15 +441,13 @@ The picture's sizes, as an
 empty when it has none.
 .It Va .Content
 The body of the page, rendered from Markdown to HTML; empty for a
-members page in a list.
+restricted page in a list.
 It is never a template: a
 .Ql {{...}}
 in a page is text.
-.It Va .Builtin
-True on a membership page whose words are scribe's, the site having no
-page of its own
-.Pq Xr scribe-membership 7 ,
-so a theme may write its own words instead.
+.It Va .Addons
+The page's add-on blocks
+.Pq Xr scribe-addons 5 , FRONT MATTER .
 .El
 .Ss Actions
 The actions of a Go template are written between double braces.
@@ -576,23 +538,30 @@ over
 .Sq .Pages .
 A theme that writes
 .Ql /{{.Slug}}.html
-instead builds, and its links are right on a site with no levels.
+instead builds, and its links are right on a site with no restricted
+pages.
 .It Cm tagurl
 The address of a tag's page:
 .Pa /tags/<tag>.html .
 HTML templates only.
-.It Cm levels
-The labels of the levels a page is for, in the order its
-.Cm access
-names them; empty for a public page:
-.Ql {{range levels .Page}}{{.}}{{end}} .
-HTML templates only.
 .It Cm addon
 An add-on's template, written with the data given:
-.Ql {{addon \(dqpopuli/members-mark\(dq .}} ;
+.Ql {{addon \(dqpopuli/note\(dq .}} ;
 nothing on a site without the add-on
 .Pq Sx ADD-ONS .
 HTML templates only.
+.It Cm addonurl
+The address of the page an add-on supplies for a role:
+.Ql {{addonurl \(dqpopuli\(dq \(dqmanage\(dq}}
+is the members' account page,
+.Pa /account.html ;
+empty on a site without the add-on, or an add-on without the page.
+HTML templates only.
+Before scribe 0.31.0,
+.Cm levels
+gave the labels of a page's levels; the members' add-on's
+.Ql populi/note
+does now.
 .It Cm withflag , Cm withoutflag
 The pages of a list that have a flag, or that do not, in their order:
 .Ql {{range withflag .Pages \(dqfeatured\(dq}}
@@ -794,49 +763,28 @@ gives its names and
 .Va .Page.Addons
 its add-on blocks.
 .Sh MEMBERSHIP
-On a site with membership on
+On a site with the members' add-on
 .Pq Xr scribe-membership 7 ,
-the pages
-.Pa site.yaml Ns 's
-.Cm membership
-names are filled by
-.Pa site-members.js ,
-which every shipped theme carries in
-.Pa static .
-A theme loads it, told where everything is, only when
-.Cm .Membership
-is set, and gives it a place after the text of a membership page
-.Pq Cm .Membership.Page
-set), with the links that work without the script:
+its pages are filled by the member service's script, which the
+add-on's
+.Ql populi/head
+template loads.
+The shipped themes write, with nothing on a site without it:
 .Bd -literal -offset indent
-{{with .Membership}}<script src="/site-members.js" defer
-  data-service="{{.Service}}" data-signet="{{.Signet}}"
-  data-signin="{{.Signin}}" data-signout="{{.Signout}}"
-  data-manage="{{.Manage}}" data-subscribe="{{.Subscribe}}"
-  data-license="{{.License}}"
-  data-register="{{.Register}}"></script>{{end}}
+<head>...{{addon "populi/head" .}}</head>
 
-{{with .Membership}}{{if .Page}}<div class="membership"
-  id="membership"{{if eq .Page "license"}} hidden{{end}}>
-{{if eq .Page "signin"}}<p class="membership-actions">
-  <a href="{{.Login}}">Sign in</a>{{with .Register}}
-  <a href="{{.}}">Create an account</a>{{end}}</p>
-{{else if eq .Page "signout"}}...{{end}}</div>
-<noscript><p class="membership-noscript">The rest of this page
-needs JavaScript.</p></noscript>{{end}}{{end}}
+{{$account := addonurl "populi" "manage"}}
+{{with $account}}<a href="{{.}}">Account</a>{{end}}
 .Ed
 .Pp
-The shipped themes'
-.Pa parts.html
-has the whole of it, as
-.Cm membership-box .
-.Cm data-register
-empty, the script offers no account; a theme without it offers
-signet's
-.Pa /register .
-The script acts only on those pages, asks the member service who is
-signed in, and writes into the box as text, never as HTML: what the
-box held is replaced, and the box is marked
+and
+.Pa templates/addons/populi.html ,
+their plainest page: the title, the text and, after it,
+.Ql {{addon \(dqpopuli/box\(dq .}} ,
+the links that work without the script, with no date, byline or tags.
+The script acts only on the add-on's pages, asks the member service
+who is signed in, and writes into the box as text, never as HTML: what
+the box held is replaced, and the box is marked
 .Cm data-filled ;
 when the service does not answer, the links stay and a line says so.
 What it writes has the classes
@@ -855,29 +803,15 @@ for a problem),
 and
 .Cm membership-addons ,
 for the theme's stylesheet.
-The shipped themes also link the
-.Cm manage
-page from their header, as
-.Dq Account .
-A theme of one's own copies the script, the two pieces above and the
+A theme of one's own copies the pieces above and the
 .Cm .membership ,
 .Cm .members-mark
 and
 .Cm .members-note
 rules of a shipped theme's stylesheet.
-.Pp
-.Pa templates/membership.html ,
-when the theme has one, writes the membership pages: sign in, sign
-out, the account, subscribe and the license, whether their words are
-the site's page or scribe's own
-.Pq Va .Page.Builtin .
-It receives what a page does, with
-.Va .Membership.Page
-naming the page.
-Without it, those pages are written with the page's type, as any
-other.
-The shipped themes' is their plainest page: the title, the text and
-the box, with no date, byline or tags.
+Before scribe 0.31.0 every theme carried the script,
+.Pa site-members.js ;
+it is the service's now.
 .Sh THE THEMES THAT COME WITH SCRIBE
 .Bl -tag -width Ds
 .It Cm basic

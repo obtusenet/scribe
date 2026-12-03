@@ -6,53 +6,35 @@ package build
 import (
 	"regexp"
 
-	"github.com/obtusenet/scribe/internal/config"
 	"github.com/obtusenet/scribe/internal/page"
 )
 
-// The pages for members (scribe-content(5), access).
+// The restricted pages (scribe-addons(5), RESTRICTED PAGES).
 //
 // The site is written once.  A public page is at /<slug>.html and its
-// files at /assets/<slug>/.  A page for members is at
-// /<members>/<slug>.html and its files at /<members>/assets/<slug>/,
-// whatever its levels, where <members> is site.yaml's membership: dir.
-// Every list has every published page, the members' pages with the
-// rest (without their text): the member service, asked by the web
-// server, decides page by page who may open one, from the access file
-// the build writes beside them (accessFile).
+// files at /assets/<slug>/.  A restricted page is at /<dir>/<slug>.html
+// and its files at /<dir>/assets/<slug>/, where <dir> is the restricted
+// directory of the add-on that serves them.  Every list has every
+// published page, the restricted ones with the rest (without their
+// text): the add-on, asked by the web server, decides page by page who
+// may open one, from the access file the build writes beside them
+// (accessFile).
 
 // view is how the site's pages are addressed.
 type view struct {
 	// public holds the slugs of the published public pages.
 	public map[string]bool
-	// members holds, for each published members page, its levels as its
-	// front matter names them.
+	// members holds, for each published restricted page, its access as
+	// its front matter names it.
 	members map[string][]string
-	// dir is the members' directory, "" when membership is off.
+	// dir is the restricted directory, "" when no add-on serves it.
 	dir string
 }
 
-// newView answers the view of the published pages.
-func newView(site config.Site, live []page.Page) *view {
-	v := &view{public: map[string]bool{}, members: map[string][]string{}}
-	if site.MembershipOn() {
-		v.dir = site.Membership.Dir
-	}
-	for _, p := range live {
-		if p.Frontmatter.Access == nil {
-			v.public[p.Slug] = true
-		} else if v.dir != "" {
-			v.members[p.Slug] = p.Frontmatter.Access
-		}
-	}
-	return v
-}
-
-// isMembers reports whether the slug is a published members page.
-// newRestrictedView is the view of a site whose restricted pages an
-// add-on serves (scribe-addons(5)): every page with access goes to its
-// directory, the names as they are, for the add-on to read.
-func newRestrictedView(dir string, live []page.Page) *view {
+// newView answers the view of the published pages, the restricted ones
+// in dir.  With no dir there are none: the build has refused a page
+// with access.
+func newView(dir string, live []page.Page) *view {
 	v := &view{public: map[string]bool{}, members: map[string][]string{}, dir: dir}
 	for _, p := range live {
 		if p.Frontmatter.Access == nil {
@@ -64,6 +46,7 @@ func newRestrictedView(dir string, live []page.Page) *view {
 	return v
 }
 
+// isMembers reports whether the slug is a published restricted page.
 func (v *view) isMembers(slug string) bool {
 	_, ok := v.members[slug]
 	return ok

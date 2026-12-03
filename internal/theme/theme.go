@@ -25,9 +25,9 @@ import (
 var Required = []string{"index.html", "feed.xml.tmpl", "sitemap.xml.tmpl"}
 
 // Reserved are template names that are never page types: the theme's
-// own, which the builder uses by name.  membership.html, when there is
-// one, writes the membership pages (scribe-themes(5)).
-var Reserved = map[string]bool{"index": true, "tags": true, "membership": true}
+// own, which the builder uses by name.  (The add-ons' templates are
+// under templates/addons/, scribe-addons(5).)
+var Reserved = map[string]bool{"index": true, "tags": true}
 
 var nameRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}$`)
 

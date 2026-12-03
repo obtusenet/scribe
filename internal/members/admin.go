@@ -60,7 +60,7 @@ func isAdmin(claims map[string]any) bool {
 const adminCSP = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
 
 // adminRoute answers a request under <service>/admin/.
-func (s *Service) adminRoute(w http.ResponseWriter, r *http.Request, site config.Site, rest string) {
+func (s *Service) adminRoute(w http.ResponseWriter, r *http.Request, site Site, rest string) {
 	if s.Admins == nil {
 		http.NotFound(w, r)
 		return
@@ -117,7 +117,7 @@ func (s *Service) adminRoute(w http.ResponseWriter, r *http.Request, site config
 // writes why there is none: the panel's page sends one who is not
 // signed in to the editors' sign-in; its API answers 401.  A session
 // without the claim is 403.
-func (s *Service) admin(w http.ResponseWriter, r *http.Request, site config.Site, api bool) (string, bool) {
+func (s *Service) admin(w http.ResponseWriter, r *http.Request, site Site, api bool) (string, bool) {
 	sess, err := s.Admins.Validate(r)
 	switch {
 	case errors.Is(err, auth.ErrNoCookie), errors.Is(err, auth.ErrInvalid):
@@ -164,7 +164,7 @@ type adminMember struct {
 	LevelMissing bool   `json:"level_missing,omitempty"`
 }
 
-func (s *Service) adminList(w http.ResponseWriter, r *http.Request, site config.Site, who string) {
+func (s *Service) adminList(w http.ResponseWriter, r *http.Request, site Site, who string) {
 	list, err := s.Store.List(r.Context())
 	if err != nil {
 		s.logf("scribe-members: database: %v", err)
@@ -212,7 +212,7 @@ func (s *Service) adminList(w http.ResponseWriter, r *http.Request, site config.
 }
 
 // adminChange makes one change to one member, and logs who made it.
-func (s *Service) adminChange(w http.ResponseWriter, r *http.Request, site config.Site, who, what string) {
+func (s *Service) adminChange(w http.ResponseWriter, r *http.Request, site Site, who, what string) {
 	var in struct {
 		Email   string `json:"email"`
 		Name    string `json:"name"`

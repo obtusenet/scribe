@@ -91,16 +91,21 @@ Defaults to
 A type the theme does not declare fails the build
 .Pq Xr scribe-themes 5 .
 .It Cm access
-The membership levels the page is for, as a list of the names
-.Cm access
-declares in
-.Pa site.yaml .
+Who the page is for, as a list of names: the levels of the members'
+add-on
+.Pq Xr scribe-membership 7 .
 Without it the page is public.
-A page for a level is written into the directory of that level, and of
-every level that includes it, and not at the root of the site.
-An empty list, a name given twice, or one that cannot be a level is an
-error, so a mistake never makes a page public; a name that is not a
-level of the site stops the publish and the build.
+A page with
+.Cm access
+is restricted: it is written into the restricted directory of the
+add-on that serves those pages, and not at the root of the site
+.Pq Sx RESTRICTED PAGES .
+An empty list, a name given twice, or one that cannot be a name is an
+error, so a mistake never makes a page public; on a site without such
+an add-on, the publish and the build refuse the page.
+Which names there are is the add-on's to say, and its
+.Pa pre-publish
+hook refuses one it does not have.
 .It Cm tags
 Labels for the page.
 They are normalized like slugs:
@@ -171,15 +176,6 @@ nav:
   - about
 images:
   sizes: "(max-width: 760px) 100vw, 760px"
-access:
-  - name: basic
-    label: Basic members
-  - name: vip
-    label: VIP
-    includes: [basic]
-membership:
-  enabled: true
-  subscribe: join
 .Ed
 .Bl -tag -width Ds -compact
 .It Cm title
@@ -219,130 +215,12 @@ attribute of an HTML image: the browser reads it to choose among the
 sizes of the image.
 Defaults to
 .Cm 100vw .
-.It Cm access
-The membership levels of the site, in the order the editor offers
-them.
-A page that names a level in its own
-.Cm access
-is written into the members' directory of the site
-.Pq Cm membership: dir
-instead of its root, and the member service decides, page by page, who
-may open it.
-Without levels every page is public.
-A site with levels needs a
-.Cm membership
-section.
-Each level has:
-.Bl -tag -width Ds -compact
-.It Cm name
-What a page names: lowercase letters, digits and dashes.
-Required, and unique.
-.It Cm label
-What the editor shows.
-Defaults to the name.
-.It Cm includes
-The levels whose pages this level gets as well, followed through:
-when
-.Cm vip
-includes
-.Cm advanced
-and
-.Cm advanced
-includes
-.Cm basic ,
-a page for
-.Cm basic
-opens to the members of all three.
-A name that is not a level, or levels that include each other in a
-circle, is an error.
-.It Cm paid
-Whether a member pays for the level:
-.Cm yes
-or
-.Cm no ,
-the default.
-Not acted on yet
-.Pq Xr scribe-membership 7 .
-.El
-.Pp
-A level has no directory: before scribe 0.28.0 it had one, and its
-.Cm dir
-is now an error that says so.
-Levels may be added and removed without a page's address changing.
-.It Cm membership
-The switch for the site's members, and the pages they are sent to, by
-slug:
-.Bl -tag -width Ds -compact
-.It Cm enabled
-.Cm true
-builds the pages for members;
-.Cm false ,
-or not given, builds them nowhere.
-.It Cm service
-Where the pages' script finds the member service.
-Defaults to
-.Pa /membership .
-.It Cm signet
-Where the members' signet is on the site's host.
-Defaults to
-.Pa /account .
-.It Cm signin , signout , manage , subscribe
-The pages to sign in or create an account, to sign out, for the
-member's own settings, and for a reader without a page's level.
-Default to
-.Cm signin ,
-.Cm signout ,
-.Cm account
-and
-.Cm subscribe .
-.It Cm license
-The agreement a member accepts; none when not given.
-.It Cm dir
-The members' directory: one directory name, of lowercase letters,
-digits and dashes, not
-.Pa tags
-or
-.Pa assets ,
-which are the builder's own, and not the service's or the signet's.
-It shares the root of the site with the theme's and the site's
-.Pa static
-files, so give it a name they do not use.
-Defaults to
-.Pa members .
-.It Cm register
-Whether readers may create their own account at the members' signet:
-.Cm true ,
-the default, or
-.Cm false .
-.It Cm addons
-The add-ons whose settings the member's page shows:
-.Cm name ,
-.Cm label ,
-.Cm settings
-.Pq Xr scribe-membership 7 .
-.It Cm mail
-.Cm types :
-the page types, by name, whose first publish is mailed to the members;
-a page with the flag
-.Cm nomail
-is not.
-None: nothing is mailed
-.Pq Xr scribe-membership 7 .
-.El
-.Pp
-While membership is on, the build writes each of these pages: from the
-site's page of the slug, published, when there is one, and with
-scribe's own words otherwise; the license must be a published page of
-the site.
-A page of the site among them must be public, or the build stops.
-A page that is renamed takes its line with it.
-Needed when
-.Cm access
-declares levels; see
-.Xr scribe-membership 7 .
-Before 0.26.0 the subscribe page was a top-level
-.Cm subscribe
-key, which is now an error naming its new place.
+.It Cm access , membership
+Before scribe 0.31.0, the site's membership levels and its members'
+pages.
+Members are an add-on now
+.Pq Xr scribe-membership 7 ,
+and either key is an error that says so.
 .It Cm video
 The video providers whose videos a page may show
 .Pq see Sx Videos :
@@ -462,87 +340,75 @@ The assets of a page are shared by both versions: they live in
 .Pa assets/<slug>
 and the names carry a hash, so a file never changes under a name.
 Only the assets that the published pages refer to are copied to the site.
-.Sh MEMBERS PAGES
-A site whose
-.Pa site.yaml
-declares levels, with
-.Cm membership
-on, has pages for members: a page whose
-.Cm access
-names a level.
-With membership off they are built nowhere.
+.Sh RESTRICTED PAGES
+A site whose add-on serves the restricted pages
+.Pq Xr scribe-addons 5 ,
+such as the members' add-on
+.Pq Xr scribe-membership 7 ,
+has pages that not everyone may read: a page with
+.Cm access .
 The site is written once.
-A public page is at the root; a members page, whatever its levels, in
-the members' directory
-.Pq Cm membership: dir ,
+A public page is at the root; a restricted page, whatever its
+.Cm access ,
+in the add-on's restricted directory,
 .Pa members
-by default:
+for the members' add-on:
 .Bd -literal -offset indent
 site/
-├── index.html, feed.xml,    every page, the members' marked
+├── index.html, feed.xml,    every page, the restricted ones marked
 │   tags/
 ├── sitemap.xml              the public pages only
 ├── <slug>.html              a public page
-├── assets/<slug>/           its files, and a members page's picture
-├── subscribe.html           where a reader without the level is sent
+├── assets/<slug>/           its files, and a restricted page's picture
+├── subscribe.html           an add-on's page, public
 └── members/
-    ├── .access.json         each members page's levels
-    ├── <slug>.html          a members page
+    ├── .access.json         each restricted page's access
+    ├── <slug>.html          a restricted page
     └── assets/<slug>/       its files
 .Ed
 .Pp
 A link in the text to a page of the site,
 .Pa /<slug>.html ,
 goes to the page where it is: at the root for a public page, in the
-members' directory for a members page.
-A members page's own files are copied into the members' directory with
-it, and its images and links to them point there, so they are never on
-the public site; but for its first image, its picture, which is copied
-to
+restricted directory for a restricted page.
+A restricted page's own files are copied into the restricted directory
+with it, and its images and links to them point there, so they are
+never on the public site; but for its first image, its picture, which
+is copied to
 .Pa /assets/<slug>/
 as well, with its sizes, for the lists
 .Pq Va .Picture No in Xr scribe-themes 5 .
 The Markdown is not changed; only the HTML that is written.
 .Pp
-The index, the tag pages and the feed list every page, a members page
-with its title, description, picture and address, never its text, and
-marked as for members
-.Pq Va .Members ;
+The index, the tag pages and the feed list every page, a restricted
+page with its title, description, picture and address, never its text,
+and marked
+.Pq Va .Restricted ;
 the shipped feed templates put
 .Dq [Members]
 before its title.
-The sitemap leaves the members' pages out: crawlers cannot sign in.
+The sitemap leaves the restricted pages out: crawlers cannot sign in.
 .Pp
 .Pa .access.json
 is
-.Ql {"<slug>": ["<level>", ...]} ,
-each members page's levels as its
+.Ql {"<slug>": ["<name>", ...]} ,
+each restricted page's
 .Cm access
-names them.
-The member service reads it to decide who may open a page
+as it names it.
+The add-on reads it to decide who may open a page
 .Pq Xr scribe-members 8 ,
 and never serves it.
 .Pp
-The subscribe page is the page named by
-.Cm membership: subscribe
-in
-.Pa site.yaml ,
-and like the other pages membership names it is written by scribe when
-the site has no page of that slug published; a page of the site for
-members stops the build.
+Who may open a restricted page is the web server's to ask of the
+add-on: scribe does not serve the site.
 .Pp
-Who may open a members page is the web server's to ask of the member
-service: scribe does not serve the site.
-.Pp
-A hook is told a page's levels, the levels it reaches and its address,
-every hook the members' directory, and
-.Pa post-build
-the site's levels
-.Pq Ev SCRIBE_ACCESS , SCRIBE_REACH , SCRIBE_URL , SCRIBE_MEMBERS , SCRIBE_LEVELS No in Xr scribe-hooks 8 .
-The example hooks follow: the search index has the members' pages by
-their title and description, Pagefind indexes the public pages alone,
-and mail on publish goes to the members whose level can read the page
-.Pq Xr scribe-members 8 .
+A hook is told a page's
+.Cm access
+and its address, and every hook the restricted directory
+.Pq Ev SCRIBE_ACCESS , SCRIBE_URL , SCRIBE_RESTRICTED No in Xr scribe-hooks 8 .
+The example hooks follow: the search index has the restricted pages by
+their title and description, and Pagefind indexes the public pages
+alone.
 .Sh THE PUBLISHED TAG
 When a page is published, a git tag named
 .Pa published/<slug>
@@ -580,6 +446,7 @@ describes how a theme is made, the data its templates receive, and the
 themes that come with scribe.
 .Sh SEE ALSO
 .Xr scribe 1 ,
+.Xr scribe-addons 5 ,
 .Xr scribe-themes 5 ,
 .Xr scribe-membership 7 ,
 .Xr scribe-api 8 ,

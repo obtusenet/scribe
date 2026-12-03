@@ -27,16 +27,12 @@ type Site struct {
 	Theme  string   `yaml:"theme,omitempty"`
 	Nav    []string `yaml:"nav,omitempty"`
 	Images Images   `yaml:"images,omitempty"`
-	// Access is the site's membership levels, in the order the editor
-	// offers them (scribe-content(5)).  None: every page is public.
-	Access []Level `yaml:"access,omitempty"`
-	// Membership is the switch for the site's members and the pages
-	// they are sent to (scribe-membership(7)).  Needed when Access
-	// declares levels.
-	Membership *Membership `yaml:"membership,omitempty"`
-	// OldSubscribe is the top-level subscribe key of scribe 0.24 and
-	// 0.25, read only to say where it moved (membership: subscribe).
-	OldSubscribe string `yaml:"subscribe,omitempty" json:"-"`
+	// Moved are the keys of membership before scribe 0.31.0 (access,
+	// membership, subscribe), read only to say where they went: the
+	// members' add-on, addons/populi (scribe-addons(5)).
+	OldAccess     any `yaml:"access,omitempty" json:"-"`
+	OldMembership any `yaml:"membership,omitempty" json:"-"`
+	OldSubscribe  any `yaml:"subscribe,omitempty" json:"-"`
 	// Video names the video providers whose addresses, written as an
 	// image, become a player (scribe-content(5)).  Absent: every one of
 	// VideoProviders.  Empty: none, and such an address is a link.
@@ -97,11 +93,13 @@ func Load(contentDir string) (Site, error) {
 	if s.Language == "" {
 		s.Language = "en"
 	}
-	if err := s.checkAccess(); err != nil {
-		return s, fmt.Errorf("config: site.yaml: %w", err)
-	}
-	if err := s.checkMembership(); err != nil {
-		return s, fmt.Errorf("config: site.yaml: %w", err)
+	for _, k := range []struct {
+		key string
+		v   any
+	}{{"access", s.OldAccess}, {"membership", s.OldMembership}, {"subscribe", s.OldSubscribe}} {
+		if k.v != nil {
+			return s, fmt.Errorf("config: site.yaml: %s: since scribe 0.31.0 a site's members are the add-on addons/populi, not site.yaml: scribe-members init writes it, and the levels go in its populi.yaml (scribe-membership(7))", k.key)
+		}
 	}
 	s.checkVideo()
 	return s, nil
@@ -140,67 +138,6 @@ func (s *Site) checkVideo() {
 	}
 	*s.Video = known
 }
-
-// RenameMemberSlug rewrites the lines of site.yaml's membership section
-// that name the page being renamed (signin, signout, manage, subscribe,
-// license), so that the build still finds it.  The rest of the file,
-// comments included, is left as it is.  It reports whether the file
-// changed.
-func RenameMemberSlug(contentDir, oldSlug, newSlug string) (bool, error) {
-	path := filepath.Join(contentDir, "site.yaml")
-	b, err := os.ReadFile(path)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return false, nil
-		}
-		return false, err
-	}
-	lines := strings.Split(string(b), "\n")
-	changed := false
-	in := false
-	for i, line := range lines {
-		trimmed := strings.TrimSpace(line)
-		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
-			continue
-		}
-		// A top-level key starts or ends the section.
-		if !strings.HasPrefix(line, " ") && !strings.HasPrefix(line, "\t") {
-			key, _, _ := strings.Cut(trimmed, ":")
-			in = key == "membership"
-			continue
-		}
-		if !in {
-			continue
-		}
-		key, value, ok := strings.Cut(trimmed, ":")
-		if !ok || !memberSlugKeys[key] {
-			continue
-		}
-		value = strings.TrimSpace(value)
-		comment := ""
-		if j := strings.Index(value, "#"); j >= 0 {
-			comment = " " + value[j:]
-			value = strings.TrimSpace(value[:j])
-		}
-		if strings.Trim(value, `"'`) != oldSlug {
-			continue
-		}
-		indent := line[:len(line)-len(strings.TrimLeft(line, " \t"))]
-		lines[i] = indent + key + ": " + newSlug + comment
-		changed = true
-	}
-	if !changed {
-		return false, nil
-	}
-	if err := os.WriteFile(path, []byte(strings.Join(lines, "\n")), 0o644); err != nil {
-		return false, err
-	}
-	return true, nil
-}
-
-// memberSlugKeys are the keys of the membership section that name a
-// page.
-var memberSlugKeys = map[string]bool{"signin": true, "signout": true, "manage": true, "subscribe": true, "license": true}
 
 // RenameNavSlug rewrites a nav entry of site.yaml in place, so that a
 // renamed page stays in the navigation.  The rest of the file, comments
