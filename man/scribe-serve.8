@@ -498,6 +498,7 @@ search:
   enabled: true
 hooks:
   pre_timeout: 1m
+apps: /etc/scribe/apps.d
 .Ed
 .Pp
 Under
@@ -671,6 +672,102 @@ hook may run before it is killed, which refuses the operation: a minute
 unless set.
 See
 .Xr scribe-hooks 8 .
+.Pp
+.Pa apps
+is the apps bar's directory, described under
+.Sx APPS :
+.Pa /etc/scribe/apps.d
+unless set.
+.Sh APPS
+The apps bar puts the editor and the pages of the add-ons that have one,
+such as the members' administration panel
+.Pq Xr scribe-members 8 ,
+a click apart: a row of icons at the top of the window, or a column on
+its right, one for each app the user may see, the app they are in
+marked.
+A button moves it; the browser remembers where, for every app of the
+host.
+A window too narrow for the column keeps it at the top.
+.Pp
+Each app is a file in the directory
+.Pa apps
+names, one per app, read in the order of their names, so
+.Pa 01-editor.yaml
+comes before
+.Pa 02-members.yaml .
+An app's package or its administrator adds and removes its own file;
+nothing else changes.
+Only files ending in
+.Pa .yaml
+are apps, so an app's icon can sit beside its file.
+The directory is read again when a file in it changes.
+A file with a mistake is logged and left out: the other apps stay.
+.Bd -literal -offset indent
+# /etc/scribe/apps.d/02-members.yaml
+name: Members
+url: /membership/admin/
+icon: /etc/scribe/apps.d/members.svg
+roles: [publisher]
+claim:
+  members: admin
+.Ed
+.Bl -tag -width Ds
+.It Pa name
+The app's name: the icon's tooltip, and its name to a screen reader.
+Required.
+.It Pa url
+The app's address, a path on the editor's host, starting with a slash.
+Required.
+Every app is on one host.
+.It Pa icon
+The icon's file, its full path: SVG, PNG, JPEG, GIF or WebP.
+An SVG is drawn as a shape in the bar's colour, so it suits a light or
+dark window; a picture is shown as it is.
+Without one, the bar shows the name's first letter.
+The icon is the app's, installed with it, and trusted as the app is.
+.It Pa roles
+The editor's roles that see the app
+.Pq Cm publisher , editor , contributor ;
+every role when not given.
+.It Pa claim
+A claim the user's signet session must hold, as a name and a value: the
+claim is that value, or a list holding it.
+.El
+.Pp
+The bar only hides: an app decides itself who may use it, as the
+members' panel asks for the claim
+.Cm members : admin .
+.Pp
+The editor serves the bar, under its
+.Pa base_path :
+.Pa apps/bar.js
+and
+.Pa apps/bar.css ,
+the apps the session sees as
+.Pa api/apps
+.Pq Xr scribe-api 8 ,
+and each app's icon as
+.Pa apps/ Ns Ar file Ns Pa /icon ,
+to a session that sees the app.
+The editor loads the bar itself.
+Another app loads it on its pages with one element, which needs no
+change to a content security policy that allows scripts, styles and
+images from the page's own host:
+.Bd -literal -offset indent
+<script src="/editor/apps/bar.js" defer></script>
+.Ed
+.Pp
+A page that fills the window takes the bar's room from the custom
+properties
+.Va --scribe-appbar-top
+and
+.Va --scribe-appbar-right ;
+for any other page the bar pads the
+.Li html
+element.
+Examples of the editor's and the members' panel's files, with their
+icons, are in
+.Pa examples/apps .
 .Sh FILES
 .Bl -tag -width Ds
 .It Pa content/pages
@@ -737,6 +834,9 @@ A sample of that file.
 .It Pa /usr/local/share/examples/scribe/hooks/
 Example hooks
 .Pq Xr scribe-hooks 8 .
+.It Pa /etc/scribe/apps.d
+The apps bar's apps, one file each
+.Pq Sx APPS .
 .El
 .Sh SEE ALSO
 .Xr scribe 1 ,

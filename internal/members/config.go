@@ -56,6 +56,10 @@ type Admin struct {
 	// (its base_path and /login), where an administrator who is not
 	// signed in is sent.
 	Login string `yaml:"login"`
+	// AppsBar is the editor's apps bar script (scribe-serve(8), APPS),
+	// a path on this host, like /editor/apps/bar.js: the panel's page
+	// loads it.  Not given: no bar.
+	AppsBar string `yaml:"apps_bar,omitempty"`
 }
 
 // Signet is how the members' signet is asked about a session.  Not the
@@ -156,6 +160,9 @@ func (c *Config) validate() error {
 			return errors.New("admin.login is required: the editors' signet's /login, a path on this host")
 		case a.ValidateURL == c.Signet.ValidateURL:
 			return errors.New("admin.validate_url is the members' signet: the panel's users are the editors")
+		case a.AppsBar != "" && (!strings.HasPrefix(a.AppsBar, "/") || strings.HasPrefix(a.AppsBar, "//") ||
+			!strings.HasSuffix(a.AppsBar, "/apps/bar.js") || strings.ContainsAny(a.AppsBar, "\"'<>&? \t\r\n\\")):
+			return errors.New("admin.apps_bar: the editor's apps bar, a path on this host ending in /apps/bar.js, like /editor/apps/bar.js")
 		}
 		if a.Cache != nil && *a.Cache < 0 {
 			return errors.New("admin.cache cannot be negative")

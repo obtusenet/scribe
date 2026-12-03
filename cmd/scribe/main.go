@@ -15,6 +15,7 @@ import (
 	"syscall"
 
 	"github.com/obtusenet/scribe/internal/api"
+	"github.com/obtusenet/scribe/internal/apps"
 	"github.com/obtusenet/scribe/internal/auth"
 	"github.com/obtusenet/scribe/internal/build"
 	"github.com/obtusenet/scribe/internal/config"
@@ -110,6 +111,12 @@ func main() {
 		}
 		srv := api.New(repo, log.Default())
 		srv.BasePath = cfg.BasePath
+		// The apps bar's drop-ins, read now and when they change; what
+		// is wrong with one is logged, and it is left out.
+		srv.Apps = apps.NewDir(cfg.Apps, func(m string) { log.Printf("scribe serve: %s", m) })
+		if n := len(srv.Apps.Apps()); n > 0 {
+			log.Printf("scribe serve: %d app(s) in the bar, from %s", n, cfg.Apps)
+		}
 		if cfg.DevUser != "" {
 			log.Printf("WARNING: --dev-user %q is set: every request is treated as that user, "+
 				"authentication is bypassed. NEVER use this on a reachable host.", cfg.DevUser)

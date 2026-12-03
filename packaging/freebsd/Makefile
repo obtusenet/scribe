@@ -99,6 +99,6 @@ post-install-EXAMPLES-on:
 		${WRKSRC}/examples/signet/signet-theme.sh ${STAGEDIR}${EXAMPLESDIR}/signet
 	${INSTALL_DATA} ${WRKSRC}/examples/signet/scribe-roles.csv \
 		${WRKSRC}/examples/signet/signet-members.yaml ${STAGEDIR}${EXAMPLESDIR}/signet
-	cd ${WRKSRC}/examples && ${COPYTREE_SHARE} "themes membership" ${STAGEDIR}${EXAMPLESDIR}
+	cd ${WRKSRC}/examples && ${COPYTREE_SHARE} "apps themes membership" ${STAGEDIR}${EXAMPLESDIR}
 
 .include <bsd.port.mk>

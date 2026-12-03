@@ -6,6 +6,7 @@ package members
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -241,6 +242,10 @@ func TestAdminConfig(t *testing.T) {
 		"members' signet": {func(a *Admin) { a.ValidateURL = "http://m/v" }, "the members' signet"},
 		"no login":        {func(a *Admin) { a.Login = "" }, "admin.login"},
 		"login elsewhere": {func(a *Admin) { a.Login = "//evil.test/login" }, "admin.login"},
+		"apps bar":        {func(a *Admin) { a.AppsBar = "/editor/apps/bar.js" }, ""},
+		"bar elsewhere":   {func(a *Admin) { a.AppsBar = "//evil.test/apps/bar.js" }, "admin.apps_bar"},
+		"bar not the bar": {func(a *Admin) { a.AppsBar = "/editor/evil.js" }, "admin.apps_bar"},
+		"bar quoted":      {func(a *Admin) { a.AppsBar = `/x"><script>/apps/bar.js` }, "admin.apps_bar"},
 	} {
 		cfg := base
 		a := ok
@@ -351,5 +356,27 @@ func TestSoftBouncesAfterClear(t *testing.T) {
 	s.Bounce(ctx, "vip@example.com", BounceSoft, "local", "", "s4", 0, t0.Add(4*time.Minute))
 	if st, _ := s.Bounce(ctx, "vip@example.com", BounceSoft, "local", "", "s5", 0, t0.Add(5*time.Minute)); st != MailBounced {
 		t.Errorf("three soft bounces after the clear: %s", st)
+	}
+}
+
+// With admin.apps_bar, the panel's page loads the editor's apps bar;
+// without, it does not.
+func TestAdminAppsBar(t *testing.T) {
+	h := newHarness(t)
+	withAdmins(t, h)
+	page := func() string {
+		res := h.as("boss", "GET", "/membership/admin/", nil)
+		b, _ := io.ReadAll(res.Body)
+		if res.StatusCode != 200 {
+			t.Fatalf("the panel: %d", res.StatusCode)
+		}
+		return string(b)
+	}
+	if strings.Contains(page(), "apps/bar.js") {
+		t.Error("a bar nobody asked for")
+	}
+	h.svc.AppsBar = "/editor/apps/bar.js"
+	if p := page(); !strings.Contains(p, `<script src="/editor/apps/bar.js" defer></script>`+"\n</head>") {
+		t.Errorf("no bar:\n%s", p)
 	}
 }

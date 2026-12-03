@@ -1,0 +1,115 @@
+/* Copyright (c) 2026 Obtuse Networking LLC
+   SPDX-License-Identifier: MIT */
+
+/* The apps bar (scribe-serve(8), APPS).  The page makes room for it
+   with --scribe-appbar-top and --scribe-appbar-right: the html
+   element's padding, and a page that fills the window (the editor)
+   takes them off its height and width. */
+
+html.scribe-appbar-on { --scribe-appbar-size: 44px; }
+html.scribe-appbar-on.scribe-appbar-top { --scribe-appbar-top: var(--scribe-appbar-size); padding-top: var(--scribe-appbar-size); }
+html.scribe-appbar-on.scribe-appbar-right { --scribe-appbar-right: var(--scribe-appbar-size); padding-right: var(--scribe-appbar-size); }
+
+.scribe-appbar {
+  --appbar-bg: #ecece7;
+  --appbar-fg: #3d3d39;
+  --appbar-rule: #d8d8d2;
+  --appbar-hover: #deded8;
+  --appbar-current: #2a6648;
+  position: fixed;
+  z-index: 2147483000;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 5px;
+  background: var(--appbar-bg);
+  color: var(--appbar-fg);
+  font: 14px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  .scribe-appbar {
+    --appbar-bg: #202326;
+    --appbar-fg: #d6d3cc;
+    --appbar-rule: #34383c;
+    --appbar-hover: #2c3034;
+    --appbar-current: #86d0a8;
+  }
+}
+.scribe-appbar ul {
+  display: flex;
+  flex: 1;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.scribe-appbar li { margin: 0; padding: 0; }
+.scribe-appbar a, .scribe-appbar-move {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  padding: 0;
+}
+.scribe-appbar a:hover, .scribe-appbar-move:hover { background: var(--appbar-hover); }
+.scribe-appbar a:focus-visible, .scribe-appbar-move:focus-visible { outline: 2px solid var(--appbar-current); outline-offset: 1px; }
+.scribe-appbar a[aria-current="page"] {
+  color: var(--appbar-current);
+  background: var(--appbar-hover);
+  box-shadow: inset 0 -2px 0 var(--appbar-current);
+}
+.scribe-appbar-icon, .scribe-appbar-icon img { display: block; width: 20px; height: 20px; }
+.scribe-appbar-icon img { object-fit: contain; }
+.scribe-appbar-mask {
+  background: currentColor;
+  -webkit-mask: center / contain no-repeat;
+  mask: center / contain no-repeat;
+}
+.scribe-appbar-letter { font-weight: 600; font-size: 16px; }
+.scribe-appbar-move { width: 28px; height: 28px; opacity: .7; }
+.scribe-appbar-move:hover { opacity: 1; }
+.scribe-appbar-move svg { width: 18px; height: 18px; }
+/* The button shows where the bar goes. */
+html.scribe-appbar-top .scribe-appbar-top-mark, html.scribe-appbar-right .scribe-appbar-right-mark { display: none; }
+
+html.scribe-appbar-top .scribe-appbar {
+  top: 0; left: 0; right: 0;
+  height: var(--scribe-appbar-size);
+  flex-direction: row;
+  border-bottom: 1px solid var(--appbar-rule);
+}
+html.scribe-appbar-right .scribe-appbar {
+  top: 0; right: 0; bottom: 0;
+  width: var(--scribe-appbar-size);
+  flex-direction: column;
+  border-left: 1px solid var(--appbar-rule);
+}
+html.scribe-appbar-right .scribe-appbar ul { flex-direction: column; }
+html.scribe-appbar-right .scribe-appbar a[aria-current="page"] { box-shadow: inset 2px 0 0 var(--appbar-current); }
+
+/* A narrow window keeps the bar at the top, and has no button. */
+@media (max-width: 40rem) {
+  html.scribe-appbar-on.scribe-appbar-right { --scribe-appbar-right: 0px; --scribe-appbar-top: var(--scribe-appbar-size); padding-right: 0; padding-top: var(--scribe-appbar-size); }
+  html.scribe-appbar-right .scribe-appbar {
+    left: 0; bottom: auto;
+    width: auto;
+    height: var(--scribe-appbar-size);
+    flex-direction: row;
+    border-left: 0;
+    border-bottom: 1px solid var(--appbar-rule);
+  }
+  html.scribe-appbar-right .scribe-appbar ul { flex-direction: row; }
+  html.scribe-appbar-right .scribe-appbar a[aria-current="page"] { box-shadow: inset 0 -2px 0 var(--appbar-current); }
+  .scribe-appbar-move { display: none; }
+}
+
+@media print { .scribe-appbar { display: none; } html.scribe-appbar-on { padding: 0; } }

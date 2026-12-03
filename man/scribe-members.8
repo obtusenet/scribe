@@ -176,7 +176,14 @@ as
 does, of the editors' signet (another client key, another cookie), and
 .Cm login ,
 the editors' signet's sign-in page as a path on this host, where an
-administrator who is not signed in is sent.
+administrator who is not signed in is sent, and
+.Cm apps_bar ,
+the editor's apps bar script, a path on this host ending in
+.Pa /apps/bar.js
+such as
+.Pa /editor/apps/bar.js ,
+which the panel's page then loads
+.Pq Xr scribe-serve 8 , APPS .
 .It Cm mail.from
 The sender of mail on publish: an address, or
 .Ql Name <address> .

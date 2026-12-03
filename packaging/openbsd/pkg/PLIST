@@ -23,6 +23,12 @@ share/doc/scribe/THIRD-PARTY-NOTICES
 share/doc/scribe/sbom.spdx.json
 share/doc/pkg-readmes/${PKGSTEM}
 share/examples/scribe/
+share/examples/scribe/apps/
+share/examples/scribe/apps/01-editor.yaml
+share/examples/scribe/apps/02-members.yaml
+share/examples/scribe/apps/README
+share/examples/scribe/apps/editor.svg
+share/examples/scribe/apps/members.svg
 share/examples/scribe/hooks/
 share/examples/scribe/hooks/post-build-pagefind
 share/examples/scribe/hooks/post-build-search-index

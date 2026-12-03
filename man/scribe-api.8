@@ -73,6 +73,15 @@ with the reason in
 .Cm error ,
 as the build would give it
 .Pq Xr scribe-themes 5 .
+.It GET Pa /api/apps
+The apps of the apps bar this session sees, in order
+.Pq Xr scribe-serve 8 , APPS :
+.Cm [{\(dqid\(dq, \(dqname\(dq, \(dqurl\(dq, \(dqicon\(dq, \(dqmask\(dq}] .
+.Cm icon
+is the icon's address, empty for an app without one;
+.Cm mask
+is true for an SVG, which the bar draws in its own colour.
+None: an empty list.
 .It GET Pa /api/site
 What the editor needs of
 .Pa site.yaml :

@@ -4,6 +4,7 @@
 package members
 
 import (
+	"bytes"
 	"embed"
 	"errors"
 	"fmt"
@@ -82,6 +83,12 @@ func (s *Service) adminRoute(w http.ResponseWriter, r *http.Request, site config
 		if err != nil {
 			http.NotFound(w, r)
 			return
+		}
+		if name == "index.html" && s.AppsBar != "" {
+			// The editor's apps bar; the path is checked in the
+			// configuration, so it is safe in the attribute.
+			b = bytes.Replace(b, []byte("</head>"),
+				[]byte(`<script src="`+s.AppsBar+`" defer></script>`+"\n</head>"), 1)
 		}
 		h := w.Header()
 		h.Set("Content-Security-Policy", adminCSP)

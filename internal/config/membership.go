@@ -113,10 +113,10 @@ const (
 	DefaultService = "/membership"
 	// DefaultMembersDir is the members' directory.
 	DefaultMembersDir = "members"
-	DefaultSignet  = "/account"
-	DefaultSignin  = "signin"
-	DefaultSignout = "signout"
-	DefaultManage  = "account"
+	DefaultSignet     = "/account"
+	DefaultSignin     = "signin"
+	DefaultSignout    = "signout"
+	DefaultManage     = "account"
 	// DefaultSubscribe is the subscribe page's slug.
 	DefaultSubscribe = "subscribe"
 )

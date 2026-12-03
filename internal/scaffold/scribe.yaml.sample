@@ -96,6 +96,12 @@ search:
 # hooks:
 #   pre_timeout: 1m
 
+# The apps bar (scribe-serve(8), APPS): one file per app, the editor and
+# the add-ons' pages (the members' panel), shown as icons to the users
+# they are for.  A directory that is not there: no bar.  Examples are in
+# the package's examples/apps.
+# apps: /etc/scribe/apps.d
+
 # DEVELOPMENT ONLY.  Every request is treated as this user, and
 # authentication is bypassed.  Never set this on a reachable host.
 # dev_user: dev

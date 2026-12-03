@@ -1,0 +1,9 @@
+# Copyright (c) 2026 Obtuse Networking LLC
+# SPDX-License-Identifier: MIT
+#
+# The editor in the apps bar (scribe-serve(8), APPS).  Copy this file
+# and editor.svg into the apps directory (scribe.yaml apps:, by default
+# /etc/scribe/apps.d), and change url to the editor's base_path.
+name: Editor
+url: /editor/
+icon: /etc/scribe/apps.d/editor.svg

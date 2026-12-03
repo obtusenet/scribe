@@ -171,6 +171,7 @@ leave out takes the default shown here.  `scribe-serve(8)` and
 | `auth.account` | `/account` | Signet's account page, which the user's name links to |
 | `search.enabled` | `true` | The editor's page search |
 | `hooks.pre_timeout` | `1m` | How long a `pre-publish` or `pre-unpublish` hook may run before it is killed, which refuses the operation |
+| `apps` | `/etc/scribe/apps.d` | The apps bar's directory: one file per app ([The apps bar](#the-apps-bar)) |
 
 `auth.cookie`, `auth.validate_url` and `auth.api_key_file` go together:
 the server refuses to start with only some of them.
@@ -668,6 +669,31 @@ broken image.  `video` in `site.yaml` limits the providers.
 cursor in a link, it shows that link's address to change; an empty
 address removes the link.  With nothing selected, the address is put in
 as its own link.
+
+### The apps bar
+
+The editor and the add-ons' pages (the members' panel) are a click
+apart: a bar of icons at the top of the window or on its right, one for
+each app the user may see, the app they are in marked.  The button at
+its end moves it, and the browser remembers where.  Each app is a file
+in the apps directory (`apps:`, `/etc/scribe/apps.d`), and the bar
+follows the files' names: `01-editor.yaml`, `02-members.yaml`.
+
+```yaml
+# /etc/scribe/apps.d/02-members.yaml
+name: Members
+url: /membership/admin/
+icon: /etc/scribe/apps.d/members.svg
+claim:
+  members: admin
+```
+
+`roles` and `claim` say who sees the icon; the app still decides who may
+use it.  An app adds or removes its own file, and loads the bar on its
+pages with `<script src="/editor/apps/bar.js" defer></script>`; the
+members' panel does when `members.yaml` has `admin: apps_bar:
+/editor/apps/bar.js`.  `examples/apps` has the editor's and the panel's
+files and icons.  `scribe-serve(8)`, APPS.
 
 ## Themes
 

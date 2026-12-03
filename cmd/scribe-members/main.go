@@ -10,9 +10,9 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"flag"
 	"fmt"
-	"errors"
 	"log"
 	"log/syslog"
 	"os"
@@ -270,6 +270,7 @@ func setup(path string) (*members.Service, string, error) {
 		}
 		svc.Admins = auth.New(a.ValidateURL, a.Cookie, akey, a.Timeout, a.CacheFor(), a.VerifiesTLS())
 		svc.AdminLogin = a.Login
+		svc.AppsBar = a.AppsBar
 	}
 	return svc, cfg.Listen, nil
 }

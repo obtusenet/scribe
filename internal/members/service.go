@@ -52,7 +52,10 @@ type Service struct {
 	// no panel.  AdminLogin is its sign-in page.
 	Admins     *auth.Validator
 	AdminLogin string
-	Log        *log.Logger
+	// AppsBar is the editor's apps bar script the panel's page loads
+	// (members.yaml admin.apps_bar); "": none.
+	AppsBar string
+	Log     *log.Logger
 	// Now is the clock; time.Now when nil.
 	Now func() time.Time
 	// Mail and Provider send the mail queue (RunMail); a nil Provider

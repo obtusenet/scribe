@@ -65,8 +65,8 @@ override_dh_auto_install:
 	install -m 0644 examples/mail/README $(EX)/mail/
 	install -m 0755 examples/signet/signet-claims-roles.sh examples/signet/signet-theme.sh $(EX)/signet/
 	install -m 0644 examples/signet/scribe-roles.csv examples/signet/signet-members.yaml $(EX)/signet/
-	cd examples && find themes membership -type d -exec install -d $(EX)/{} \; && \
-		find themes membership -type f -exec install -m 0644 {} $(EX)/{} \;
+	cd examples && find apps themes membership -type d -exec install -d $(EX)/{} \; && \
+		find apps themes membership -type f -exec install -m 0644 {} $(EX)/{} \;
 
 # Installed, not enabled and not started: the site and the proxy come
 # first, and enabling it is the administrator's choice.

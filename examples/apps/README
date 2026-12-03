@@ -1,0 +1,33 @@
+Copyright (c) 2026 Obtuse Networking LLC
+SPDX-License-Identifier: MIT
+
+The apps bar: the editor and the add-ons' pages, a click apart
+(scribe-serve(8), APPS).
+
+scribe serve reads one file per app from its apps directory
+(scribe.yaml apps:, /etc/scribe/apps.d when not given), in the order of
+their names, and shows each session the apps it may see, as icons at
+the top of the window or on its right.
+
+  01-editor.yaml    the editor, for everyone
+  02-members.yaml   the members' panel, for editors with members: admin
+  editor.svg        their icons
+  members.svg
+
+To use them:
+
+  mkdir -p /etc/scribe/apps.d
+  cp 01-editor.yaml 02-members.yaml editor.svg members.svg /etc/scribe/apps.d/
+
+then change each url to where the app is on your host.  scribe serve
+reads the directory again when a file changes; it logs a file with a
+mistake and leaves it out.  For the members' panel to show the bar too,
+add to members.yaml:
+
+  admin:
+    apps_bar: /editor/apps/bar.js    # the editor's base_path, then /apps/bar.js
+
+An app of your own adds a file the same way, and loads the bar on its
+pages with:
+
+  <script src="/editor/apps/bar.js" defer></script>

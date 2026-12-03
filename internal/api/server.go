@@ -22,6 +22,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/obtusenet/scribe/internal/apps"
 	"github.com/obtusenet/scribe/internal/auth"
 	"github.com/obtusenet/scribe/internal/config"
 	"github.com/obtusenet/scribe/internal/gitrepo"
@@ -78,6 +79,9 @@ type Server struct {
 	rebuildMu sync.Mutex
 	// index holds the text of the pages, for the editor's search.
 	index *searchIndex
+	// Apps is the apps bar's drop-in directory (scribe-serve(8), APPS);
+	// nil: no apps.
+	Apps *apps.Dir
 	// Validator, when set, checks the session cookie of the requests
 	// that matter: the first load of the editor, and publishing.
 	Validator *auth.Validator
@@ -205,6 +209,7 @@ func (s *Server) Handler() http.Handler {
 	api.HandleFunc("GET /api/theme", s.handleTheme)
 	api.HandleFunc("GET /api/site", s.handleSite)
 	api.HandleFunc("GET /api/search", s.handleSearch)
+	api.HandleFunc("GET /api/apps", s.handleApps)
 	// Every request's session is checked (see identify), with a good
 	// answer trusted for auth.cache.  The page list, which the editor
 	// asks for when it loads, and publishing check it again with no
@@ -228,6 +233,9 @@ func (s *Server) Handler() http.Handler {
 	// the images.  They are behind the proxy's authentication, like the
 	// rest of the editor.
 	mux.Handle("/assets/", s.handleAssets())
+	// The apps bar: its script and style, and the apps' icons.
+	mux.HandleFunc("GET /apps/{id}/icon", s.handleAppIcon)
+	mux.HandleFunc("GET /apps/{file}", s.handleAppBar)
 	mux.Handle("/", s.handleUI())
 
 	// Every request is answered by somebody.  A visitor without a
@@ -272,7 +280,7 @@ func (s *Server) Handler() http.Handler {
 			return
 		}
 
-		user, role, err := s.identify(r)
+		user, role, claims, err := s.identify(r)
 		if err != nil {
 			if s.checkFailed(w, r, err) {
 				return
@@ -289,6 +297,7 @@ func (s *Server) Handler() http.Handler {
 			return
 		}
 		r = withRole(r, role)
+		r = r.WithContext(context.WithValue(r.Context(), claimsKey, claims))
 		mux.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), userKey, user)))
 	})
 }
@@ -453,33 +462,45 @@ func (s *Server) handleAssets() http.Handler {
 // identify works out who the request is from, and their role.  Only
 // signet says anything about roles: a --dev-user or a proxy's
 // X-Forwarded-User alone is a publisher.
-func (s *Server) identify(r *http.Request) (string, auth.Role, error) {
+// identify answers who the request is from, their role, and the claims
+// their session carries (nil without signet).
+func (s *Server) identify(r *http.Request) (string, auth.Role, map[string]any, error) {
 	if s.DevUser != "" {
-		return s.DevUser, auth.RolePublisher, nil
+		return s.DevUser, auth.RolePublisher, nil, nil
 	}
 	header := strings.TrimSpace(r.Header.Get("X-Forwarded-User"))
 
 	if !s.Validator.Enabled() {
 		if header == "" {
-			return "", "", auth.ErrNoCookie
+			return "", "", nil, auth.ErrNoCookie
 		}
-		return header, auth.RolePublisher, nil
+		return header, auth.RolePublisher, nil, nil
 	}
 
 	session, err := s.Validator.Validate(r)
 	if err != nil {
-		return "", "", err
+		return "", "", nil, err
 	}
 	if header != "" && session.User != "" && header != session.User {
-		return "", "", auth.ErrMismatch
+		return "", "", nil, auth.ErrMismatch
 	}
 	if header != "" {
-		return header, session.Role, nil
+		return header, session.Role, session.Claims, nil
 	}
 	if session.User == "" {
-		return "", "", auth.ErrNoCookie
+		return "", "", nil, auth.ErrNoCookie
 	}
-	return session.User, session.Role, nil
+	return session.User, session.Role, session.Claims, nil
+}
+
+// claimsKey carries the claims of the request's session.
+const claimsKey ctxKey = 4
+
+// claimsFrom are the claims of the request's session; nil without
+// signet.
+func claimsFrom(r *http.Request) map[string]any {
+	c, _ := r.Context().Value(claimsKey).(map[string]any)
+	return c
 }
 
 func userFrom(r *http.Request) string {

@@ -57,7 +57,14 @@ type Server struct {
 	Search Search `yaml:"search,omitempty"`
 	// Hooks is how the hooks of the content repository are run.
 	Hooks Hooks `yaml:"hooks,omitempty"`
+	// Apps is the apps bar's drop-in directory (scribe-serve(8),
+	// APPS): one file per app.  DefaultAppsDir when not given; a
+	// directory that is not there has no apps.
+	Apps string `yaml:"apps,omitempty"`
 }
+
+// DefaultAppsDir is where the apps bar's drop-ins are.
+const DefaultAppsDir = "/etc/scribe/apps.d"
 
 // Hooks is how the hooks are run (scribe-hooks(8)).
 type Hooks struct {
@@ -168,6 +175,7 @@ func DefaultServer() Server {
 			Cache:           time.Minute,
 		},
 		Hooks: Hooks{PreTimeout: time.Minute},
+		Apps:  DefaultAppsDir,
 	}
 }
 
@@ -269,7 +277,7 @@ func (s *Server) ResolvePaths(configAt string) {
 		return
 	}
 	base := filepath.Dir(configAt)
-	for _, p := range []*string{&s.Content, &s.Out, &s.Auth.APIKeyFile} {
+	for _, p := range []*string{&s.Content, &s.Out, &s.Auth.APIKeyFile, &s.Apps} {
 		if *p != "" && !filepath.IsAbs(*p) {
 			*p = filepath.Join(base, *p)
 		}

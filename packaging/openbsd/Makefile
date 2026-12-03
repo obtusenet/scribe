@@ -170,8 +170,8 @@ do-install:
 	${INSTALL_DATA} ${WRKSRC}/examples/signet/scribe-roles.csv \
 	    ${WRKSRC}/examples/signet/signet-members.yaml ${EXDIR}/signet/
 	cd ${WRKSRC}/examples && \
-	    find themes membership -type d -exec ${INSTALL_DATA_DIR} ${EXDIR}/{} \; && \
-	    find themes membership -type f -exec ${INSTALL_DATA} {} ${EXDIR}/{} \;
+	    find apps themes membership -type d -exec ${INSTALL_DATA_DIR} ${EXDIR}/{} \; && \
+	    find apps themes membership -type f -exec ${INSTALL_DATA} {} ${EXDIR}/{} \;
 	${INSTALL_MAN} ${WRKSRC}/man/scribe.1 ${PREFIX}/man/man1
 	${INSTALL_MAN} ${WRKSRC}/man/scribe-content.5 ${PREFIX}/man/man5
 	${INSTALL_MAN} ${WRKSRC}/man/scribe-themes.5 ${PREFIX}/man/man5

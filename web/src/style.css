@@ -48,7 +48,8 @@ html, body {
 #layout {
   display: grid;
   grid-template-columns: var(--sidebar-width) 1fr;
-  height: 100vh;
+  /* Less the apps bar, when it is at the top. */
+  height: calc(100vh - var(--scribe-appbar-top, 0px));
   position: relative;
 }
 
