@@ -99,6 +99,21 @@ export function accessHint(site: SiteInfo | null, names: string[]): string {
   return 'Also readable by: ' + also.map((l) => l.label || l.name).join(', ') + '.'
 }
 
+/** Whether the page's first publish is mailed to the members
+ * (site.yaml membership: mail: types, and the flag nomail), as a line
+ * for the page details; '' when the site mails nothing, or the server
+ * is one that does not say.  type is the page type ('' is page);
+ * labelOf names a type as the editor shows it. */
+export function mailHint(site: SiteInfo | null, type: string, flags: string[], labelOf: (name: string) => string): string {
+  const types = site?.membership?.enabled ? (site.membership.mail?.types ?? []) : []
+  if (types.length === 0) return ''
+  if (!types.includes(type || 'page')) {
+    return 'Not mailed to the members: only ' + types.map(labelOf).join(', ') + ' pages are.'
+  }
+  if (flags.includes('nomail')) return 'Not mailed to the members: it has the flag #nomail.'
+  return 'Mailed to the members who can read it, when it is first published.'
+}
+
 /** The access a save sends: undefined for a public page, so the field is
  * left out rather than sent empty, which the server refuses. */
 export function accessField(names: string[]): string[] | undefined {

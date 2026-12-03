@@ -654,6 +654,7 @@ button.danger:hover { border-color: var(--danger); color: var(--danger); }
 /* The Page type: its label above, the menu and the i button side by
    side, and the description in a pop-over under the button. */
 .meta-type { display: flex; flex-direction: column; gap: .2rem; }
+.meta-tags { display: flex; flex-direction: column; gap: .2rem; }
 .meta-type-row { display: flex; align-items: center; gap: .3rem; }
 .meta-type-row select { flex: 1; min-width: 0; }
 .info-button {

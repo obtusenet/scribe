@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from 'vitest'
-import { accessField, accessHint, accessOptions, reach, type SiteInfo } from './access'
+import { accessField, accessHint, accessOptions, reach, type SiteInfo, mailHint } from './access'
 
 const site: SiteInfo = {
   subscribe: 'subscribe',
@@ -77,5 +77,31 @@ describe('accessField', () => {
     expect(accessField([])).toBeUndefined()
     expect(JSON.stringify({ access: accessField([]) })).toBe('{}')
     expect(accessField(['vip'])).toEqual(['vip'])
+  })
+})
+
+describe('mailHint', () => {
+  const labels: Record<string, string> = { page: 'Post', static: 'Page', feature: 'Feature' }
+  const labelOf = (n: string) => labels[n] ?? n
+  const mailing = (types: string[] | undefined, enabled = true): SiteInfo => ({
+    levels: [],
+    subscribe: '',
+    membership: { enabled, pages: [], ...(types ? { mail: { types } } : {}) },
+  })
+  it('says a page of a mailed type is mailed', () => {
+    expect(mailHint(mailing(['page']), '', [], labelOf)).toBe('Mailed to the members who can read it, when it is first published.')
+    expect(mailHint(mailing(['page', 'feature']), 'feature', ['featured'], labelOf)).toMatch(/^Mailed/)
+  })
+  it('says a page of another type is not, naming the types by their labels', () => {
+    expect(mailHint(mailing(['page', 'feature']), 'static', [], labelOf)).toBe('Not mailed to the members: only Post, Feature pages are.')
+  })
+  it('says the flag nomail keeps it from being mailed', () => {
+    expect(mailHint(mailing(['page']), 'page', ['nomail'], labelOf)).toBe('Not mailed to the members: it has the flag #nomail.')
+  })
+  it('says nothing when the site mails nothing, membership is off, or the server does not say', () => {
+    expect(mailHint(mailing([]), 'page', [], labelOf)).toBe('')
+    expect(mailHint(mailing(['page'], false), 'page', [], labelOf)).toBe('')
+    expect(mailHint(mailing(undefined), 'page', [], labelOf)).toBe('')
+    expect(mailHint(null, 'page', [], labelOf)).toBe('')
   })
 })

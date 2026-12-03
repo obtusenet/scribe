@@ -48,6 +48,8 @@ Open http://127.0.0.1:18080/ .
 | 28 | Publish the page | It is in the site's `members/` directory, not at the root; the front page lists it, marked "Members", without its text |
 | 29 | Untick every box and save | The file has no `access:` line: the page is public again from its next publish |
 | 30 | Give the page a level `site.yaml` lacks (by hand or the API), and open it | The level shows ticked, in red, with why; the details' header shows `!` when they are hidden; Publish is refused, naming the level |
+| 31 | On a site with `membership: mail: types: [page]`, open a page of type page | Under the tags: "Mailed to the members who can read it, when it is first published." |
+| 32 | Add `#nomail` to its tags; then pick another page type | The line says the flag keeps it from being mailed; then that only the mailed types' pages are, by their labels |
 
 ## Notes
 

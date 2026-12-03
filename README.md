@@ -580,6 +580,21 @@ mails the members who turned mail on and can read the page, through
 `scribe-members mail-publish`, each message with its own unsubscribe
 link ([Hooks](#hooks)).
 
+**Mail** goes out on a page's first publish, only for the page types
+`membership: mail: types` names (none: nothing is mailed), and not for
+a page with the flag `#nomail`; the page details say which it is.  The
+messages are queued in the member database and sent through
+`mail.provider`: the system's `sendmail`, or Mailgun's API.  Bounces
+come back to an address of each message's own (`mail.bounces`, handed
+to `scribe-members bounce` by the mail service) or from Mailgun's event
+log; an address that bounced, or whose member reported the mail as
+spam, is mailed no more until the member, or the administrator in the
+panel, says it works again.  The panel's Mail section shows what was
+sent and what bounced.  `examples/mail/mail-check` checks the domain's
+records (SPF, as a receiver works it out; DKIM; DMARC and whether the
+mail aligns with it), and `scribe-members check` warns of a From
+address DMARC would fail.
+
 ### The page details
 
 The title, date, tags and the rest of the front matter are edited in
@@ -591,7 +606,9 @@ they hide there the same way, down to a narrow strip.  A window too
 narrow for the column keeps them on top.  When a detail needs attention
 while they are hidden (a page type the theme no longer has, or a level
 `site.yaml` does not have), a red `!` shows in the header.  The browser
-remembers where they are and whether they are shown.
+remembers where they are and whether they are shown.  On a site that
+mails its members, a line under the tags says whether publishing the
+page will mail them.
 
 The theme describes each **Page type**; the `i` beside the menu shows
 the chosen type's description.  A page type the theme does not have is

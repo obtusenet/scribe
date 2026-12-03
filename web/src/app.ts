@@ -18,7 +18,7 @@ import { accountPath } from './base'
 import { controlsFor, EVERYTHING, mayFrom, type May } from './roles'
 import { outcome, refusal } from './outcome'
 import { typeOptions, type ThemeInfo } from './pagetype'
-import { accessField, accessHint, accessOptions, type SiteInfo } from './access'
+import { accessField, accessHint, accessOptions, mailHint, type SiteInfo } from './access'
 import { imageMarkdown, insertAt, loadView, saveView } from './source'
 import {
   facets,
@@ -495,6 +495,18 @@ function renderTypeHint() {
   el<HTMLButtonElement>('btn-type-info').hidden = !description
   select.classList.toggle('missing', missing)
   renderAttention()
+  renderMailHint()
+}
+
+/** Whether publishing the page mails the members, as its type and its
+ * flags stand in the details. */
+function renderMailHint() {
+  const type = el<HTMLSelectElement>('fm-template').value
+  const flags = splitTagsField(el<HTMLInputElement>('fm-tags').value).flags
+  const labelOf = (name: string) => state.theme?.types.find((t) => t.name === name)?.label ?? name
+  const hint = el<HTMLElement>('fm-mail-hint')
+  hint.textContent = mailHint(state.site, type, flags, labelOf)
+  hint.hidden = hint.textContent === ''
 }
 
 /** The levels ticked in the Access boxes, in the boxes' order. */
@@ -1359,6 +1371,7 @@ async function main() {
     el<HTMLInputElement>(id).addEventListener('input', () => markDirty())
   }
   el<HTMLSelectElement>('fm-template').addEventListener('change', () => renderTypeHint())
+  el<HTMLInputElement>('fm-tags').addEventListener('input', () => renderMailHint())
 
   // A name typed into the author field is the author's own: the name of
   // the person signed in must not come back over it.

@@ -268,11 +268,13 @@ it.
   rather than anywhere by default, so turning members off can never put
   their pages on the public site.  A site with levels and no
   `membership` section does not build: the choice is written down.
-- **The pages members are sent to are the site's own** (sign in, sign
-  out, their account, subscribe, a license), named by slug in
-  `membership` and written in the editor like any page.  The builder
-  checks they are there, published and public, and writes none of its
-  own: a page it made up could not say what the site needs to say.
+- **The pages members are sent to are built in, and the site's words
+  win** (sign in, sign out, their account, subscribe).  Until 0.27.0
+  the site had to write each; a site that does not care what they say
+  should not have to.  A published page of the slug gives the words;
+  the license alone has none of scribe's, since its words are the
+  agreement.  The theme writes them with links that work without
+  JavaScript.
 - **A member service apart from the editor.**  Members are kept by
   `scribe-members`, its own program and process, so the editor's server
   never answers a member and a member's account can never reach it.
@@ -294,11 +296,49 @@ it.
 - **Unsubscribing takes a button, not a link.**  Mail scanners open
   links; a page with a POST button, and the RFC 8058 one-click POST,
   are what unsubscribe.
-- **No feed or sitemap per level.**  Feed readers and crawlers do not
-  sign in.
+- **The feed lists the members' pages, the sitemap does not.**  A feed
+  reader cannot sign in, but its reader can, from the link; a crawler
+  would only be sent to sign in.
 - **Facts, not policy, for add-ons.**  Hooks are told the levels a page
   reaches and its addresses; what to do with them (mail, search, a
   comment engine's rules) is the hook's or the add-on's.
+
+### Mail to the members
+
+- **Opt-in by page type.**  Mail goes out on a first publish only for
+  the types `membership: mail: types` names, and not for a page with
+  `#nomail`.  Until 0.29.0 every first publish was mailed; a site that
+  turns membership on should not start mailing its static pages.  A
+  type is named as `theme.yaml` has it, and a name the theme lacks stops
+  the build, since a label in its place would mail nothing silently.
+- **Providers compiled in, chosen in `members.yaml`.**  Go's plugin
+  package is not on OpenBSD and is fragile elsewhere; a provider is one
+  file implementing an interface and registering itself, so adding one
+  changes nothing else.  The message is built by scribe-members and
+  handed over whole (Mailgun's `messages.mime`), so its unsubscribe
+  link and headers are the same whoever delivers it.
+- **The database is the authority.**  Mail on or off, the unsubscribe
+  key and an address's state (bounced, complained) are the member
+  database's; a provider's own lists are read into it and cleared from
+  it, never the other way round, so changing providers loses nothing.
+- **A queue, keyed on the publish.**  The hook queues a message per
+  member under the page and its published text, so a hook run twice
+  mails nobody twice; the service sends what is due and retries, for a
+  day, what may pass.
+- **A bounce address per message.**  With the system's mail service,
+  each message goes out from `local+<token>@domain`; the bounce says
+  which message, and whose, without reading anything else in it, which
+  matters because bounce formats vary (OpenSMTPD's is not even a
+  `multipart/report`).
+- **Events are read, not received.**  Mailgun's event log is polled,
+  re-reading the last half hour as Mailgun advises; webhooks would need
+  a public address a test site may not have, and can come later.
+- **Checks, not guesses, for deliverability.**  The first real send went
+  to spam because the From domain's DMARC policy did not align with the
+  sending domain; `scribe-members check` warns of that, and
+  `examples/mail/mail-check` works out SPF, DKIM and DMARC as a
+  receiver would, as a script the administrator runs, outside the
+  service.
 
 ## Transports
 

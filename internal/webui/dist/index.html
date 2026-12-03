@@ -6,8 +6,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>scribe</title>
-  <script type="module" crossorigin src="/assets/index-DCUharto.js"></script>
-  <link rel="stylesheet" crossorigin href="/assets/index-DX1Dd3QK.css">
+  <script type="module" crossorigin src="/assets/index-BIaD8XQk.js"></script>
+  <link rel="stylesheet" crossorigin href="/assets/index-D_cCSJeE.css">
 </head>
 <body>
 <div id="layout">
@@ -113,7 +113,12 @@
             <div id="fm-template-info" class="info-pop" popover></div>
             <small id="fm-template-hint" class="meta-hint"></small>
           </div>
-          <label>Tags <input type="text" id="fm-tags" placeholder="news, tech"></label>
+          <!-- Under the tags: whether publishing it mails the members
+               (site.yaml membership: mail: types; the flag #nomail). -->
+          <div class="meta-tags">
+            <label>Tags <input type="text" id="fm-tags" placeholder="news, tech"></label>
+            <small id="fm-mail-hint" class="meta-hint" hidden></small>
+          </div>
           <!-- Who the page is for: the membership levels of site.yaml.
                None ticked is a public page. -->
           <fieldset class="meta-access" id="fm-access-field" hidden>
