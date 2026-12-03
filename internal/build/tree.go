@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"sort"
 
+	"github.com/obtusenet/scribe/internal/addons"
 	"github.com/obtusenet/scribe/internal/config"
 	"github.com/obtusenet/scribe/internal/page"
 	"github.com/obtusenet/scribe/internal/theme"
@@ -29,6 +30,10 @@ type builder struct {
 	// builtin are the membership pages the site has no published page
 	// for, written with scribe's words.
 	builtin []config.MemberPage
+	// addons are the site's add-ons; fromAddons the pages they supply
+	// that the site has not published, written with their words.
+	addons     *addons.Set
+	fromAddons []addonPage
 }
 
 // indexData is what index.html and sitemap.xml.tmpl receive.
@@ -43,6 +48,8 @@ type indexData struct {
 	// Membership is the addresses of the membership pages and of the
 	// member service; nil when membership is off.
 	Membership *MembershipView
+	// Addons is each add-on's data, by name (scribe-addons(5)).
+	Addons map[string]map[string]any
 }
 
 // pageData is what a page type's template receives.
@@ -57,6 +64,11 @@ type pageData struct {
 	// Membership is the addresses of the membership pages and of the
 	// member service; nil when membership is off.
 	Membership *MembershipView
+	// Addons is each add-on's data, by name (scribe-addons(5)).
+	Addons map[string]map[string]any
+	// Addon is, on a page an add-on supplies, the add-on and the page's
+	// role; nil on every other page.
+	Addon *AddonView
 }
 
 // tagData is what tags.html receives.
@@ -72,6 +84,8 @@ type tagData struct {
 	// Membership is the addresses of the membership pages and of the
 	// member service; nil when membership is off.
 	Membership *MembershipView
+	// Addons is each add-on's data, by name (scribe-addons(5)).
+	Addons map[string]map[string]any
 }
 
 // tree is what the site was written with; its pages make the feed and
@@ -180,6 +194,7 @@ func (b *builder) toView(p page.Page, v *view, inList bool) PageView {
 		Slug:        p.Slug,
 		URL:         u,
 		Members:     p.Frontmatter.Access != nil,
+		Restricted:  p.Frontmatter.Access != nil,
 	}
 	pv.Picture, pv.PictureSrcset, _ = picture(p.Body, b.contentDir, p.Slug)
 	if !(inList && pv.Members) {
@@ -206,7 +221,7 @@ func (b *builder) templatesFor(base *template.Template, v *view) (*template.Temp
 	if err != nil {
 		return nil, fmt.Errorf("build: templates: %w", err)
 	}
-	return t.Funcs(template.FuncMap{"tagurl": v.tagURL, "levels": b.levelLabels}), nil
+	return t.Funcs(template.FuncMap{"tagurl": v.tagURL, "levels": b.levelLabels, "addon": addonFunc(t)}), nil
 }
 
 // levelLabels is the levels function of the templates: the labels of
@@ -266,7 +281,8 @@ func (b *builder) tree(v *view, base *template.Template) (tree, error) {
 	}
 	sort.Strings(tags)
 
-	data := indexData{b.site, pages, nav, tags, nil, b.site.Access, b.subscribeURL(), b.membershipView()}
+	ad := addonData(b.addons)
+	data := indexData{b.site, pages, nav, tags, nil, b.site.Access, b.subscribeURL(), b.membershipView(), ad}
 	if v.dir != "" {
 		if err := os.MkdirAll(filepath.Join(dir, v.dir), 0o755); err != nil {
 			return tree{}, err
@@ -295,7 +311,15 @@ func (b *builder) tree(v *view, base *template.Template) (tree, error) {
 		if err != nil {
 			return tree{}, err
 		}
-		pd := pageData{b.site, pv, nav, tags, nil, b.site.Access, data.Subscribe, membershipOn(data.Membership, role)}
+		// A page an add-on supplies, which the site has published: its
+		// words, the add-on's template.
+		av, addonTpl := b.addonPageOf(pv.Slug)
+		if av != nil && !pv.Members {
+			name = addonTpl
+		} else {
+			av = nil
+		}
+		pd := pageData{b.site, pv, nav, tags, nil, b.site.Access, data.Subscribe, membershipOn(data.Membership, role), ad, av}
 		if err := execTo(tpl, name, filepath.Join(where, pv.Slug+".html"), pd); err != nil {
 			return tree{}, err
 		}
@@ -327,8 +351,28 @@ func (b *builder) tree(v *view, base *template.Template) (tree, error) {
 		if err != nil {
 			return tree{}, err
 		}
-		pd := pageData{b.site, pv, nav, tags, nil, b.site.Access, data.Subscribe, membershipOn(data.Membership, mp.Role)}
+		pd := pageData{b.site, pv, nav, tags, nil, b.site.Access, data.Subscribe, membershipOn(data.Membership, mp.Role), ad, nil}
 		if err := execTo(tpl, name, filepath.Join(dir, mp.Slug+".html"), pd); err != nil {
+			return tree{}, err
+		}
+	}
+
+	// The pages an add-on supplies that the site has not published,
+	// with the add-on's words: an HTML file only, in no list, the feed
+	// or the sitemap.
+	for _, ap := range b.fromAddons {
+		fm := ap.page.Frontmatter
+		fm.Published = true
+		pv := PageView{
+			Frontmatter: fm,
+			Slug:        ap.page.Slug,
+			URL:         "/" + ap.page.Slug + ".html",
+			Content:     template.HTML(renderMD(ap.page.Body)),
+			Builtin:     true,
+		}
+		av := &AddonView{Name: ap.addon.Name, Role: ap.role, Data: ad[ap.addon.Name]}
+		pd := pageData{b.site, pv, nav, tags, nil, b.site.Access, data.Subscribe, data.Membership, ad, av}
+		if err := execTo(tpl, "addons/"+ap.addon.Name, filepath.Join(dir, ap.page.Slug+".html"), pd); err != nil {
 			return tree{}, err
 		}
 	}
@@ -339,7 +383,7 @@ func (b *builder) tree(v *view, base *template.Template) (tree, error) {
 			return tree{}, err
 		}
 		for _, tag := range tags {
-			td := tagData{b.site, tag, byTag[tag], tags, nav, nil, b.site.Access, data.Subscribe, data.Membership}
+			td := tagData{b.site, tag, byTag[tag], tags, nav, nil, b.site.Access, data.Subscribe, data.Membership, ad}
 			if err := execTo(tpl, "tags", filepath.Join(dir, "tags", tag+".html"), td); err != nil {
 				return tree{}, err
 			}

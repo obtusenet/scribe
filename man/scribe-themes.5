@@ -587,6 +587,12 @@ The labels of the levels a page is for, in the order its
 names them; empty for a public page:
 .Ql {{range levels .Page}}{{.}}{{end}} .
 HTML templates only.
+.It Cm addon
+An add-on's template, written with the data given:
+.Ql {{addon \(dqpopuli/members-mark\(dq .}} ;
+nothing on a site without the add-on
+.Pq Sx ADD-ONS .
+HTML templates only.
 .It Cm withflag , Cm withoutflag
 The pages of a list that have a flag, or that do not, in their order:
 .Ql {{range withflag .Pages \(dqfeatured\(dq}}
@@ -747,6 +753,46 @@ or
 A theme of one's own copies it from a shipped theme, with the
 .Cm figure.video
 rules of its stylesheet.
+.Sh ADD-ONS
+A site's add-ons
+.Pq Xr scribe-addons 5
+reach its templates in three ways, so one theme serves sites with and
+without each:
+.Bl -bullet
+.It
+.Va .Addons ,
+in every template, has an entry for each add-on the site has, with the
+add-on's data:
+.Ql {{if .Addons.populi}}...{{end}}
+asks whether the site has it.
+.It
+an add-on lends templates, written with
+.Cm addon ,
+which a theme may replace with its own
+.Pa templates/addons/<name>/<template>.html ;
+.It
+the pages an add-on supplies (signing in, an account) are written with
+the theme's
+.Pa templates/addons/<name>.html ,
+which is given
+.Va .Addon :
+the add-on's
+.Va .Name ,
+the page's
+.Va .Role
+and the add-on's
+.Va .Data .
+A site with an add-on that supplies pages does not build with a theme
+that lacks it.
+.El
+.Pp
+Of a page,
+.Va .Page.Restricted
+is true when its text is only in the restricted directory,
+.Va .Page.Access
+gives its names and
+.Va .Page.Addons
+its add-on blocks.
 .Sh MEMBERSHIP
 On a site with membership on
 .Pq Xr scribe-membership 7 ,
@@ -979,6 +1025,7 @@ A template used a value it does not receive; see
 .El
 .Sh SEE ALSO
 .Xr scribe 1 ,
+.Xr scribe-addons 5 ,
 .Xr scribe-content 5 ,
 .Xr scribe-membership 7 ,
 .Xr scribe-build 8 ,

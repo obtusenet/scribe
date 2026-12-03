@@ -189,7 +189,7 @@ which the add-on and the theme agree on, and the
 .Cm slug
 of the page.
 Scribe builds each in the site's theme, with the template
-.Pa addons/<name>.html
+.Pa templates/addons/<name>.html
 of the theme, so they look like the rest of the site:
 .Bl -bullet
 .It
@@ -276,13 +276,26 @@ anywhere, and does not ask a server.
 An add-on lends the theme templates of its own, from
 .Pa addons/<name>/templates ,
 named
-.Ar name Ns Pa / Ns Ar template :
+.Ar name Ns Pa / Ns Ar template ,
+which a template writes with the function
+.Ic addon :
 .Bd -literal -offset indent
-{{if .Addons.populi}}{{template "populi/members-mark" .}}{{end}}
+{{range .Pages}}
+  {{if .Restricted}}{{addon "populi/members-mark" .}}{{end}}
+{{end}}
 .Ed
 .Pp
-A theme replaces one with its own,
-.Pa themes/<theme>/addons/<name>/<template>.html ,
+On a site without the add-on,
+.Ic addon
+writes nothing.
+It is a function rather than
+.Ic {{template}} ,
+which stops the build when the template is not there, even where the
+.Ic {{if}}
+around it is false, so a theme could not be built without the add-on.
+.Pp
+A theme replaces one of them with its own,
+.Pa templates/addons/<name>/<template>.html ,
 to keep the site's look.
 .Pp
 Of a page, every template is given
@@ -297,6 +310,13 @@ its first image, written where the public can read it for a list to
 show, and
 .Va .Page.Addons ,
 the page's add-on blocks.
+A page an add-on supplies is given
+.Va .Addon
+too:
+.Va .Addon.Name ,
+.Va .Addon.Role
+and
+.Va .Addon.Data .
 .Pp
 A theme that comes with scribe builds with every add-on and with none,
 and its tests build it both ways.

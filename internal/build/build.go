@@ -60,6 +60,9 @@ type PageView struct {
 	Content template.HTML
 	// Members is true for a page with access: for members only.
 	Members bool
+	// Restricted is the same (scribe-addons(5)): the page's text is
+	// only in the restricted directory.
+	Restricted bool
 	// Picture is the public address of the page's first image, "" when
 	// it has none; PictureSrcset its sizes, as an img srcset
 	// (picture.go).  A members page's picture is public too.
@@ -225,6 +228,12 @@ func Run(contentDir, outDir string) error {
 		}
 		written[mp.Slug] = true
 	}
+	// The pages the add-ons supply (scribe-addons(5), PAGES), written
+	// for everyone like those of membership.
+	fromAddons, err := addonPages(siteAddons, contentDir, bySlug, written)
+	if err != nil {
+		return err
+	}
 	// Membership off: the pages for members are not built at all, and
 	// the site has no levels to write.
 	if !site.MembershipOn() && restricted == nil {
@@ -243,6 +252,9 @@ func Run(contentDir, outDir string) error {
 
 	tplHTML, err := loadHTMLTemplates(th.Templates())
 	if err != nil {
+		return err
+	}
+	if err := loadAddonTemplates(tplHTML, siteAddons, contentDir, th.Templates()); err != nil {
 		return err
 	}
 	tplXML, err := loadXMLTemplates(th.Templates())
@@ -267,7 +279,8 @@ func Run(contentDir, outDir string) error {
 	if st, err := os.Stat(outDir); err == nil && st.IsDir() {
 		cp.live = outDir
 	}
-	b := &builder{site: site, th: th, contentDir: contentDir, tmp: tmp, live: live, bySlug: bySlug, cp: cp, builtin: builtin}
+	b := &builder{site: site, th: th, contentDir: contentDir, tmp: tmp, live: live, bySlug: bySlug, cp: cp, builtin: builtin,
+		addons: siteAddons, fromAddons: fromAddons}
 	v := newView(site, live)
 	if restricted != nil {
 		v = newRestrictedView(restricted.Restricted.Dir, live)
@@ -281,9 +294,10 @@ func Run(contentDir, outDir string) error {
 	// who follows one is sent to sign in.  The sitemap leaves them out:
 	// a crawler cannot sign in.
 	feedData := struct {
-		Site  config.Site
-		Items []PageView
-	}{site, public.data.Pages}
+		Site   config.Site
+		Items  []PageView
+		Addons map[string]map[string]any
+	}{site, public.data.Pages, addonData(siteAddons)}
 	if len(feedData.Items) > feedMaxItems {
 		feedData.Items = feedData.Items[:feedMaxItems]
 	}
@@ -402,7 +416,7 @@ func cdata(v any) string {
 
 func loadHTMLTemplates(dir string) (*template.Template, error) {
 	t := template.New("").Funcs(template.FuncMap{"date": fmtDate, "url": pageURL, "tagurl": rootTagURL,
-		"withflag": withFlag, "withoutflag": withoutFlag, "levels": noLevels})
+		"withflag": withFlag, "withoutflag": withoutFlag, "levels": noLevels, "addon": noAddon})
 	pat := filepath.Join(dir, "*.html")
 	matches, err := filepath.Glob(pat)
 	if err != nil {
