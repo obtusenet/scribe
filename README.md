@@ -608,7 +608,7 @@ narrow for the column keeps them on top.  When a detail needs attention
 while they are hidden (a page type the theme no longer has, or a level
 `site.yaml` does not have), a red `!` shows in the header.  The browser
 remembers where they are and whether they are shown.  On a site that
-mails its members, a line under the tags says whether publishing the
+mails its members, the `i` beside the tags says whether publishing the
 page will mail them.
 
 The theme describes each **Page type**; the `i` beside the menu shows
@@ -617,8 +617,9 @@ said under the menu, in red.
 
 On a site whose `site.yaml` declares membership levels, **Access** has a
 box per level.  None ticked is a public page.  A ticked level reaches the
-levels that include it too, and the line under the boxes names them.
-Publishing refuses a level the site does not have.
+levels that include it too, and the `i` beside the boxes says who can
+read the page.  Publishing refuses a level the site does not have, and
+says so under the boxes, in red.
 
 ### Search and the page list
 

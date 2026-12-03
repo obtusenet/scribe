@@ -111,17 +111,32 @@
             <div id="fm-template-info" class="info-pop" popover></div>
             <small id="fm-template-hint" class="meta-hint"></small>
           </div>
-          <!-- Under the tags: whether publishing it mails the members
-               (site.yaml membership: mail: types; the flag #nomail). -->
+          <!-- Behind the tags' i button: whether publishing it mails the
+               members (site.yaml membership: mail: types; the flag
+               #nomail). -->
           <div class="meta-tags">
-            <label>Tags <input type="text" id="fm-tags" placeholder="news, tech"></label>
-            <small id="fm-mail-hint" class="meta-hint" hidden></small>
+            <label for="fm-tags">Tags</label>
+            <span class="meta-type-row">
+              <input type="text" id="fm-tags" placeholder="news, tech">
+              <button type="button" id="btn-mail-info" class="info-button" hidden
+                      popovertarget="fm-mail-info" aria-label="Whether it is mailed to the members"
+                      title="Whether it is mailed to the members">i</button>
+            </span>
+            <div id="fm-mail-info" class="info-pop" popover></div>
           </div>
           <!-- Who the page is for: the membership levels of site.yaml.
                None ticked is a public page. -->
           <fieldset class="meta-access" id="fm-access-field" hidden>
             <legend>Access</legend>
-            <div id="fm-access"></div>
+            <!-- Who can read it is behind the i button; an error about
+                 the levels is shown inline. -->
+            <div class="meta-type-row">
+              <div id="fm-access"></div>
+              <button type="button" id="btn-access-info" class="info-button" hidden
+                      popovertarget="fm-access-info" aria-label="Who can read this page"
+                      title="Who can read this page">i</button>
+            </div>
+            <div id="fm-access-info" class="info-pop" popover></div>
             <small id="fm-access-hint" class="meta-hint"></small>
           </fieldset>
           <!-- The page's ID: scribe gives it and never changes it, and the

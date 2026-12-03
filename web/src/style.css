@@ -659,7 +659,8 @@ button.danger:hover { border-color: var(--danger); color: var(--danger); }
 .meta-type { display: flex; flex-direction: column; gap: .2rem; }
 .meta-tags { display: flex; flex-direction: column; gap: .2rem; }
 .meta-type-row { display: flex; align-items: center; gap: .3rem; }
-.meta-type-row select { flex: 1; min-width: 0; }
+.meta-type-row select, .meta-type-row input { flex: 1; min-width: 0; }
+.meta-type-row #fm-access { flex: 1; min-width: 0; }
 .info-button {
   flex: none;
   width: 1.5rem;

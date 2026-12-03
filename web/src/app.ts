@@ -504,9 +504,9 @@ function renderMailHint() {
   const type = el<HTMLSelectElement>('fm-template').value
   const flags = splitTagsField(el<HTMLInputElement>('fm-tags').value).flags
   const labelOf = (name: string) => state.theme?.types.find((t) => t.name === name)?.label ?? name
-  const hint = el<HTMLElement>('fm-mail-hint')
-  hint.textContent = mailHint(state.site, type, flags, labelOf)
-  hint.hidden = hint.textContent === ''
+  const text = mailHint(state.site, type, flags, labelOf)
+  el<HTMLElement>('fm-mail-info').textContent = text
+  el<HTMLButtonElement>('btn-mail-info').hidden = text === ''
 }
 
 /** The levels ticked in the Access boxes, in the boxes' order. */
@@ -544,17 +544,22 @@ function renderAccess(current: string[]) {
   renderAccessHint()
 }
 
-/** Who can read the page, or why the levels did not load. */
+/** Who can read the page, behind the i button, or, in sight, why the
+ * levels did not load or a ticked level is not the site's. */
 function renderAccessHint() {
   const names = checkedAccess()
   const hint = el<HTMLElement>('fm-access-hint')
   const missing = accessOptions(state.site, names).some((o) => o.missing && o.checked)
-  hint.textContent = state.siteError
+  const error = state.siteError
     ? state.siteError
     : missing
       ? 'This page names a level site.yaml does not have: it cannot be published until it is unticked.'
-      : accessHint(state.site, names)
-  hint.dataset.kind = state.siteError || missing ? 'error' : ''
+      : ''
+  const info = error ? '' : accessHint(state.site, names)
+  hint.textContent = error
+  hint.dataset.kind = error ? 'error' : ''
+  el<HTMLElement>('fm-access-info').textContent = info
+  el<HTMLButtonElement>('btn-access-info').hidden = info === ''
   renderAttention()
 }
 
@@ -1324,14 +1329,21 @@ async function main() {
   el<HTMLButtonElement>('btn-save').addEventListener('click', () => void savePage())
   el<HTMLButtonElement>('btn-publish').addEventListener('click', () => void togglePublish())
   setupNotice(el<HTMLDivElement>('notice'))
-  // The page type's description opens under its i button.
-  const typeInfo = el<HTMLElement>('fm-template-info')
-  typeInfo.addEventListener('toggle', (e) => {
-    if ((e as ToggleEvent).newState !== 'open') return
-    const r = el<HTMLButtonElement>('btn-type-info').getBoundingClientRect()
-    typeInfo.style.top = `${r.bottom + 6}px`
-    typeInfo.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - typeInfo.offsetWidth - 8))}px`
-  })
+  // The page type's description, whether it is mailed and who can read
+  // it open under their i buttons.
+  for (const [pop, button] of [
+    ['fm-template-info', 'btn-type-info'],
+    ['fm-mail-info', 'btn-mail-info'],
+    ['fm-access-info', 'btn-access-info'],
+  ]) {
+    const info = el<HTMLElement>(pop)
+    info.addEventListener('toggle', (e) => {
+      if ((e as ToggleEvent).newState !== 'open') return
+      const r = el<HTMLButtonElement>(button).getBoundingClientRect()
+      info.style.top = `${r.bottom + 6}px`
+      info.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - info.offsetWidth - 8))}px`
+    })
+  }
   el<HTMLButtonElement>('btn-delete').addEventListener('click', () => void deletePage())
   el<HTMLButtonElement>('btn-new').addEventListener('click', () => void createPage())
   const searchInput = el<HTMLInputElement>('search-input')
