@@ -790,6 +790,13 @@ commit is in the service's log, as `api: <action> <slug>: ...`:
 
 ## Upgrading
 
+- **To 0.30.0 (the apps bar):** nothing to change.  The editor shows a
+  bar of icons for the apps in `/etc/scribe/apps.d` (scribe.yaml
+  `apps:`), one file per app; with no directory there is no bar.  Copy
+  `examples/apps` there to put the editor and the members' panel a click
+  apart, and add `apps_bar: /editor/apps/bar.js` (the editor's
+  `base_path`, then `/apps/bar.js`) under `admin:` in `members.yaml` for
+  the panel to show the bar too ([The apps bar](#the-apps-bar)).
 - **To 0.29.0 (mail providers):** mail on publish is opt-in: only a
   page whose type `membership: mail: types:` names is mailed (by the
   type's name in the theme, not its label), on its first publish, and
