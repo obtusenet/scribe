@@ -21,7 +21,7 @@ to be handed to an LLM.
 | Commands, settings, proxy requirements | `man/scribe.1`, `man/scribe-serve.8` |
 | The content repository and its files | `man/scribe-content.5` |
 | Add-ons: what one brings to a site, the contract | `man/scribe-addons.5` |
-| Members: the add-on, its levels, the member service | `man/scribe-membership.7`, `man/scribe-members.8` |
+| Members | populi, the members' add-on, a repository of its own; `internal/build/testdata/populi` is a copy of its add-on directory |
 | Themes | `man/scribe-themes.5` |
 | The HTTP API | `man/scribe-api.8` |
 | The hook contract | `man/scribe-hooks.8` |
@@ -37,7 +37,6 @@ behaviour.
 
 ```
 cmd/scribe/            the command: serve, build, init, page-ids, version
-cmd/scribe-members/    the member service (cgo, for SQLite): serve, check
 internal/
   api/                 the HTTP API, roles (permissions.go), search
   auth/                the Signet session check and roles from claims
@@ -45,7 +44,6 @@ internal/
   config/              scribe.yaml and site.yaml
   gitrepo/             pages, drafts, assets and IDs over the git program
   hooks/               running the hooks
-  members/             the member service: its database, access, its API
   page/                front matter and slugs
   scaffold/            scribe init, the basic theme, the sample config
   serve/               HTTP and FastCGI listeners
@@ -65,14 +63,12 @@ vendor/                Go dependencies; scribe builds with no network
 
 ```sh
 make build         # bin/scribe; needs Go, not node
-make members       # bin/scribe-members; needs cgo and a C compiler
 make test          # Go tests, example hooks, license headers, SBOM; must pass
 make vet
 make e2e           # the real binary, end to end; must pass
 make all           # client typecheck and tests, client bundle, build, test
 make web-build     # rebuild internal/webui/dist and the SBOM after web/ changes
 make themes-check  # the shipped themes in a headless browser (Playwright)
-make members-check # the members' admin panel in a headless browser
 ```
 
 The package targets (`make pkg-openbsd`, `pkg-freebsd`, `pkg-debian`,

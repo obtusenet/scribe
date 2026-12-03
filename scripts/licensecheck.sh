@@ -11,7 +11,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 
-exempt='^(vendor/|internal/webui/dist/|references/|internal/build/testdata/(golden|canonical)/|internal/build/testdata/(site|sample)/pages/|examples/membership/pages/|internal/members/skeleton/pages/|internal/members/testdata/bounces/)'
+exempt='^(vendor/|internal/webui/dist/|references/|internal/build/testdata/(golden|canonical)/|internal/build/testdata/(site|sample)/pages/|internal/build/testdata/populi/pages/|internal/build/testdata/populi-license.md)'
 exempt_files='^(LICENSE|internal/scaffold/scribe.yaml.sample|THIRD-PARTY-NOTICES|packaging/openbsd/pkg/DESCR|packaging/openbsd/pkg/README|packaging/openbsd/pkg/PLIST|packaging/openbsd/distinfo|packaging/freebsd/distinfo|packaging/freebsd/pkg-plist|packaging/freebsd/pkg-descr|packaging/debian/source/format|packaging/debian/copyright|packaging/debian/README.Debian)$'
 exempt_types='\.(json|png|jpg|gif|ico|sum|mod|gitkeep)$'
 

@@ -174,14 +174,16 @@ The examples in
 do this.
 .Ss Membership levels
 A site with the members' add-on
-.Pq Xr scribe-membership 7
+.Pq Xr populi 7
 has its pages for members in one directory,
 .Pa /members/ ,
 each of which only the members whose level reaches it may open.
 That is the web server's to enforce, asking the member service,
-.Xr scribe-members 8 :
+.Xr populi 8 :
 .Nm
 does not serve the site.
+The examples named here are populi's, in its
+.Pa examples/web-servers .
 .Bl -bullet -compact
 .It
 Caddy
@@ -201,7 +203,7 @@ OpenBSD
 .Xr httpd 8
 .Pq Pa httpd-levels.conf ,
 which cannot ask, hands the members' directory to
-.Xr scribe-members 8
+.Xr populi 8
 over FastCGI, and it decides and serves the files.
 .It
 200 serves the file; 401, not signed in, sends the visitor to the
@@ -223,14 +225,14 @@ are sent with the same headers as
 and need the level like the page.
 .It
 One rule covers every level, so levels come and go in the add-on's
-.Pa populi.yaml
+.Pa membership.yaml
 alone.
 .It
 The member service's
 .Pa /membership/
 and the members' signet's
 .Pa /account/
-.Pq Pa populi.yaml Ns 's Cm service No and Cm signet
+.Pq Pa membership.yaml Ns 's Cm service No and Cm signet
 are on the site's host too: the member's cookie must reach them, and
 signet sends a visitor back only to an address on its own host.
 .El
@@ -610,7 +612,7 @@ for everyone not listed; a third field
 gives the claim
 .Li members: admin ,
 which the members' administration panel asks for
-.Pq Xr scribe-members 8 .
+.Pq Xr populi 8 .
 .Pp
 .Pa logout
 is where the editor posts to sign out:
@@ -681,7 +683,7 @@ unless set.
 .Sh APPS
 The apps bar puts the editor and the pages of the add-ons that have one,
 such as the members' administration panel
-.Pq Xr scribe-members 8 ,
+.Pq Xr populi 8 ,
 a click apart: a row of icons at the top of the window, or a column on
 its right, one for each app the user may see, the app they are in
 marked.
@@ -818,11 +820,6 @@ in the Docker image.
 A Caddy configuration for the site and the editor over HTTP.
 .It Pa /usr/local/share/examples/scribe/web-servers/nginx.conf
 An nginx configuration for the site and the editor over FastCGI.
-.It Pa /usr/local/share/examples/scribe/web-servers/Caddyfile-levels , nginx-levels.conf , httpd-levels.conf
-Caddy, nginx and OpenBSD
-.Xr httpd 8
-configurations for a site with members, guarded by
-.Xr scribe-members 8 .
 .It Pa /usr/local/share/examples/scribe/web-servers/httpd.conf
 An OpenBSD
 .Xr httpd 8

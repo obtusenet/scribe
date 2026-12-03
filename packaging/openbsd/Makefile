@@ -80,19 +80,9 @@ GOENV =	${SETENV} ${MAKE_ENV} PATH=${PATH} GOROOT=${GOROOT_LOCAL} \
 # compiles but does not work.  The framework's own test phase is not
 # wired up to the modgo targets, so they are run here instead.
 do-build:
-	cd ${WRKSRC} && ${GOENV} CGO_ENABLED=1 go test ./...
+	cd ${WRKSRC} && ${GOENV} go test ./...
 	cd ${WRKSRC} && ${GOENV} go build -o ${WRKBUILD}/scribe \
 		-ldflags "${MODGO_LDFLAGS}" ./cmd/scribe
-	# The member service keeps its members in SQLite (go-sqlite3),
-	# which is C: it needs cgo, and the base system's cc.
-	cd ${WRKSRC} && ${GOENV} CGO_ENABLED=1 go build \
-		-o ${WRKBUILD}/scribe-members \
-		-ldflags "${MODGO_LDFLAGS}" ./cmd/scribe-members
-	sh ${WRKSRC}/scripts/sample-members-config.sh \
-		${LOCALSTATEDIR}/www/run/scribe/members.sock \
-		${LOCALSTATEDIR}/www/scribe/content \
-		${LOCALSTATEDIR}/www/scribe/db/members.db \
-		${SYSCONFDIR}/scribe > ${WRKBUILD}/members.yaml
 	# The sample configuration: the one scribe init writes, with this
 	# system's paths in it.
 	sh ${WRKSRC}/scripts/sample-config.sh 127.0.0.1:8080 \
@@ -100,7 +90,7 @@ do-build:
 		${LOCALSTATEDIR}/www/scribe/site-out > ${WRKBUILD}/scribe.yaml
 
 do-test:
-	cd ${WRKSRC} && ${GOENV} CGO_ENABLED=1 go test ./...
+	cd ${WRKSRC} && ${GOENV} go test ./...
 
 # The user.  pkg_create refuses the PLIST's @newuser and @newgroup unless
 # _scribe is in the ports tree's user.list, and it is not upstream, so
@@ -138,7 +128,6 @@ EXDIR =		${PREFIX}/share/examples/scribe
 
 do-install:
 	${INSTALL_PROGRAM} ${WRKBUILD}/scribe ${PREFIX}/sbin/scribe
-	${INSTALL_PROGRAM} ${WRKBUILD}/scribe-members ${PREFIX}/sbin/scribe-members
 	${INSTALL_DATA_DIR} ${DOCDIR}
 	${INSTALL_DATA} ${WRKSRC}/README.md ${DOCDIR}/README.md
 	${INSTALL_DATA} ${WRKSRC}/docs/AGENTS-content.md ${DOCDIR}/AGENTS-content.md
@@ -147,44 +136,31 @@ do-install:
 	${INSTALL_DATA} ${WRKSRC}/sbom.spdx.json ${DOCDIR}/sbom.spdx.json
 	# Examples: for the administrator to copy, if they want one.  None is
 	# installed into a site or a configuration.
-	${INSTALL_DATA_DIR} ${EXDIR} ${EXDIR}/hooks ${EXDIR}/signet ${EXDIR}/web-servers \
-	    ${EXDIR}/mail
+	${INSTALL_DATA_DIR} ${EXDIR} ${EXDIR}/hooks ${EXDIR}/signet ${EXDIR}/web-servers
 	${INSTALL_DATA} ${WRKSRC}/examples/web-servers/Caddyfile ${EXDIR}/web-servers/Caddyfile
-	${INSTALL_DATA} ${WRKSRC}/examples/web-servers/Caddyfile-levels ${EXDIR}/web-servers/Caddyfile-levels
-	${INSTALL_DATA} ${WRKSRC}/examples/web-servers/nginx-levels.conf ${EXDIR}/web-servers/nginx-levels.conf
-	${INSTALL_DATA} ${WRKSRC}/examples/web-servers/httpd-levels.conf ${EXDIR}/web-servers/httpd-levels.conf
 	${INSTALL_DATA} ${WRKSRC}/examples/web-servers/nginx.conf ${EXDIR}/web-servers/nginx.conf
 	${INSTALL_DATA} ${WRKSRC}/examples/web-servers/httpd.conf ${EXDIR}/web-servers/httpd.conf
 	# The sample configuration; @sample copies it to ${SYSCONFDIR}.
 	${INSTALL_DATA} ${WRKBUILD}/scribe.yaml ${EXDIR}/scribe.yaml
-	${INSTALL_DATA} ${WRKBUILD}/members.yaml ${EXDIR}/members.yaml
 	# The hooks keep their execute bit, so a copy of one is a hook.
 	cd ${WRKSRC}/examples/hooks && ${INSTALL_SCRIPT} run-parts \
 	    pre-publish-check pre-publish-image-sizes post-publish-notify \
 	    post-build-search-index post-build-pagefind ${EXDIR}/hooks/
 	${INSTALL_DATA} ${WRKSRC}/examples/hooks/site-search.js ${EXDIR}/hooks/
-	${INSTALL_SCRIPT} ${WRKSRC}/examples/mail/mail-check ${EXDIR}/mail/
-	${INSTALL_DATA} ${WRKSRC}/examples/mail/README ${EXDIR}/mail/
 	${INSTALL_SCRIPT} ${WRKSRC}/examples/signet/signet-claims-roles.sh \
-	    ${WRKSRC}/examples/signet/signet-theme.sh ${EXDIR}/signet/
-	${INSTALL_DATA} ${WRKSRC}/examples/signet/scribe-roles.csv \
-	    ${WRKSRC}/examples/signet/signet-members.yaml ${EXDIR}/signet/
+	    ${EXDIR}/signet/
+	${INSTALL_DATA} ${WRKSRC}/examples/signet/scribe-roles.csv ${EXDIR}/signet/
 	cd ${WRKSRC}/examples && \
-	    find apps themes membership -type d -exec ${INSTALL_DATA_DIR} ${EXDIR}/{} \; && \
-	    find apps themes membership -type f -exec ${INSTALL_DATA} {} ${EXDIR}/{} \;
-	${INSTALL_SCRIPT} ${WRKSRC}/examples/membership/hooks/populi-levels \
-	    ${WRKSRC}/examples/membership/hooks/populi-mail ${EXDIR}/membership/hooks/
+	    find apps themes -type d -exec ${INSTALL_DATA_DIR} ${EXDIR}/{} \; && \
+	    find apps themes -type f -exec ${INSTALL_DATA} {} ${EXDIR}/{} \;
 	${INSTALL_MAN} ${WRKSRC}/man/scribe.1 ${PREFIX}/man/man1
 	${INSTALL_MAN} ${WRKSRC}/man/scribe-content.5 ${PREFIX}/man/man5
 	${INSTALL_MAN} ${WRKSRC}/man/scribe-themes.5 ${PREFIX}/man/man5
 	${INSTALL_MAN} ${WRKSRC}/man/scribe-addons.5 ${PREFIX}/man/man5
-	${INSTALL_MAN_DIR} ${PREFIX}/man/man7
-	${INSTALL_MAN} ${WRKSRC}/man/scribe-membership.7 ${PREFIX}/man/man7
 	${INSTALL_MAN} ${WRKSRC}/man/scribe-api.8 ${PREFIX}/man/man8
 	${INSTALL_MAN} ${WRKSRC}/man/scribe-build.8 ${PREFIX}/man/man8
 	${INSTALL_MAN} ${WRKSRC}/man/scribe-hooks.8 ${PREFIX}/man/man8
 	${INSTALL_MAN} ${WRKSRC}/man/scribe-init.8 ${PREFIX}/man/man8
-	${INSTALL_MAN} ${WRKSRC}/man/scribe-members.8 ${PREFIX}/man/man8
 	${INSTALL_MAN} ${WRKSRC}/man/scribe-page-ids.8 ${PREFIX}/man/man8
 	${INSTALL_MAN} ${WRKSRC}/man/scribe-serve.8 ${PREFIX}/man/man8
 

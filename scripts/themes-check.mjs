@@ -19,8 +19,11 @@
 //     membership page lacks the theme's links to signet and the site;
 //   - on a site with the members' add-on, one of its pages is not
 //     filled, or does not send the member service what it should (the
-//     service is stubbed; its script is served as the service would);
-//     the pages have the add-on's words, the license the example's.
+//     service is stubbed; its script, populi's, is served as the
+//     service would); the pages have the add-on's words, the license
+//     the example's.  The script is read from a populi checkout,
+//     POPULI_SRC (../populi by default); without one the sites with the
+//     add-on are skipped, and the check says so.
 //
 // SHOTS, when given, receives a screenshot of each page at each width
 // and scheme, to be looked at.
@@ -49,7 +52,10 @@ const { chromium } = playwright.default ?? playwright
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript',
   '.png': 'image/png', '.xml': 'application/xml', '.json': 'application/json', '.svg': 'image/svg+xml' }
 
-const MEMBERS_JS = new URL('../internal/members/static/members.js', import.meta.url).pathname
+const POPULI_SRC = process.env.POPULI_SRC || new URL('../../populi', import.meta.url).pathname
+const MEMBERS_JS = path.join(POPULI_SRC, 'internal/members/static/members.js')
+const HAVE_MEMBERS_JS = fs.existsSync(MEMBERS_JS)
+if (!HAVE_MEMBERS_JS) console.log(`themes-check: no populi checkout at ${POPULI_SRC} (POPULI_SRC): the sites with the members' add-on are skipped`)
 
 function serve(root) {
   const server = http.createServer((req, res) => {
@@ -177,6 +183,10 @@ for (const theme of fs.readdirSync(sites).sort()) {
   // and listed with the rest, marked.
   const base = theme.replace(/-levels$/, '')
   const levels = base !== theme
+  if (levels && !HAVE_MEMBERS_JS) {
+    server.close()
+    continue
+  }
   const survey = levels ? 'members/harbour-survey.html' : 'harbour-survey.html'
   const pages = ['index.html', ...fs.readdirSync(root).filter((f) => f.endsWith('.html') && f !== 'index.html').sort()]
   const tagDir = path.join(root, 'tags')

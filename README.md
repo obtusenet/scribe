@@ -32,10 +32,11 @@ undo.
   takes the user from a header the proxy sets, or asks a
   [Signet](https://github.com/obtusenet/signet) sign-in service, which
   can also give each person a role: publisher, editor or contributor.
-- **Members:** pages for members in levels, readers who sign up and
-  manage their own membership, mail to them on publish with an
-  unsubscribe link, and a panel for the administrator, from a member
-  service apart from the editor (`scribe-members`).
+- **Add-ons:** what a static site generator does not do comes as an
+  add-on, a directory of the content repository and a program of its
+  own (`scribe-addons(5)`).  Members, for one: pages for members in
+  levels, readers who sign up, mail to them on publish, are
+  [populi](#members-pages), apart from scribe.
 - **Deployment:** HTTP on a port, or FastCGI on a Unix socket, behind
   Caddy, nginx or OpenBSD's httpd.  The editor can live under a path
   prefix.  Several sites are several instances of one binary.
@@ -44,13 +45,13 @@ undo.
 
 **What it is not:** a multi-tenant hosted CMS, or a site with comments
 or anything else dynamic.  The site is files on disk; even
-[members pages](#members-pages) are files, in a directory per level that
-the web server guards, and what is dynamic about members (who they are,
-what they chose) is the member service's, a program of its own.
+[members pages](#members-pages) are files, in a directory that the web
+server guards, and what is dynamic about members (who they are, what
+they chose) is populi's, a program of its own.
 
 Scribe runs the `git` program.  It is built from the Go standard
-library, goldmark and yaml.v3, with the editor's client embedded;
-`scribe-members` adds go-sqlite3 (cgo).
+library, goldmark and yaml.v3, with the editor's client embedded, and
+needs no cgo.
 
 ## Install from source
 
@@ -98,14 +99,13 @@ For real use:
 There are packages for OpenBSD (7.9 and 8.0), FreeBSD 15, Debian 13
 (amd64) and an image for Docker.  Each is built from the same tarball,
 runs the tests as part of its build, and installs the same things:
-- the programs: `scribe`, and `scribe-members`, the member service of a
-  site with members;
+- the program, `scribe`;
 - the manual pages;
 - the documents and the examples (themes, hooks, proxy configurations);
 - `LICENSE`, `THIRD-PARTY-NOTICES` and `sbom.spdx.json`;
-- sample configurations (scribe's, and the member service's) where
-  the system keeps packages' configurations;
-- a service for the system's init, and one for the member service;
+- a sample configuration where the system keeps packages'
+  configurations;
+- a service for the system's init;
 - the service user `_scribe` (uid and gid 620).
 
 None makes a site, enables the service or touches a proxy.  That is
@@ -117,14 +117,6 @@ the administrator's.
 | FreeBSD | `make pkg-freebsd FBSDBOX=…` | `/usr/local/etc/scribe/scribe.yaml` | `/usr/local/www/scribe` | `sysrc scribe_enable=YES`; `scribe_profiles` |
 | Debian | `make pkg-debian` | `/etc/scribe/scribe.yaml` | `/var/lib/scribe` | `systemctl enable --now scribe`; `scribe@<name>` reads `/etc/scribe/<name>.yaml` |
 | Docker | `make docker` | `/etc/scribe/scribe.yaml` in the image | volumes at `/srv/scribe` | one compose service per instance |
-
-The member service's configuration is `members.yaml` beside scribe's
-directory of configurations (`/etc/scribe/members.yaml` on OpenBSD and
-Debian, `/usr/local/etc/scribe/members.yaml` on FreeBSD), and its
-service is `scribe_members` (OpenBSD, FreeBSD) or `scribe-members`
-(Debian); in Docker it is the same image with the entrypoint
-`scribe-members`.  It is built with cgo, so the packages' builds need a
-C compiler, which each system's build tools have.
 
 What to do after installing is in each package's notes:
 - OpenBSD: `/usr/local/share/doc/pkg-readmes/scribe`;
@@ -199,7 +191,7 @@ A key `site.yaml` does not have is ignored, and every build says so:
 `scribe build` on its standard error, `scribe serve` in its log, when
 it starts and on every build.  `access` and `membership`, where a
 site's members were before 0.31.0, are an error that says where they
-went: members are an add-on now ([Members pages](#members-pages)).
+went: members are an add-on, populi, now ([Members pages](#members-pages)).
 
 ### The editor under a path
 
@@ -240,7 +232,7 @@ an SVG with a sandbox `Content-Security-Policy`, so a script in it never
 runs when the file is opened on its own, and every upload with
 `X-Content-Type-Options: nosniff`.  An `<img>` still shows the SVG.
 A site with membership levels also needs the proxy to guard the
-members' directory, with the member service; see [Members pages](#members-pages).
+members' directory, with populi; see [Members pages](#members-pages).
 
 With Caddy 2.8 or later (`examples/web-servers/Caddyfile` is the full
 example):
@@ -370,7 +362,7 @@ from a file, one `email,role` line per user
 role of everyone not listed; without one, an address not listed gets no
 claim and is a publisher. A third field `admin` (`alice@example.com,publisher,admin`)
 also gives the claim `members: admin`, for the members' administration
-panel of `scribe-members(8)`. The sample `examples/signet/scribe-roles.csv` makes
+panel of populi, the members' add-on. The sample `examples/signet/scribe-roles.csv` makes
 everyone else a contributor. The port puts both in
 `/usr/local/share/examples/scribe/signet/`; install them where signet can use them:
 
@@ -466,123 +458,40 @@ hand) fail the build.
 
 ### Members pages
 
-A site can keep pages for members, through the members' add-on: a
-directory of the content repository, `addons/populi`, which
-`scribe-members init <content>` writes and the administrator commits
-(`scribe-addons(5)` is the contract every add-on keeps; a site without
-one has none of it).  Its `populi.yaml` declares the levels, and a
-level may include others: `vip` including `basic` gets the `basic`
-pages too.  A page whose `access` names a level is a members page; a
-page without one is public.  In the editor, **Access** in the page
-details sets it, from the levels the member service offers.
-`scribe-membership(7)` describes the whole of it, and its SETTING UP
-lists the steps; `examples/membership/members.yaml` and
-`examples/signet/signet-members.yaml` start the two configurations.
+Pages for members are an add-on, **populi**, a program and repository
+of its own: a site that wants only a static site does not have it.
+`populi init <content>` writes the add-on's directory,
+`addons/populi`, which the administrator commits; from then on a page
+whose `access` names a level of the site is for members.  The editor's
+**Access** boxes are the levels populi offers, and the `i` beside them
+says who can read the page.
 
-| `populi.yaml` | Default | Meaning |
-|---|---|---|
-| `levels` | none, required | The levels, in the order the editor offers them: `name` (what a page names), `label`, `includes` (the levels whose pages this one gets too), `paid` (not acted on yet) |
-| `service` | `/membership` | Where the pages' script finds the member service: a path on the site's host |
-| `signet` | `/account` | Where the members' signet is on the site's host (its `base_path`) |
-| `register` | `true` | Whether readers may create their own account at the members' signet; `false` and nothing offers it |
-| `mail.types` | none | The page types, by name (not the editor's label), whose first publish is mailed to the members; a page with the flag `nomail` is not |
-| `addons` | none | Add-ons whose settings the member's page shows, a section each: `name`, `label`, `settings` (a path on the site's host) |
-
-The add-on's `addon.yaml` names the members' directory
-(`restricted: dir`, `members`) and the pages members are sent to, by
-role: sign in, sign out, their account, subscribe, and an optional
-license.
-
-**The member service**, `scribe-members(8)`, keeps the members in a
-SQLite database of its own: name, level, the license they accepted,
-mail on or off, and a request to be deleted.  Signet authenticates; a
-member is the signet account of the same address.  It answers the web
-server's question (may this session open this page?) for Caddy and
-nginx, and serves the members' files itself for OpenBSD's httpd, which
-cannot ask (`examples/web-servers/*-levels*`).  The site's pages use its API to sign up,
-accept the license, turn mail on or off, and ask to be deleted; a
-mail's unsubscribe link needs no sign-in.  It also serves the pages'
-script, and tells the editor the levels and who can read a page.  It
-runs as scribe's user and builds with `make members` (it needs cgo,
-for SQLite; scribe itself does not).
-
-**The members' pages** have the add-on's words
-(`addons/populi/pages/`) until the site publishes a page of the slug
-to give its own (the license is always the site's).  The theme's
-`templates/addons/populi.html` writes them, with links to signet that
-work without JavaScript, and the member service's script puts in their
-place what each is for: signing in and becoming a member, signing out,
-the member's settings and leaving, why a page did not open, and the
-license.  The add-on's pages are in no list, feed or sitemap.
-`examples/signet/signet-theme.sh` gives signet's own pages the site's
-name and colours.
-
-**Add-ons** (a comment service, say) build on the member service rather
-than keeping members of their own: signet says who the reader is,
-`scribe-members`' check says whether they may read a page, they keep
-their own tables in the member database, and each can have a section of
-settings on the member's page (`addons` in `populi.yaml`).
-`scribe-membership(7)`, ADD-ONS, is the contract.
-
-**The members' administration** is a panel of `scribe-members` at
-`/membership/admin/`, apart from the editor: the members and their
-levels, adding one, the accounts that asked to be deleted (lock each in
-the members' signet, then mark it), and removing a record.  Its users
-are editors, signed in to the editors' signet, whose session has the
-claim `members: admin` (a third field `admin` in the roles file).  Set
-`admin:` in `members.yaml` to have it; `make members-check` tries it in
-a browser.
-
-The build writes the site once: a public page at the root, and a page
-for members in the members' directory, whatever its levels:
+Scribe's part is the build: a page for members is written once into
+the members' directory (`restricted: dir` in the add-on's
+`addon.yaml`, `members/` as `populi init` writes it), whatever its
+levels, with the build's `members/.access.json` saying each page's
+levels.  Every list shows it (the front page, the tag pages, the feed)
+by its title, description and picture, never its text, marked; the
+sitemap leaves it out.  The add-on's pages (sign in, the account,
+subscribe) are written in the site's theme, with the add-on's words
+until the site publishes its own.  A page with `access` on a site
+without the add-on is refused, and stops the build.
 
 ```
 site-out/
 ├── index.html, feed.xml, tags/                every page, the members' marked
 ├── sitemap.xml                                public pages only
 ├── <slug>.html, assets/<slug>/                a public page; a members page's picture
-├── subscribe.html, signin.html, …             the members' pages, public
+├── subscribe.html, signin.html, …             the add-on's pages, public
 └── members/                                   the members' pages and their files,
     └── .access.json                           and each one's levels
 ```
 
-**Every list shows the members' pages** (the front page, the tag pages,
-the feed), by their title, description and picture, never their text,
-marked "Members"; a page's first image is public for that, its other
-files are not.  The sitemap leaves them out.  A reader who opens one is
-sent to sign in, or to the subscribe page; a member reads it.  Levels
-come and go in `populi.yaml` without a page's address changing.
-
-**Who may open a page is the web server's to enforce**, asking the
-member service, since scribe does not serve the site.  The examples
-`Caddyfile-levels` and `nginx-levels.conf` ask `scribe-members` by
-forward-auth, and `httpd-levels.conf` hands the members' directory to
-it over FastCGI, one rule for every level: a visitor who is not signed
-in goes to the sign-in page and comes back, and one without the level
-goes to the subscribe page.  `scribe-members` decides from the
-`.access.json` the build writes.  `scribe-serve(8)` says what the web
-server must do.
-
-**The add-on's hooks**, in `examples/membership/hooks`, go behind
-`run-parts`: `populi-levels` refuses to publish a page for a level the
-site does not have, and `populi-mail` mails the members who turned mail
-on and can read the page, through `scribe-members mail-publish`, each
-message with its own unsubscribe link ([Hooks](#hooks)).
-
-**Mail** goes out on a page's first publish, only for the page types
-`mail: types` names (none: nothing is mailed), and not for a page with
-the flag `#nomail`; the page details say which it is.  The messages
-are queued in the member database and sent through `mail.provider`:
-the system's `sendmail`, or Mailgun's API.  Bounces come back to an
-address of each message's own (`mail.bounces`, handed to
-`scribe-members bounce` by the mail service) or from Mailgun's event
-log; an address that bounced, or whose member reported the mail as
-spam, is mailed no more until the member, or the administrator in the
-panel, says it works again.  The panel's Mail section shows what was
-sent and what bounced.  `examples/mail/mail-check` checks the domain's
-records (SPF, as a receiver works it out; DKIM; DMARC and whether the
-mail aligns with it), and `scribe-members check` warns of a From
-address DMARC would fail.
+Everything else is populi's: who the members are, who may open a page
+(the web server asks it), the mail on publish (its hooks), and the
+administration panel.  Its `populi(7)` has the steps, and its
+`examples/web-servers` the web servers' configurations.
+`scribe-addons(5)` is the contract between the two.
 
 ### The page details
 
@@ -663,15 +572,15 @@ as its own link.
 
 ### The apps bar
 
-The editor and the add-ons' pages (the members' panel) are a click
-apart: a bar of icons at the top of the window or on its right, one for
+The editor and the add-ons' pages (populi's members' panel, say) are a
+click apart: a bar of icons at the top of the window or on its right, one for
 each app the user may see, the app they are in marked.  The button at
 its end moves it, and the browser remembers where.  Each app is a file
 in the apps directory (`apps:`, `/etc/scribe/apps.d`), and the bar
 follows the files' names: `01-editor.yaml`, `02-members.yaml`.
 
 ```yaml
-# /etc/scribe/apps.d/02-members.yaml
+# /etc/scribe/apps.d/02-members.yaml (populi's examples/apps/members.yaml)
 name: Members
 url: /membership/admin/
 icon: /etc/scribe/apps.d/members.svg
@@ -681,10 +590,9 @@ claim:
 
 `roles` and `claim` say who sees the icon; the app still decides who may
 use it.  An app adds or removes its own file, and loads the bar on its
-pages with `<script src="/editor/apps/bar.js" defer></script>`; the
-members' panel does when `members.yaml` has `admin: apps_bar:
-/editor/apps/bar.js`.  `examples/apps` has the editor's and the panel's
-files and icons.  `scribe-serve(8)`, APPS.
+pages with `<script src="/editor/apps/bar.js" defer></script>`.
+`examples/apps` has the editor's file and icon.  `scribe-serve(8)`,
+APPS.
 
 ## Themes
 
@@ -727,7 +635,7 @@ On a site with members a hook is told a page's levels and its address
 pages by title and description, and Pagefind indexes the public pages
 only.  The members' add-on brings its own hooks, to check a page's
 levels before it is published and to mail the members after
-(`scribe-membership(7)`, HOOKS).
+(`populi(7)`, HOOKS).
 
 ## The content repository
 
@@ -779,12 +687,15 @@ commit is in the service's log, as `api: <action> <slug>: ...`:
 ## Upgrading
 
 - **To 0.31.0 (add-ons):** a site without members has nothing to
-  change.  A site with members moves them out of `site.yaml` into the
-  members' add-on: `scribe-members init <content>`, then the levels and
-  the rest of the `membership` section into `addons/populi/populi.yaml`,
-  the members' directory and the pages' slugs into its `addon.yaml`;
-  remove `access` and `membership` from `site.yaml`, and commit
-  (`scribe-membership(7)`, MOVING A SITE).  Replace the mail to the
+  change.  The member service, `scribe-members`, is no longer part of
+  scribe: it is populi, packaged on its own, with its settings in
+  `/etc/populi/populi.yaml` (what `/etc/scribe/members.yaml` said) and
+  its database where it was.  A site with members moves them out of
+  `site.yaml` into the members' add-on: `populi init <content>`, then
+  the levels and the rest of the `membership` section into
+  `addons/populi/membership.yaml`, the members' directory and the
+  pages' slugs into its `addon.yaml`; remove `access` and `membership`
+  from `site.yaml`, and commit (populi's `populi(7)`, MOVING A SITE).  Replace the mail to the
   members of `post-publish-notify` with the add-on's hooks,
   `populi-levels` and `populi-mail`, behind `run-parts`.  A theme of
   one's own moves `membership.html` to `templates/addons/populi.html`
@@ -941,9 +852,7 @@ man scribe             # the commands
 man scribe-serve       # the server, its configuration and the proxy
 man scribe-content     # the content repository and site.yaml
 man scribe-themes      # themes: how a site looks, and how to make one
-man scribe-membership  # members: the add-on, its levels and the web server
-man scribe-addons      # add-ons: what one brings to a site
-man scribe-members     # the member service
+man scribe-addons      # add-ons: what one brings to a site (populi, for members)
 man scribe-api         # the HTTP API
 man scribe-hooks       # the hook contract
 ```

@@ -44,7 +44,7 @@ contract between them is files and addresses, not code, so an add-on
 can be written in any language.
 .Pp
 The members' add-on, populi
-.Pq Xr scribe-membership 7 ,
+.Pq Xr populi 7 ,
 is the one scribe's own examples are written for.
 .Sh THE ADD-ON DIRECTORY
 .Bd -literal -offset indent
@@ -59,7 +59,7 @@ addons/<name>/
 The directory's name is the add-on's name: lower case letters, digits
 and dashes, as a slug.
 An add-on's program, or the administrator, writes the directory
-.Pq Ic scribe-members init ;
+.Pq Ic populi init ;
 it is committed like the rest of the site, and scribe never writes it.
 .Sh ADDON.YAML
 .Bd -literal -offset indent
@@ -387,14 +387,14 @@ an add-on page the theme has no template for.
 .Sh SEE ALSO
 .Xr scribe-content 5 ,
 .Xr scribe-themes 5 ,
-.Xr scribe-membership 7 ,
+.Xr populi 7 ,
+.Xr populi 8 ,
 .Xr scribe-hooks 8 ,
-.Xr scribe-members 8 ,
 .Xr scribe-serve 8
 .Sh HISTORY
 Add-ons came in scribe 0.31.0.
 Before, membership was part of scribe, in
 .Pa site.yaml
 .Cm membership ;
-.Xr scribe-membership 7
+.Xr populi 7
 says how to move a site.

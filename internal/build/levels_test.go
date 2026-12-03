@@ -17,8 +17,8 @@ const levelsSiteYAML = "title: Members\nbase_url: https://example.test\ntheme: l
 // levelsAddon serves the restricted pages, in members/, and gives the
 // levels' labels as its data, as the members' add-on does.
 var levelsAddon = map[string]string{
-	"addons/populi/addon.yaml":          "contract: 1\nrestricted: {dir: members}\npages:\n  - {role: manage, slug: account}\ndata: populi.yaml\n",
-	"addons/populi/populi.yaml":         "levels:\n  - {name: basic, label: Basic members}\n  - {name: advanced}\n  - {name: vip, label: VIP}\n",
+	"addons/populi/addon.yaml":          "contract: 1\nrestricted: {dir: members}\npages:\n  - {role: manage, slug: account}\ndata: membership.yaml\n",
+	"addons/populi/membership.yaml":     "levels:\n  - {name: basic, label: Basic members}\n  - {name: advanced}\n  - {name: vip, label: VIP}\n",
 	"addons/populi/templates/note.html": `{{$levels := .Addons.populi.levels}}{{range .Page.Access}}{{$n := .}}{{range $levels}}{{if eq (printf "%v" .name) $n}}<lv>{{or .label .name}}</lv>{{end}}{{end}}{{end}}`,
 }
 

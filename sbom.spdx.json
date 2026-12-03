@@ -5,7 +5,7 @@
   "name": "scribe-0.30.0",
   "documentNamespace": "https://github.com/obtusenet/scribe/spdx/scribe-0.30.0",
   "creationInfo": {
-    "created": "2026-12-03T11:53:41Z",
+    "created": "2026-12-03T17:31:35Z",
     "creators": [
       "Organization: Obtuse Networking LLC",
       "Tool: scripts/sbom.mjs"
@@ -22,23 +22,6 @@
       "licenseConcluded": "MIT",
       "licenseDeclared": "MIT",
       "copyrightText": "Copyright (c) 2026 Obtuse Networking LLC"
-    },
-    {
-      "name": "github.com/mattn/go-sqlite3",
-      "SPDXID": "SPDXRef-golang-github.com-mattn-go-sqlite3-v1.14.52",
-      "versionInfo": "v1.14.52",
-      "downloadLocation": "https://github.com/mattn/go-sqlite3",
-      "filesAnalyzed": false,
-      "licenseConcluded": "NOASSERTION",
-      "licenseDeclared": "MIT",
-      "copyrightText": "Copyright (c) 2014 Yasuhiro Matsumoto",
-      "externalRefs": [
-        {
-          "referenceCategory": "PACKAGE-MANAGER",
-          "referenceType": "purl",
-          "referenceLocator": "pkg:golang/github.com/mattn/go-sqlite3@v1.14.52"
-        }
-      ]
     },
     {
       "name": "github.com/yuin/goldmark",
@@ -1576,11 +1559,6 @@
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
       "relatedSpdxElement": "SPDXRef-scribe"
-    },
-    {
-      "spdxElementId": "SPDXRef-scribe",
-      "relationshipType": "CONTAINS",
-      "relatedSpdxElement": "SPDXRef-golang-github.com-mattn-go-sqlite3-v1.14.52"
     },
     {
       "spdxElementId": "SPDXRef-scribe",

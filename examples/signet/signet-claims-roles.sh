@@ -12,7 +12,7 @@
 # The file, /etc/signet/scribe-roles.csv unless SCRIBE_ROLES names
 # another, has one "email,role" line per user, and a third field
 # "admin" for one who manages the site's members (the claim
-# members: admin, which scribe-members(8)'s panel asks for):
+# members: admin, which populi(8)'s panel asks for):
 #
 #   # who,role[,members]
 #   alice@example.com,publisher,admin

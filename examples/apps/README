@@ -10,22 +10,19 @@ their names, and shows each session the apps it may see, as icons at
 the top of the window or on its right.
 
   01-editor.yaml    the editor, for everyone
-  02-members.yaml   the members' panel, for editors with members: admin
-  editor.svg        their icons
-  members.svg
+  editor.svg        its icon
+
+populi, the members' add-on, has a file for its panel
+(examples/apps/members.yaml there), for editors with members: admin.
 
 To use them:
 
   mkdir -p /etc/scribe/apps.d
-  cp 01-editor.yaml 02-members.yaml editor.svg members.svg /etc/scribe/apps.d/
+  cp 01-editor.yaml editor.svg /etc/scribe/apps.d/
 
 then change each url to where the app is on your host.  scribe serve
 reads the directory again when a file changes; it logs a file with a
-mistake and leaves it out.  For the members' panel to show the bar too,
-add to members.yaml:
-
-  admin:
-    apps_bar: /editor/apps/bar.js    # the editor's base_path, then /apps/bar.js
+mistake and leaves it out.
 
 An app of your own adds a file the same way, and loads the bar on its
 pages with:

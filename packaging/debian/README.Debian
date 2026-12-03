@@ -1,9 +1,8 @@
 scribe for Debian
 =================
 
-The package installs the programs (scribe, and scribe-members, the
-member service), the manual pages, the examples, sample configurations
-and three systemd units.  It does not make a site,
+The package installs the program, the manual pages, the examples, a
+sample configuration and two systemd units.  It does not make a site,
 enable the service or set up a proxy: those are the administrator's.
 
 Setting up
@@ -50,33 +49,9 @@ The unit is hardened: the file system is read-only to scribe except
 A site with members
 -------------------
 
-Pages for members, readers who sign up and mail on publish need the
-member service, scribe-members(8), and a signet of the members' own;
-scribe-membership(7) has the steps in order.  On Debian:
-
-1. Edit /etc/scribe/members.yaml (root:_scribe 0640).  It listens on
-   127.0.0.1:9095 and keeps its database in /var/lib/scribe/db/members.db.
-   Put the key the members' signet printed for it (signet client-add)
-   in /etc/scribe/members-signet.key, root:_scribe 0640; leave out admin
-   for no administration panel, or give it the editors' signet's key in
-   /etc/scribe/members-admin.key.
-
-     runuser -u _scribe -- scribe-members check
-
-2. The proxy, from /usr/share/doc/scribe/examples/web-servers:
-   Caddyfile-levels or nginx-levels.conf.
-
-3. Mail on publish: the sample post-publish-notify hook, from
-   /usr/share/doc/scribe/examples/hooks, as the site's hooks/post-publish.
-
-4. Enable and start it:
-
-     systemctl enable --now scribe-members
-
-   Like scribe's unit it may write only /var/lib/scribe; a database
-   elsewhere needs a drop-in (systemctl edit scribe-members).  Stop it
-   before purging the package, as scribe's, or the user cannot be
-   removed.
+Pages for members, readers who sign up and mail on publish are the
+members' add-on, populi, packaged on its own; its populi(7) has the
+steps.
 
 More than one instance
 ----------------------

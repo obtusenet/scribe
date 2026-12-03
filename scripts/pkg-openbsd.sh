@@ -36,13 +36,13 @@ ssh -q "$BOX" "rm -rf $STAGE && mkdir -p $STAGE/pkg"
 scp -q "$TARBALL" "$BOX:$STAGE/"
 scp -q packaging/openbsd/Makefile packaging/openbsd/distinfo packaging/openbsd/modules.inc "$BOX:$STAGE/"
 scp -q packaging/openbsd/pkg/DESCR packaging/openbsd/pkg/PLIST packaging/openbsd/pkg/README \
-	packaging/openbsd/pkg/scribe.rc packaging/openbsd/pkg/scribe_members.rc "$BOX:$STAGE/pkg/"
+	packaging/openbsd/pkg/scribe.rc "$BOX:$STAGE/pkg/"
 ssh -q "$BOX" "set -e
 	P=/usr/ports/www/scribe
 	doas install -d \$P/pkg
 	doas install -m 0644 $STAGE/scribe-$V.tar.gz /usr/ports/distfiles/
 	for f in Makefile distinfo modules.inc; do doas install -m 0644 $STAGE/\$f \$P/\$f; done
-	for f in DESCR PLIST README scribe.rc scribe_members.rc; do doas install -m 0644 $STAGE/pkg/\$f \$P/pkg/\$f; done
+	for f in DESCR PLIST README scribe.rc; do doas install -m 0644 $STAGE/pkg/\$f \$P/pkg/\$f; done
 	cd \$P
 	if [ '$V' != '$RELEASE' ]; then
 		doas sed -i -e 's/^DISTNAME =.*/DISTNAME =	scribe-$V/' -e 's/^MODGO_VERSION =.*/MODGO_VERSION =	$V/' Makefile

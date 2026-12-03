@@ -30,7 +30,7 @@ override_dh_auto_clean:
 	rm -rf debian/.gocache debian/.gopath debian/build
 
 override_dh_auto_test:
-	CGO_ENABLED=1 go test ./...
+	go test ./...
 
 override_dh_auto_build:
 	go build -buildmode=pie -o debian/build/scribe \
@@ -38,44 +38,28 @@ override_dh_auto_build:
 		./cmd/scribe
 	sh scripts/sample-config.sh 127.0.0.1:8080 /var/lib/scribe/content \
 		/var/lib/scribe/site-out > debian/build/scribe.yaml
-	# The member service: SQLite through go-sqlite3, which is C, so cgo
-	# and the C compiler build-essential brings.
-	CGO_ENABLED=1 go build -buildmode=pie -o debian/build/scribe-members \
-		-ldflags "$(LDFLAGS) -linkmode=external -extldflags '$(shell dpkg-buildflags --get LDFLAGS)'" \
-		./cmd/scribe-members
-	sh scripts/sample-members-config.sh 127.0.0.1:9095 /var/lib/scribe/content \
-		/var/lib/scribe/db/members.db /etc/scribe > debian/build/members.yaml
 
 override_dh_auto_install:
 	install -D -m 0755 debian/build/scribe $(D)/usr/bin/scribe
 	install -D -m 0644 debian/build/scribe.yaml $(D)/etc/scribe/scribe.yaml
-	install -D -m 0755 debian/build/scribe-members $(D)/usr/bin/scribe-members
-	install -D -m 0644 debian/build/members.yaml $(D)/etc/scribe/members.yaml
-	install -d $(EX)/hooks $(EX)/signet $(EX)/web-servers $(EX)/mail
-	install -m 0644 examples/web-servers/Caddyfile examples/web-servers/Caddyfile-levels \
-		examples/web-servers/nginx.conf examples/web-servers/nginx-levels.conf \
-		examples/web-servers/httpd-levels.conf $(EX)/web-servers/
+	install -d $(EX)/hooks $(EX)/signet $(EX)/web-servers
+	install -m 0644 examples/web-servers/Caddyfile \
+		examples/web-servers/nginx.conf $(EX)/web-servers/
 	install -m 0644 debian/build/scribe.yaml $(EX)/scribe.yaml
-	install -m 0644 debian/build/members.yaml $(EX)/members.yaml
 	cd examples/hooks && install -m 0755 run-parts pre-publish-check \
 		pre-publish-image-sizes post-publish-notify post-build-search-index \
 		post-build-pagefind $(EX)/hooks/
 	install -m 0644 examples/hooks/site-search.js $(EX)/hooks/
-	install -m 0755 examples/mail/mail-check $(EX)/mail/
-	install -m 0644 examples/mail/README $(EX)/mail/
-	install -m 0755 examples/signet/signet-claims-roles.sh examples/signet/signet-theme.sh $(EX)/signet/
-	install -m 0644 examples/signet/scribe-roles.csv examples/signet/signet-members.yaml $(EX)/signet/
-	cd examples && find apps themes membership -type d -exec install -d $(EX)/{} \; && \
-		find apps themes membership -type f -exec install -m 0644 {} $(EX)/{} \;
-	install -m 0755 examples/membership/hooks/populi-levels \
-		examples/membership/hooks/populi-mail $(EX)/membership/hooks/
+	install -m 0755 examples/signet/signet-claims-roles.sh $(EX)/signet/
+	install -m 0644 examples/signet/scribe-roles.csv $(EX)/signet/
+	cd examples && find apps themes -type d -exec install -d $(EX)/{} \; && \
+		find apps themes -type f -exec install -m 0644 {} $(EX)/{} \;
 
 # Installed, not enabled and not started: the site and the proxy come
 # first, and enabling it is the administrator's choice.
 override_dh_installsystemd:
 	dh_installsystemd --no-enable --no-start --name=scribe
 	dh_installsystemd --no-enable --no-start --name=scribe@
-	dh_installsystemd --no-enable --no-start --name=scribe-members
 
 # The examples' scripts keep their execute bit, so a copy is a hook.
 override_dh_fixperms:

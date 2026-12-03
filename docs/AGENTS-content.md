@@ -102,7 +102,7 @@ The body of the page.
 | `description` | no | One line summary, used in the index and the feed. |
 | `author` | no | The author of the page. |
 | `template` | no | The page type: which of the theme's templates renders it. Defaults to `page`. Must be a type the theme declares. |
-| `access` | no | The membership levels the page is for, a list of names from the members' add-on's `addons/populi/populi.yaml` (`[basic]`). Leave it out for a public page; never write `access: []`, which is an error. A site without the add-on refuses a page with `access`. |
+| `access` | no | The membership levels the page is for, a list of names from the members' add-on's `addons/populi/membership.yaml` (`[basic]`). Leave it out for a public page; never write `access: []`, which is an error. A site without the add-on refuses a page with `access`. |
 | `tags` | no | Labels. Normalized like slugs: `Web Dev` becomes `web-dev`. A quoted `"#name"` entry is a flag, and is moved to `flags`. |
 | `flags` | no | Marks for the theme (`[featured]`), normalized like tags. They make no tag pages or feed categories; a template asks for them (see section 5). Write them here, not as `- #featured` in `tags`: an unquoted `#` starts a YAML comment, and the empty entry is an error. |
 
@@ -280,18 +280,18 @@ nav:
 | `access`, `membership` | — | Gone since scribe 0.31.0, and an error: members are the add-on `addons/populi` (below). |
 
 **Members are an add-on.** A site with members has `addons/populi/`,
-written by `scribe-members init` (see `man/scribe-membership(7)` and
+written by `populi init` (see populi's `populi(7)` and
 `man/scribe-addons(5)`): `addon.yaml`, which says where the members'
 pages go (`restricted: dir`) and the slugs of the pages members are
 sent to, by role (`signin`, `signout`, `manage`, `subscribe`, and an
-optional `license`); `populi.yaml`, the levels (`name`, and optionally
+optional `license`); `membership.yaml`, the levels (`name`, and optionally
 `label`, `includes`, `paid`), `register`, `signet`, `service`, the
 add-ons whose settings the member's page shows (`addons`), and which
 page types are mailed when first published (`mail: types: [page]`, by
 the type's name in `theme.yaml`); `pages/<slug>.md`, the words of the
 pages members are sent to; and `templates/`, what themes write of
 members. Do not write that directory by hand from nothing: run
-`scribe-members init`, then edit it.
+`populi init`, then edit it.
 
 **The add-on's pages have the add-on's words, except the license.**
 The build writes the sign-in, sign-out, account and subscribe pages

@@ -65,7 +65,7 @@ p.tags a { padding: .1rem .55rem; border: 1px solid var(--rule); border-radius: 
 p.tags a:hover { border-color: var(--accent); }
 footer.site { border-top: 1px solid var(--rule); padding: 1rem 0 2.5rem; color: var(--muted); font-size: .9rem; }
 /* Membership: what the members' script writes on the pages of the
- * members' add-on (scribe-membership(7)).  Buttons and fields take the
+ * members' add-on (populi(7)).  Buttons and fields take the
  * text's colour, so they keep its contrast in every scheme. */
 .membership { margin: 2rem 0; padding-top: 1rem; border-top: 1px solid var(--rule); }
 .membership h2 { font-size: 1.15rem; margin: 1.5rem 0 .5rem; }

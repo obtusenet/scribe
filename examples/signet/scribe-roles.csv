@@ -4,7 +4,7 @@
 # scribe's roles, read by signet-claims-roles.sh at sign-in.
 # One "email,role" line per user; the role is publisher, editor or
 # contributor.  A third field "admin" also lets the user manage the
-# site's members (the panel of scribe-members(8)); it is ignored on the
+# site's members (the panel of populi(8)); it is ignored on the
 # "*" line.  "*" is everyone not listed; without it, an address not
 # listed is a publisher.  A change applies at the user's next sign-in.
 #

@@ -1,17 +1,13 @@
 @sample(root,_scribe,0640) %%ETCDIR%%/scribe.yaml.sample
-@sample(root,_scribe,0640) %%ETCDIR%%/members.yaml.sample
 sbin/scribe
-sbin/scribe-members
 share/man/man1/scribe.1.gz
 share/man/man5/scribe-addons.5.gz
 share/man/man5/scribe-content.5.gz
 share/man/man5/scribe-themes.5.gz
-share/man/man7/scribe-membership.7.gz
 share/man/man8/scribe-api.8.gz
 share/man/man8/scribe-build.8.gz
 share/man/man8/scribe-hooks.8.gz
 share/man/man8/scribe-init.8.gz
-share/man/man8/scribe-members.8.gz
 share/man/man8/scribe-page-ids.8.gz
 share/man/man8/scribe-serve.8.gz
 @dir(_scribe,_scribe,0755) %%WWWDIR%%

@@ -91,36 +91,6 @@ printf '# nobody yet\n' > hooks/publish-notify.list
 out=$(notify env SCRIBE_WAS=draft) || no "notify: an empty list failed"
 case $out in *"nobody to tell"*) ;; *) no "notify empty list said: $out" ;; esac
 
-# ---- the members' hooks (examples/membership/hooks), with a
-# scribe-members that says how it was run.
-M=$H/../membership/hooks
-cat > "$T/bin/fake-members" <<FAKE
-#!/bin/sh
-echo "\$* \$SCRIBE_SLUG \${SCRIBE_ACCESS:-}" > "$T/members.ran"
-[ "\${SCRIBE_ACCESS:-}" != nope ] || { echo "access names nope"; exit 1; }
-FAKE
-chmod +x "$T/bin/fake-members"
-rm -f "$T/members.ran"
-SCRIBE_EVENT=pre-publish MEMBERS_COMMAND="$T/bin/fake-members" sh "$M/populi-levels" || no "populi-levels: a public page refused"
-[ ! -f "$T/members.ran" ] || no "populi-levels: asked for a public page"
-SCRIBE_EVENT=pre-publish SCRIBE_ACCESS="basic vip" MEMBERS_COMMAND="$T/bin/fake-members" MEMBERS_CONFIG=/etc/scribe/m.yaml \
-	sh "$M/populi-levels" || no "populi-levels: refused basic vip"
-[ "$(cat "$T/members.ran" 2>/dev/null)" = "hook pre-publish --config /etc/scribe/m.yaml p basic vip" ] ||
-	no "populi-levels ran: $(cat "$T/members.ran" 2>/dev/null)"
-out=$(SCRIBE_EVENT=pre-publish SCRIBE_ACCESS=nope MEMBERS_COMMAND="$T/bin/fake-members" sh "$M/populi-levels") &&
-	no "populi-levels: did not refuse"
-[ "$out" = "access names nope" ] || no "populi-levels said: $out"
-rm -f "$T/members.ran"
-SCRIBE_EVENT=post-publish SCRIBE_WAS=draft SCRIBE_ACCESS=basic MEMBERS_COMMAND="$T/bin/fake-members" \
-	MEMBERS_CONFIG=/etc/scribe/m.yaml PATH=$T/bin:$PATH sh "$M/populi-mail" >/dev/null || no "populi-mail failed"
-i=0; while [ $i -lt 20 ] && [ ! -f "$T/members.ran" ]; do sleep 0.1; i=$((i+1)); done
-[ "$(cat "$T/members.ran" 2>/dev/null)" = "mail-publish --config /etc/scribe/m.yaml p basic" ] ||
-	no "populi-mail ran: $(cat "$T/members.ran" 2>/dev/null)"
-rm -f "$T/members.ran"
-SCRIBE_EVENT=post-publish SCRIBE_WAS=published MEMBERS_COMMAND="$T/bin/fake-members" PATH=$T/bin:$PATH sh "$M/populi-mail" >/dev/null
-sleep 0.3
-[ ! -f "$T/members.ran" ] || no "populi-mail mailed a republish"
-
 # ---- post-build-search-index
 printf -- '---\ntitle: "Live \\"one\\""\npublished: true\n---\nSome *text*.\n' > pages/live.md
 printf -- "---\ntitle: 'It''s'\npublished: true\n---\nx\n" > pages/quote.md

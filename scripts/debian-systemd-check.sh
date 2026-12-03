@@ -21,8 +21,6 @@
 #   - scribe@.service and the FastCGI drop-in in README.Debian;
 #   - the service runs as _scribe, the editor answers, and a publish
 #     writes the built site through the unit's hardening;
-#   - scribe-members' unit and configuration: it starts as _scribe,
-#     reads its configuration, makes its database, and answers;
 #   - the hardening holds: a site outside /var/lib/scribe is not written;
 #   - remove keeps the configuration; purge removes it and the user,
 #     and keeps the sites.
@@ -75,10 +73,7 @@ ok "the package installs"
 check "_scribe is uid 620" sh -c '[ "$(id -u _scribe)" = 620 ]'
 check "the configuration is root:_scribe 0640" sh -c '[ "$(stat -c %U:%G:%a /etc/scribe/scribe.yaml)" = root:_scribe:640 ]'
 # --man=no: the image has no man(1) to look the Documentation= page up.
-check "the units verify" systemd-analyze verify --man=no /usr/lib/systemd/system/scribe.service /usr/lib/systemd/system/scribe@.service \
-	/usr/lib/systemd/system/scribe-members.service
-check "the members' configuration is root:_scribe 0640" sh -c '[ "$(stat -c %U:%G:%a /etc/scribe/members.yaml)" = root:_scribe:640 ]'
-check "scribe-members is not enabled" sh -c '! systemctl is-enabled scribe-members'
+check "the units verify" systemd-analyze verify --man=no /usr/lib/systemd/system/scribe.service /usr/lib/systemd/system/scribe@.service
 check "the unit is not enabled" sh -c '! systemctl is-enabled scribe'
 check "the unit is not started" sh -c '! systemctl is-active scribe'
 
@@ -90,21 +85,6 @@ check "it runs as _scribe" sh -c '[ "$(stat -c %U /proc/$(systemctl show -p Main
 check "the editor answers" sh -c '[ "$(curl -s -o /dev/null -w %{http_code} -H "'"$H"'" http://127.0.0.1:8080/api/pages)" = 200 ]'
 curl -s -X POST -H "$H" -H "Content-Type: application/json" http://127.0.0.1:8080/api/pages/hello/publish >/dev/null
 check "a publish writes the built site" test -f /var/lib/scribe/site-out/hello.html
-
-# The member service, with its sample configuration and keys of its own
-# (signet is not asked: the site has membership off).
-for k in members-signet members-admin; do
-	echo sk_test > /etc/scribe/$k.key
-	chown root:_scribe /etc/scribe/$k.key && chmod 0640 /etc/scribe/$k.key
-done
-check "scribe-members check reads it all" runuser -u _scribe -- scribe-members check
-systemctl enable --now scribe-members >/dev/null 2>&1
-sleep 2
-check "scribe-members is active" systemctl is-active scribe-members
-check "it runs as _scribe" sh -c '[ "$(stat -c %U /proc/$(systemctl show -p MainPID --value scribe-members))" = _scribe ]'
-check "it keeps its database in /var/lib/scribe/db" sh -c '[ "$(stat -c %U /var/lib/scribe/db/members.db)" = _scribe ]'
-check "the database's directory is 770" sh -c '[ "$(stat -c %a /var/lib/scribe/db)" = 770 ]'
-check "it answers, with membership off" sh -c 'curl -s http://127.0.0.1:9095/membership/api/me | grep -q "membership is off"'
 
 # One more instance, scribe@blog, from the template.
 sed -e 's/127.0.0.1:8080/127.0.0.1:8081/' -e 's#/var/lib/scribe/#/var/lib/scribe/blog-#' \
@@ -145,7 +125,7 @@ curl -s -X POST -H "$H" -H "Content-Type: application/json" http://127.0.0.1:808
 check "the hardening keeps it out of /srv" test ! -e /srv/site-out/hello.html
 systemctl stop scribe@ro || true
 
-systemctl stop scribe scribe@blog scribe@fcgi scribe-members
+systemctl stop scribe scribe@blog scribe@fcgi
 apt-get remove -y scribe >/dev/null 2>&1
 check "remove keeps the configuration" test -f /etc/scribe/scribe.yaml
 apt-get purge -y scribe >/dev/null 2>&1

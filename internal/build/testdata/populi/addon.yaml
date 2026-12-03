@@ -1,8 +1,8 @@
 # Copyright (c) 2026 Obtuse Networking LLC
 # SPDX-License-Identifier: MIT
 #
-# The members' add-on (scribe-addons(5), scribe-membership(7)): what it
-# adds to the site, for scribe to read.  Written by scribe-members init;
+# The members' add-on (scribe-addons(5), populi(7)): what it
+# adds to the site, for scribe to read.  Written by populi init;
 # change it to suit the site, and commit it.
 contract: 1
 # The pages for members are written to /members/ of the built site.
@@ -28,4 +28,4 @@ fields:
   - key: tags
     info: /membership/api/describe/tags
 # The templates' .Addons.populi.
-data: populi.yaml
+data: membership.yaml

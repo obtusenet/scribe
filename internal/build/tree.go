@@ -123,8 +123,8 @@ func (b *builder) templatesFor(base *template.Template, v *view) (*template.Temp
 }
 
 // accessFile is the file, in the members' directory, that says each
-// members page's levels: {"<slug>": ["basic", "vip"]}.  scribe-members
-// reads it to decide who may open a page (scribe-members(8)); a name
+// members page's levels: {"<slug>": ["basic", "vip"]}.  populi
+// reads it to decide who may open a page (populi(8)); a name
 // starting with a dot is never served.
 const accessFile = ".access.json"
 

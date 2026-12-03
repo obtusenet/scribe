@@ -237,7 +237,7 @@ done
 pass "git history records every action"
 
 # --- members pages -----------------------------------------------------------
-# The members' add-on, as scribe-members init writes it: two levels, vip
+# The members' add-on, as populi init writes it (internal/build/testdata/populi): two levels, vip
 # including basic.  A page for members is in members/, whatever its
 # levels, listed for everyone without its text, and at the root once
 # public.  Of the add-on's pages, the site has its own subscribe page;
@@ -249,8 +249,8 @@ curl -sf -X POST -H "$UH" "$API/pages/join-us/publish" | grep -q '"published":tr
 git -C "$CONTENT" mv pages/join-us.md pages/subscribe.md 2>/dev/null ||
 	fail "naming the subscribe page"
 mkdir -p "$CONTENT/addons"
-cp -R internal/members/skeleton "$CONTENT/addons/populi"
-cat > "$CONTENT/addons/populi/populi.yaml" <<'YAML'
+cp -R internal/build/testdata/populi "$CONTENT/addons/populi"
+cat > "$CONTENT/addons/populi/membership.yaml" <<'YAML'
 levels:
   - name: basic
     label: Basic

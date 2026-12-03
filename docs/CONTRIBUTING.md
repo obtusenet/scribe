@@ -97,7 +97,10 @@ a tablet's and a desktop's width, light and dark.  It fails on sideways scrollin
 low contrast, a broken colour scheme toggle, or a page that needs
 JavaScript to be read.  It needs node and Playwright, which scribe does
 not depend on: set `PLAYWRIGHT` to Playwright's `index.mjs`.
-`SHOTS=dir` keeps the screenshots.
+`SHOTS=dir` keeps the screenshots.  The sites with the add-on load
+populi's members' script, read from a populi checkout (`POPULI_SRC`,
+`../populi` by default); without one they are skipped, and the check
+says so.
 
 ### The web server examples
 
@@ -118,16 +121,7 @@ password, a publish through it is committed as the user who logged in
 even when the client sends its own `X-Forwarded-User`, the site serves
 it, and the uploads get the sandbox and `nosniff`.
 
-The members' examples (`Caddyfile-levels`, `nginx-levels.conf`,
-`httpd-levels.conf`) are checked against a real `scribe-members` from
-this tree and a real signet, built from a signet checkout (`SIGNET_SRC`,
-`../signet` by default, 0.16.0 or later): no session goes to sign in,
-the wrong level or no membership to the subscribe page, the right one
-or a higher one opens, a page published for a level is mailed to its
-members (into a directory: no mail leaves), and with the member service
-or signet down nothing opens.  Both need cgo, so they are built here
-for the Debian container and on the box for OpenBSD and FreeBSD, which
-then needs Go; without it the check says it skipped the levels.  Nothing in `/etc`
+The members' examples are populi's, and checked there.  Nothing in `/etc`
 is touched, and everything is removed at the end.  The boxes need
 Caddy, nginx, curl and git installed; httpd needs OpenBSD 8.0 or later.
 The Debian container installs its own from Debian's packages, so it

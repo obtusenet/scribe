@@ -41,41 +41,8 @@ A site with members
 ===================
 
 Pages for members, readers who sign up, and mail to them on publish
-need the member service, scribe-members(8), beside scribe, and a
-signet of the members' own; scribe-membership(7) has the steps in
-order.  On OpenBSD:
-
-1. The members' signet, from
-   ${TRUEPREFIX}/share/examples/scribe/signet/signet-members.yaml:
-   under /account, with its own cookie, and a second configuration of
-   it over FastCGI for httpd.  Register scribe-members with it, and keep
-   the key where the configuration names it:
-
-	# signet client-add --config /etc/signet-members/config.yaml \
-	    scribe-members
-	  (the key it prints, into ${SYSCONFDIR}/scribe/members-signet.key)
-	# chown root:_scribe ${SYSCONFDIR}/scribe/members-signet.key
-	# chmod 0640 ${SYSCONFDIR}/scribe/members-signet.key
-
-2. Edit ${SYSCONFDIR}/scribe/members.yaml.  It listens on
-   ${LOCALSTATEDIR}/www/run/scribe/members.sock for httpd, keeps its
-   database in ${LOCALSTATEDIR}/www/scribe/db/members.db, and needs
-   mail.from to send mail; leave out admin for no administration panel.
-
-	# install -d -o _scribe -g www -m 2770 ${LOCALSTATEDIR}/www/run/scribe
-	# su -s /bin/sh _scribe -c \
-	    "${TRUEPREFIX}/sbin/scribe-members check"
-
-3. httpd, from ${TRUEPREFIX}/share/examples/scribe/web-servers/httpd-levels.conf.
-
-4. Mail on publish: the sample post-publish-notify hook, from
-   ${TRUEPREFIX}/share/examples/scribe/hooks, as the site's
-   hooks/post-publish.
-
-5. Enable and start it:
-
-	# rcctl enable scribe_members
-	# rcctl start scribe_members
+are the members' add-on, populi, packaged on its own; its populi(7)
+has the steps.
 
 More than one instance
 ======================

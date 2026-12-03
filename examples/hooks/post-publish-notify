@@ -19,7 +19,7 @@
 #     aliases(5) entry, a list manager).
 #
 # A site with members mails them with the members' own hook,
-# populi-mail (scribe-membership(7)), not this one.
+# populi-mail (populi(7)), not this one.
 #
 # Each address in a list gets its own message, so no reader sees the
 # others.  The mail is sent in the background, so a long list does not

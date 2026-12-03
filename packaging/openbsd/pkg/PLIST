@@ -1,21 +1,17 @@
 @newgroup _scribe:620
 @newuser _scribe:620:_scribe::scribe Account:${LOCALSTATEDIR}/www/scribe:/sbin/nologin
 @rcscript ${RCDIR}/scribe
-@rcscript ${RCDIR}/scribe_members
 @man man/man1/scribe.1
 @man man/man5/scribe-addons.5
 @man man/man5/scribe-content.5
 @man man/man5/scribe-themes.5
-@man man/man7/scribe-membership.7
 @man man/man8/scribe-api.8
 @man man/man8/scribe-build.8
 @man man/man8/scribe-hooks.8
 @man man/man8/scribe-init.8
-@man man/man8/scribe-members.8
 @man man/man8/scribe-page-ids.8
 @man man/man8/scribe-serve.8
 @bin sbin/scribe
-@bin sbin/scribe-members
 share/doc/scribe/
 share/doc/scribe/AGENTS-content.md
 share/doc/scribe/LICENSE
@@ -26,10 +22,8 @@ share/doc/pkg-readmes/${PKGSTEM}
 share/examples/scribe/
 share/examples/scribe/apps/
 share/examples/scribe/apps/01-editor.yaml
-share/examples/scribe/apps/02-members.yaml
 share/examples/scribe/apps/README
 share/examples/scribe/apps/editor.svg
-share/examples/scribe/apps/members.svg
 share/examples/scribe/hooks/
 share/examples/scribe/hooks/post-build-pagefind
 share/examples/scribe/hooks/post-build-search-index
@@ -50,33 +44,17 @@ share/examples/scribe/scribe.yaml
 @owner
 @group
 @mode
-share/examples/scribe/mail/
-share/examples/scribe/mail/README
-share/examples/scribe/mail/mail-check
-share/examples/scribe/membership/
-share/examples/scribe/members.yaml
 @owner root
 @group _scribe
 @mode 0750
 @sample ${SYSCONFDIR}/scribe/
 @mode 0640
-@sample ${SYSCONFDIR}/scribe/members.yaml
 @owner
 @group
 @mode
-share/examples/scribe/membership/README
-share/examples/scribe/membership/hooks/
-share/examples/scribe/membership/hooks/populi-levels
-share/examples/scribe/membership/hooks/populi-mail
-share/examples/scribe/membership/members.yaml
-share/examples/scribe/membership/pages/
-share/examples/scribe/membership/pages/license.md
-share/examples/scribe/membership/smtpd-bounces.conf
 share/examples/scribe/signet/
 share/examples/scribe/signet/scribe-roles.csv
 share/examples/scribe/signet/signet-claims-roles.sh
-share/examples/scribe/signet/signet-members.yaml
-share/examples/scribe/signet/signet-theme.sh
 share/examples/scribe/themes/
 share/examples/scribe/themes/blog/
 share/examples/scribe/themes/blog/static/
@@ -134,8 +112,5 @@ share/examples/scribe/themes/news/templates/tags.html
 share/examples/scribe/themes/news/theme.yaml
 share/examples/scribe/web-servers/
 share/examples/scribe/web-servers/Caddyfile
-share/examples/scribe/web-servers/Caddyfile-levels
-share/examples/scribe/web-servers/httpd-levels.conf
 share/examples/scribe/web-servers/httpd.conf
-share/examples/scribe/web-servers/nginx-levels.conf
 share/examples/scribe/web-servers/nginx.conf

@@ -245,7 +245,7 @@ member service, page by page, whether the session's level reaches it.
   `/members/` whatever their levels, and every list shows them, marked,
   without their text (as Ghost did for the site this was made for).
   The address of a page no longer depends on the levels, so levels
-  come and go in the add-on's `populi.yaml` alone.
+  come and go in the add-on's `membership.yaml` alone.
 - **The build says, the member service decides.**  The build writes
   `/members/.access.json`, each page's levels, swapped in with the
   site, so the member service decides from the site being served, not
@@ -255,14 +255,11 @@ member service, page by page, whether the session's level reaches it.
   written public as well.  Its other files stay with it.
 - **The web server enforces, the member service decides.**  Scribe
   does not serve the site, and nothing about who may read a page
-  depends on the editor running.  The site stays files; scribe-members
+  depends on the editor running.  The site stays files; populi
   answers the question from its database (signet saying who the session
   is), and the web server enforces it, by forward-auth, or for httpd by
   handing the members' directory to it.  With either down, nothing
   opens.
-- **A redirect to the subscribe page.**  A reader without the level is
-  sent to a page the site publishes, which can say how to join.  The
-  web server sends it, since only it knows the answer.
 - **The add-on's directory is the switch.**  Until 0.31.0 it was
   `site.yaml`'s `membership: enabled`.  A page with `access` on a site
   without the add-on is refused and stops the build, rather than going
@@ -275,27 +272,6 @@ member service, page by page, whether the session's level reaches it.
   words; the license alone has none of the add-on's, since its words
   are the agreement.  The theme writes them with links that work
   without JavaScript.
-- **A member service apart from the editor.**  Members are kept by
-  `scribe-members`, its own program and process, so the editor's server
-  never answers a member and a member's account can never reach it.
-  Signet only authenticates; the service decides access from its
-  database, read on every request, so a change of level, a declined
-  license or a request to be deleted counts at once rather than at the
-  next sign-in, as a claim fixed at sign-in would.  It is a second
-  binary because SQLite (through mattn/go-sqlite3, as signet uses) needs
-  cgo; scribe stays without.
-- **One database, shared with add-ons.**  Comments and other add-ons
-  keep their own tables in the same file and read the members table;
-  only the service writes it.  SQLite cannot enforce that, so it is a
-  rule, and add-ons are trusted to keep it.
-- **The members are managed by editors, not members.**  The panel is
-  the member service's, apart from the editor, and its users come from
-  the editors' signet with a claim of their own (`members: admin`), not
-  a fourth role: a role is one value, and an unknown one is a
-  contributor, so managing members is not tied to publishing.
-- **Unsubscribing takes a button, not a link.**  Mail scanners open
-  links; a page with a POST button, and the RFC 8058 one-click POST,
-  are what unsubscribe.
 - **The feed lists the members' pages, the sitemap does not.**  A feed
   reader cannot sign in, but its reader can, from the link; a crawler
   would only be sent to sign in.
@@ -303,43 +279,8 @@ member service, page by page, whether the session's level reaches it.
   `access` and its address; what the names mean (who can read it, who
   is mailed) is the members' add-on's, and its own hooks act on them.
 
-### Mail to the members
-
-- **Opt-in by page type.**  Mail goes out on a first publish only for
-  the types `populi.yaml`'s `mail: types` names, and not for a page with
-  `#nomail`.  Until 0.29.0 every first publish was mailed; a site that
-  turns membership on should not start mailing its static pages.  A
-  type is named as `theme.yaml` has it (until 0.31.0 the build refused
-  a name the theme lacked; the build no longer reads the add-on's
-  settings, and the editor's i beside the tags says what is mailed).
-- **Providers compiled in, chosen in `members.yaml`.**  Go's plugin
-  package is not on OpenBSD and is fragile elsewhere; a provider is one
-  file implementing an interface and registering itself, so adding one
-  changes nothing else.  The message is built by scribe-members and
-  handed over whole (Mailgun's `messages.mime`), so its unsubscribe
-  link and headers are the same whoever delivers it.
-- **The database is the authority.**  Mail on or off, the unsubscribe
-  key and an address's state (bounced, complained) are the member
-  database's; a provider's own lists are read into it and cleared from
-  it, never the other way round, so changing providers loses nothing.
-- **A queue, keyed on the publish.**  The hook queues a message per
-  member under the page and its published text, so a hook run twice
-  mails nobody twice; the service sends what is due and retries, for a
-  day, what may pass.
-- **A bounce address per message.**  With the system's mail service,
-  each message goes out from `local+<token>@domain`; the bounce says
-  which message, and whose, without reading anything else in it, which
-  matters because bounce formats vary (OpenSMTPD's is not even a
-  `multipart/report`).
-- **Events are read, not received.**  Mailgun's event log is polled,
-  re-reading the last half hour as Mailgun advises; webhooks would need
-  a public address a test site may not have, and can come later.
-- **Checks, not guesses, for deliverability.**  The first real send went
-  to spam because the From domain's DMARC policy did not align with the
-  sending domain; `scribe-members check` warns of that, and
-  `examples/mail/mail-check` works out SPF, DKIM and DMARC as a
-  receiver would, as a script the administrator runs, outside the
-  service.
+The member service itself (its database, mail, the panel) is populi's,
+and its `docs/DESIGN.md` gives its reasons.
 
 ## Add-ons
 
@@ -384,6 +325,14 @@ no one has thought of yet are add-ons (`scribe-addons(5)`).
 - **The editor asks, the hooks decide.**  An add-on's fields in the page
   details take their choices and their advice from the add-on's
   program; what must be refused is refused by its hooks on the server.
+- **Its own repository, its own package.**  The members' add-on,
+  populi, was part of scribe until 0.31.0; it is now a repository and a
+  package of its own, and imports nothing of scribe's, so neither is
+  released for the other's sake.  Scribe's tests keep a copy of the
+  add-on's directory as `populi init` writes it
+  (`internal/build/testdata/populi`), so every theme is checked with
+  and without it; `make themes-check` serves the members' script from a
+  populi checkout beside this one.
 
 ## Transports
 

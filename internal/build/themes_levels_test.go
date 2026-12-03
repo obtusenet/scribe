@@ -12,14 +12,15 @@ import (
 	"testing"
 )
 
-// The sample site with the members' add-on as scribe-members init
-// writes it, with two levels and a license: the survey (in the nav, with
+// The sample site with the members' add-on as populi init
+// writes it (testdata/populi is a copy of populi's skeleton, kept in
+// step with it by hand), with two levels and a license: the survey (in the nav, with
 // an image and tags) is for basic members, and vip includes basic.
 func levelsSampleSite(t *testing.T, name, src string) string {
 	t.Helper()
 	dir := sampleSite(t, name, src)
 	addon := filepath.Join(dir, "addons", "populi")
-	copyTree(t, filepath.Join("..", "members", "skeleton"), addon)
+	copyTree(t, filepath.Join("testdata", "populi"), addon)
 	edit := func(file, old, new string) {
 		t.Helper()
 		b, err := os.ReadFile(file)
@@ -33,12 +34,12 @@ func levelsSampleSite(t *testing.T, name, src string) string {
 			t.Fatal(err)
 		}
 	}
-	edit(filepath.Join(addon, "populi.yaml"), "  - name: basic\n    label: Basic\n",
+	edit(filepath.Join(addon, "membership.yaml"), "  - name: basic\n    label: Basic\n",
 		"  - name: basic\n    label: Basic members\n  - name: vip\n    label: VIP\n    includes: [basic]\n")
 	edit(filepath.Join(addon, "addon.yaml"), "  - {role: subscribe, slug: subscribe}\n",
 		"  - {role: subscribe, slug: subscribe}\n  - {role: license, slug: license}\n")
-	// The license is the site's page (scribe-membership(7)).
-	b, err := os.ReadFile(filepath.Join("..", "..", "examples", "membership", "pages", "license.md"))
+	// The license is the site's page (populi(7)).
+	b, err := os.ReadFile(filepath.Join("testdata", "populi-license.md"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -213,7 +214,7 @@ func TestExampleThemesNoRegister(t *testing.T) {
 	for name, src := range themeDirs {
 		t.Run(name, func(t *testing.T) {
 			dir := levelsSampleSite(t, name, src)
-			p := filepath.Join(dir, "addons", "populi", "populi.yaml")
+			p := filepath.Join(dir, "addons", "populi", "membership.yaml")
 			b, err := os.ReadFile(p)
 			if err != nil {
 				t.Fatal(err)
