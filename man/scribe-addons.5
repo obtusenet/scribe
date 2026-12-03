@@ -1,0 +1,355 @@
+.\" Copyright (c) 2026 Obtuse Networking LLC
+.\" SPDX-License-Identifier: MIT
+.\" $OpenBSD: man,scribe-addons 5
+.Dd $Mdocdate$
+.Dt SCRIBE-ADDONS 5
+.Os
+.Sh NAME
+.Nm scribe-addons
+.Nd what an add-on brings to a scribe site, and the contract it keeps
+.Sh DESCRIPTION
+Scribe is a static site generator and an editor for it.
+Anything more that a site needs \(em members, comments, a shop \(em is an
+add-on: a program of its own, apart from scribe, and a few files in the
+content repository that tell scribe what the add-on adds to the site.
+A site with no add-ons has none of it: no restricted pages, no fields in
+the editor, nothing in its templates.
+.Pp
+An add-on is made of:
+.Bl -bullet
+.It
+its directory in the content repository,
+.Pa addons/<name>/ ,
+with
+.Pa addon.yaml ,
+which declares what it adds, and the add-on's own files: its settings
+that belong to the site, the words of the pages it supplies, the
+templates it lends the theme;
+.It
+its hooks, which the administrator puts in
+.Pa hooks/<event>.d/
+.Pq Xr scribe-hooks 8 ;
+.It
+its program, which answers on the editor's host: the pages and API
+behind the site's forms, the editor's fields, its administration panel
+in the apps bar
+.Pq Xr scribe-serve 8 , APPS .
+.El
+.Pp
+Scribe runs no code of an add-on's in its own process: it reads the
+add-on's files, runs its hooks, and the editor asks the add-on's
+program.
+The add-on reads the content repository as any program may: the
+contract between them is files and addresses, not code, so an add-on
+can be written in any language.
+.Pp
+The members' add-on,
+.Xr populi 8 ,
+is the one scribe's own examples are written for.
+.Sh THE ADD-ON DIRECTORY
+.Bd -literal -offset indent
+addons/<name>/
+  addon.yaml          what the add-on adds (below)
+  data.yaml           the templates' .Addons.<name>, if it gives any
+  pages/<slug>.md     the words of the pages it supplies
+  templates/*.html    the templates it lends the theme
+  \&...                 its own files, which scribe does not read
+.Ed
+.Pp
+The directory's name is the add-on's name: lower case letters, digits
+and dashes, as a slug.
+An add-on's program, or the administrator, writes the directory
+.Pq Ic populi init ;
+it is committed like the rest of the site, and scribe never writes it.
+.Sh ADDON.YAML
+.Bd -literal -offset indent
+contract: 1
+frontmatter: [plan]
+restricted:
+  dir: members
+pages:
+  - {role: signin, slug: signin}
+  - {role: account, slug: account}
+fields:
+  - key: access
+    label: Access
+    choices: /membership/api/levels
+    info: /membership/api/describe
+  - key: tags
+    info: /membership/api/describe
+data: data.yaml
+.Ed
+.Pp
+An unknown key is an error, as in
+.Pa site.yaml .
+.Bl -tag -width Ds
+.It Cm contract
+The version of this contract the add-on is written for.
+Required.
+Scribe refuses an add-on of a version it does not know, at the build
+and when the editor starts, rather than misread it.
+This page describes version 1.
+.It Cm frontmatter
+The keys of the add-on's block in a page's front matter
+.Pq Sx FRONT MATTER .
+.It Cm restricted
+The add-on serves the site's restricted pages
+.Pq Sx RESTRICTED PAGES ;
+.Cm dir
+is the directory of the built site they are written to.
+One add-on of a site at most.
+.It Cm pages
+The pages the add-on supplies, which scribe builds in the site's theme
+.Pq Sx PAGES .
+.It Cm fields
+What the add-on adds to the editor's page details
+.Pq Sx FIELDS .
+.It Cm data
+A file of the add-on's directory whose contents the templates are
+given
+.Pq Sx TEMPLATES .
+.El
+.Sh FRONT MATTER
+A page's front matter is strict: a key scribe does not know is an
+error, so that a misspelt key is caught rather than ignored.
+An add-on's keys go in a block of its own, named after it, and only the
+keys its
+.Cm frontmatter
+declares:
+.Bd -literal -offset indent
+---
+title: Spring sale
+access: [basic]
+plan:
+  price: 12
+---
+.Ed
+.Pp
+here for an add-on
+.Cm plan
+that declares
+.Cm frontmatter: [price] .
+A block of an add-on the site does not have, or a key the add-on does
+not declare, is an error.
+The editor keeps the block as it was read when it saves the page:
+scribe never changes it.
+.Pp
+Two of the keys are scribe's own, and add-ons read them:
+.Cm access
+.Pq Sx RESTRICTED PAGES ,
+and the page's
+.Cm flags ,
+the words given with a
+.Ql #
+in its tags, which scribe gives no meaning to: an add-on may (the
+members' add-on does not mail a page with
+.Cm #nomail ) .
+.Sh RESTRICTED PAGES
+A page with
+.Cm access
+is restricted: its text is not written where the public site can read
+it.
+.Bd -literal -offset indent
+access: [basic]
+.Ed
+.Pp
+The names are the add-on's; scribe does not interpret them.
+It writes the page to the restricted directory,
+.Pa <dir>/<slug>.html ,
+and the names of every restricted page to
+.Pa <dir>/.access.json ,
+which the add-on reads to decide who may read each.
+The web server asks the add-on before it answers for the directory
+.Pq Xr scribe-serve 8 .
+Lists, the feed and the search index name the page and give its
+summary, never its text; the sitemap leaves it out.
+.Pp
+This is the one decision scribe keeps, because it is the one that must
+not fail: where a page's text is written.
+It fails closed.
+A page with
+.Cm access
+on a site whose add-ons have no
+.Cm restricted
+is refused when it is published and stops the build.
+A name the add-on does not know makes a page nobody can read, never a
+public one; the add-on's
+.Ic pre-publish
+hook refuses it, to say so before it is published.
+.Sh PAGES
+An add-on that has forms for the site's visitors \(em signing in, an
+account \(em names the pages they are on.
+Each
+.Cm pages
+entry has a
+.Cm role ,
+which the add-on and the theme agree on, and the
+.Cm slug
+of the page.
+Scribe builds each in the site's theme, with the template
+.Pa addons/<name>.html
+of the theme, so they look like the rest of the site:
+.Bl -bullet
+.It
+from the site's published page of that slug, when there is one: the
+site's words win;
+.It
+otherwise from the add-on's
+.Pa pages/<slug>.md ,
+its own words.
+.El
+.Pp
+The template is given the page as any other, and
+.Va .Addon :
+the add-on's name, the page's role and its data
+.Pq Sx TEMPLATES .
+A theme without the template stops the build of a site that has the
+add-on, naming it.
+.Sh FIELDS
+Each
+.Cm fields
+entry adds to the editor's page details.
+Its
+.Cm key
+is a field of scribe's
+.Pq Cm title , description , tags , template , access
+or a key of the add-on's block, written
+.Ar name Ns Cm \&. Ns Ar key .
+.Bl -tag -width Ds
+.It Cm label
+The field's label, for a key of the add-on's block.
+.It Cm kind
+For a key of the add-on's block:
+.Cm text
+(a line of text, the default),
+.Cm checks
+(a box per choice; a list),
+.Cm flag
+(a box; true or absent).
+.It Cm choices
+The address the editor asks for the choices of a
+.Cm checks
+field, a path on the editor's host:
+.Dl GET \(-> [{"name", "label", "note"}]
+.Cm access
+is a
+.Cm checks
+field, only of the add-on that has
+.Cm restricted .
+.It Cm info
+The address the editor asks for what to say of the field, shown behind
+an
+.Sy i
+button beside it, or in red under it when it is an error:
+.Dl POST {"slug", "frontmatter"} \(-> {"text", "error"}
+It is asked when the page is opened and when the field changes.
+.El
+.Pp
+The editor asks with the user's session, on the editor's host; an add-on
+that does not answer is said so beside the field, and the page can
+still be edited and saved.
+What the add-on says is advice: whatever must be refused is refused by
+its hooks, on the server
+.Pq Sx HOOKS .
+.Sh TEMPLATES
+Every template is given
+.Va .Addons ,
+one entry for each add-on of the site, holding the contents of its
+.Cm data
+file
+.Pq empty without one .
+Since the entry is there only for an add-on the site has, a theme
+written for sites with and without it asks:
+.Bd -literal -offset indent
+{{if .Addons.populi}}
+  <a href="/account.html">Your account</a>
+{{end}}
+{{with .Addons.populi}}{{index .labels "basic"}}{{end}}
+.Ed
+.Pp
+\(lqThe site has it\(rq means the content repository has its
+directory, not that its program is on the machine: a build runs
+anywhere, and does not ask a server.
+.Pp
+An add-on lends the theme templates of its own, from
+.Pa addons/<name>/templates ,
+named
+.Ar name Ns Pa / Ns Ar template :
+.Bd -literal -offset indent
+{{if .Addons.populi}}{{template "populi/members-mark" .}}{{end}}
+.Ed
+.Pp
+A theme replaces one with its own,
+.Pa themes/<theme>/addons/<name>/<template>.html ,
+to keep the site's look.
+.Pp
+Of a page, every template is given
+.Va .Page.Restricted ,
+true for a restricted page,
+.Va .Page.Access ,
+its names,
+.Va .Page.Picture
+and
+.Va .Page.PictureSrcset ,
+its first image, written where the public can read it for a list to
+show, and
+.Va .Page.Addons ,
+the page's add-on blocks.
+.Pp
+A theme that comes with scribe builds with every add-on and with none,
+and its tests build it both ways.
+.Sh HOOKS
+An add-on does its work at a publish, an unpublish or a build with
+hooks
+.Pq Xr scribe-hooks 8 :
+it checks a page before it is published, and refuses it with a reason;
+it mails, indexes or tells its program after.
+Several hooks answer one event through
+.Pa run-parts ,
+from
+.Pa examples/hooks :
+.Bd -literal -offset indent
+hooks/pre-publish         run-parts
+hooks/pre-publish.d/50-populi-levels
+hooks/post-publish        run-parts
+hooks/post-publish.d/50-populi-mail
+.Ed
+.Pp
+The administrator copies an add-on's hooks there; nothing installs a
+hook into a site.
+A hook is told the page's
+.Ev SCRIBE_PAGE ,
+its file, from which it reads the add-on's block, and
+.Ev SCRIBE_ACCESS ,
+its names, and
+.Ev SCRIBE_RESTRICTED ,
+the restricted directory.
+.Sh DIAGNOSTICS
+The build and the editor stop, naming the file, for:
+an
+.Pa addon.yaml
+with an unknown key, or a
+.Cm contract
+scribe does not know;
+two add-ons with
+.Cm restricted ;
+a page with
+.Cm access
+and no add-on with
+.Cm restricted ;
+a page with a block of an add-on the site does not have, or a key it
+does not declare;
+an add-on page the theme has no template for.
+.Sh SEE ALSO
+.Xr scribe-content 5 ,
+.Xr scribe-themes 5 ,
+.Xr populi 8 ,
+.Xr scribe-hooks 8 ,
+.Xr scribe-serve 8
+.Sh HISTORY
+Add-ons came in scribe 0.31.0.
+Before, membership was part of scribe, in
+.Pa site.yaml
+.Cm membership ;
+.Xr populi 8
+says how to move a site.

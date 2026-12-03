@@ -340,6 +340,44 @@ it.
   receiver would, as a script the administrator runs, outside the
   service.
 
+## Add-ons
+
+Scribe is a static site generator and its editor, and stays that: a
+site that wants only that gets only that.  Members, comments and what
+no one has thought of yet are add-ons (`scribe-addons(5)`).
+
+- **An add-on is files, hooks and its own program.**  Files in the
+  content repository (`addons/<name>/addon.yaml`) declare what it adds;
+  its hooks do its work at a publish or a build; its program answers
+  the site's forms and the editor.  No add-on code runs in scribe: Go
+  plugins are not on OpenBSD, and a function compiled into scribe for
+  one add-on is the coupling over again.  The contract is files and
+  addresses, versioned, so an add-on can be written in any language.
+- **Scribe keeps where text is written.**  A page with `access:` is
+  restricted: the builder writes it where only the add-on's check lets
+  it be read, whatever the add-on does.  The names are the add-on's.
+  It fails closed: with no add-on to serve restricted pages, such a
+  page is refused; a name the add-on does not know is a page nobody
+  reads.  This is the one decision that must not fail, so it is the
+  one scribe does not hand over.
+- **Strict front matter, extended by declaration.**  An unknown key is
+  still an error, because a misspelt `acess:` would otherwise publish
+  a members' page; an add-on declares the keys of its own block, and
+  the editor keeps the block as it read it.
+- **The site's look is the theme's.**  An add-on's pages (signing in,
+  an account) are built by scribe in the theme, from the site's words
+  or the add-on's; an add-on lends the theme templates, which the
+  theme may replace.  A template asks whether the site has an add-on
+  (`.Addons.<name>`), so one theme serves sites with and without it.
+  "Has" means the content repository has it: a build runs anywhere and
+  asks no server.
+- **Hooks before new machinery.**  A check before a publish, mail after
+  it: the hooks already do that, so an add-on uses them rather than
+  scribe calling it.
+- **The editor asks, the hooks decide.**  An add-on's fields in the page
+  details take their choices and their advice from the add-on's
+  program; what must be refused is refused by its hooks on the server.
+
 ## Transports
 
 `listen` is one address.  A path starting with `/` is a Unix socket
