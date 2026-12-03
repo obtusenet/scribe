@@ -187,6 +187,14 @@ of
 where the build writes the pages for members, under
 .Ev SCRIBE_OUT .
 Not set while membership is off, or for a site without it.
+.It Ev SCRIBE_RESTRICTED
+The directory the restricted pages are written to, under
+.Ev SCRIBE_OUT :
+that of the add-on that serves them
+.Pq Xr scribe-addons 5 ,
+or
+.Ev SCRIBE_MEMBERS .
+Not set for a site with neither.
 .It Ev SCRIBE_MEMBERSHIP
 .Li on
 or

@@ -67,7 +67,26 @@ type Frontmatter struct {
 	// has one (scribe-themes(5)).  Unlike a tag, a flag makes no tag
 	// page, link or feed category.  A tag written "#name" is a flag.
 	Flags []string `yaml:"flags,omitempty" json:"flags,omitempty"`
+	// Addons are the add-ons' blocks, by add-on name (scribe-addons(5),
+	// FRONT MATTER): a key scribe does not know whose value is a
+	// mapping.  Whether the site has the add-on, and whether it declares
+	// the keys, is the site's business (addons.Set.CheckPage); the page
+	// keeps the blocks, and writes them after its own keys.
+	Addons map[string]map[string]any `yaml:"-" json:"addons,omitempty"`
 }
+
+// ownKeys are the front matter's keys, which no add-on block may take.
+var ownKeys = map[string]bool{
+	"title": true, "published": true, "date": true, "updated": true, "id": true,
+	"description": true, "author": true, "template": true, "access": true,
+	"tags": true, "flags": true,
+}
+
+// OwnKey reports whether name is one of the front matter's own keys.
+func OwnKey(name string) bool { return ownKeys[name] }
+
+// blockName is the shape of an add-on's name, and of its block's key.
+var blockName = regexp.MustCompile(`^[a-z][a-z0-9-]{0,63}$`)
 
 // CheckAccess checks the shape of a page's access: nil is a public page;
 // an empty list, a name that cannot be a level, or a name given twice is
@@ -126,9 +145,14 @@ func Parse(slug string, raw []byte) (*Page, error) {
 		return nil, ErrNoCloser
 	}
 	var fm Frontmatter
-	if err := decodeStrict(strings.Join(lines[:closer], "\n"), &fm); err != nil {
+	own, blocks, err := splitBlocks(strings.Join(lines[:closer], "\n"))
+	if err != nil {
 		return nil, fmt.Errorf("page: front matter: %w", err)
 	}
+	if err := decodeStrict(own, &fm); err != nil {
+		return nil, fmt.Errorf("page: front matter: %w", err)
+	}
+	fm.Addons = blocks
 	if fm.ID != "" && !ValidID(fm.ID) {
 		return nil, fmt.Errorf("page: front matter: id %q is not a page ID (a lowercase version 4 UUID); scribe writes it, it is not edited by hand", fm.ID)
 	}
@@ -159,9 +183,71 @@ func Render(fm Frontmatter, body string) ([]byte, error) {
 	var sb strings.Builder
 	sb.WriteString("---\n")
 	sb.Write(y)
+	if len(fm.Addons) > 0 {
+		// After scribe's own keys, by add-on name (a map marshals
+		// sorted).
+		for name := range fm.Addons {
+			if ownKeys[name] || !blockName.MatchString(name) {
+				return nil, fmt.Errorf("page: front matter: %q cannot be an add-on's block", name)
+			}
+		}
+		a, err := yaml.Marshal(fm.Addons)
+		if err != nil {
+			return nil, fmt.Errorf("page: front matter: %w", err)
+		}
+		sb.Write(a)
+	}
 	sb.WriteString("---\n\n")
 	sb.WriteString(b)
 	return []byte(sb.String()), nil
+}
+
+// splitBlocks takes the add-ons' blocks out of the front matter: a key
+// that is not scribe's, has an add-on's name, and holds a mapping.  It
+// answers the rest, for decodeStrict, which still refuses any other
+// unknown key (a misspelt "acess: [basic]" is a list, not a block), and
+// the blocks.
+func splitBlocks(data string) (string, map[string]map[string]any, error) {
+	var doc yaml.Node
+	if err := yaml.Unmarshal([]byte(data), &doc); err != nil || len(doc.Content) == 0 {
+		return data, nil, nil // decodeStrict says what is wrong
+	}
+	m := doc.Content[0]
+	if m.Kind != yaml.MappingNode {
+		return data, nil, nil
+	}
+	var blocks map[string]map[string]any
+	kept := m.Content[:0:0]
+	for i := 0; i+1 < len(m.Content); i += 2 {
+		k, v := m.Content[i], m.Content[i+1]
+		if ownKeys[k.Value] || !blockName.MatchString(k.Value) || v.Kind != yaml.MappingNode {
+			kept = append(kept, k, v)
+			continue
+		}
+		var b map[string]any
+		if err := v.Decode(&b); err != nil {
+			return "", nil, fmt.Errorf("%s: %w", k.Value, err)
+		}
+		if blocks == nil {
+			blocks = map[string]map[string]any{}
+		}
+		if b == nil {
+			b = map[string]any{}
+		}
+		blocks[k.Value] = b
+	}
+	if blocks == nil {
+		return data, nil, nil
+	}
+	m.Content = kept
+	out, err := yaml.Marshal(&doc)
+	if err != nil {
+		return "", nil, err
+	}
+	if len(kept) == 0 {
+		out = nil
+	}
+	return string(out), blocks, nil
 }
 
 // decodeStrict unmarshals YAML, rejecting unknown keys. An empty document

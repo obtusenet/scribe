@@ -185,7 +185,7 @@ func (s Site) CheckAccess(names []string) error {
 	for _, n := range names {
 		if _, ok := s.Level(n); !ok {
 			if len(s.Access) == 0 {
-				return fmt.Errorf("access names %q, but site.yaml declares no levels", n)
+				return fmt.Errorf("access names %q, but site.yaml declares no levels, and no add-on serves the restricted pages (scribe-addons(5))", n)
 			}
 			return fmt.Errorf("access names %q, which is not a level of the site", n)
 		}

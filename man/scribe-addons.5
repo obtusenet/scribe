@@ -86,8 +86,8 @@ An unknown key is an error, as in
 .It Cm contract
 The version of this contract the add-on is written for.
 Required.
-Scribe refuses an add-on of a version it does not know, at the build
-and when the editor starts, rather than misread it.
+Scribe refuses an add-on of a version it does not know, at the build,
+a save and a publish, rather than misread it.
 This page describes version 1.
 .It Cm frontmatter
 The keys of the add-on's block in a page's front matter
@@ -131,8 +131,10 @@ that declares
 .Cm frontmatter: [price] .
 A block of an add-on the site does not have, or a key the add-on does
 not declare, is an error.
-The editor keeps the block as it was read when it saves the page:
-scribe never changes it.
+The editor keeps the block's keys and values when it saves the page,
+unless it sends the block itself; scribe gives them no meaning, and
+writes the block after its own keys, laid out as the rest of the front
+matter is.
 .Pp
 Two of the keys are scribe's own, and add-ons read them:
 .Cm access
@@ -325,7 +327,8 @@ its names, and
 .Ev SCRIBE_RESTRICTED ,
 the restricted directory.
 .Sh DIAGNOSTICS
-The build and the editor stop, naming the file, for:
+The build stops, and the editor refuses to save or publish, naming the
+file, for:
 an
 .Pa addon.yaml
 with an unknown key, or a

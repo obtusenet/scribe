@@ -22,6 +22,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/obtusenet/scribe/internal/addons"
 	"github.com/obtusenet/scribe/internal/apps"
 	"github.com/obtusenet/scribe/internal/auth"
 	"github.com/obtusenet/scribe/internal/config"
@@ -113,6 +114,13 @@ func (s *Server) hookEvent(r *http.Request, name, slug string, env map[string]st
 	}
 	if v := site.MembersDirEnv(); siteErr == nil && v != "" {
 		e.Env["SCRIBE_MEMBERS"] = v
+		e.Env["SCRIBE_RESTRICTED"] = v
+	}
+	// The add-on that serves the restricted pages (scribe-addons(5))
+	// names their directory.
+	restricted := s.restrictedAddon()
+	if restricted != nil {
+		e.Env["SCRIBE_RESTRICTED"] = restricted.Restricted.Dir
 	}
 	if name == "post-build" && siteErr == nil {
 		e.Env["SCRIBE_LEVELS"] = site.LevelsEnv()
@@ -132,7 +140,10 @@ func (s *Server) hookEvent(r *http.Request, name, slug string, env map[string]st
 		if siteErr == nil {
 			// A level the site lacks reaches nothing: the page has no
 			// address until it is fixed, and the publish refuses it.
-			if urls := site.PageURLs(slug, access); len(urls) > 0 {
+			if access != nil && restricted != nil {
+				u := site.BaseURL + "/" + restricted.Restricted.Dir + "/" + slug + ".html"
+				e.Env["SCRIBE_URL"], e.Env["SCRIBE_URLS"] = u, u
+			} else if urls := site.PageURLs(slug, access); len(urls) > 0 {
 				e.Env["SCRIBE_URL"] = urls[0]
 				e.Env["SCRIBE_URLS"] = strings.Join(urls, " ")
 			}
@@ -912,6 +923,20 @@ func (s *Server) handlePut(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	fm := in.Frontmatter
+	// The add-ons' blocks are kept as the page has them, unless the
+	// request gives them: an editor that knows nothing of an add-on
+	// must not drop its keys.  Whether the site has the add-on, and
+	// it declares the keys, is checked now, as an unknown key is.
+	if fm.Addons == nil {
+		fm.Addons = cur.Frontmatter.Addons
+	}
+	if set, err := addons.Load(s.repo.Dir()); err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	} else if err := set.CheckBlocks(fm); err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
 	// The published flag is the live file's business: it changes only
 	// through the publish and unpublish endpoints, and it says whether
 	// the page is on the site.
@@ -1148,6 +1173,18 @@ func (s *Server) accessProblem(slug string, access []string) (string, int) {
 	if err != nil {
 		return err.Error(), 500
 	}
+	// An add-on serves the restricted pages: the names are its own, and
+	// its pre-publish hook says whether it knows them (scribe-addons(5)).
+	// Its own pages, which visitors who are not signed in are sent to,
+	// must be public.
+	if a := s.restrictedAddon(); a != nil {
+		for _, p := range a.Pages {
+			if p.Slug == slug {
+				return "this is the " + p.Role + " page of " + a.Name + ", which visitors who are not signed in are sent to: it must be public", 400
+			}
+		}
+		return "", 0
+	}
 	if err := site.CheckAccess(access); err != nil {
 		return err.Error(), 400
 	}
@@ -1192,8 +1229,13 @@ func (s *Server) handleSetPublished(want bool) http.HandlerFunc {
 			return
 		}
 		// A level the site does not have would stop the build after the
-		// publish was made: refuse it first, with the reason.
+		// publish was made: refuse it first, with the reason.  So would
+		// an add-on's block the site cannot take.
 		if want {
+			if msg, code := s.addonProblem(slug, cur.Frontmatter); msg != "" {
+				writeErr(w, code, msg)
+				return
+			}
 			if msg, code := s.accessProblem(slug, cur.Frontmatter.Access); msg != "" {
 				writeErr(w, code, msg)
 				return
@@ -1384,4 +1426,35 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 
 func writeErr(w http.ResponseWriter, code int, msg string) {
 	writeJSON(w, code, map[string]string{"error": msg})
+}
+
+// restrictedAddon answers the site's add-on that serves the restricted
+// pages, nil when none does or the add-ons cannot be read (which the
+// publish and the build refuse, through addonProblem).
+func (s *Server) restrictedAddon() *addons.Addon {
+	set, err := addons.Load(s.repo.Dir())
+	if err != nil {
+		return nil
+	}
+	return set.Restricted()
+}
+
+// addonProblem says why a page cannot be published for its add-ons
+// (scribe-addons(5)): the add-ons cannot be read, one serves the
+// restricted pages while site.yaml membership is on, or the page has a
+// block the site cannot take.  Each would stop the build after it.
+func (s *Server) addonProblem(slug string, fm page.Frontmatter) (string, int) {
+	set, err := addons.Load(s.repo.Dir())
+	if err != nil {
+		return err.Error(), 500
+	}
+	if a := set.Restricted(); a != nil {
+		if site, err := config.Load(s.repo.Dir()); err == nil && site.MembershipOn() {
+			return "addons/" + a.Name + " serves the restricted pages, and site.yaml membership is on: one of the two", 500
+		}
+	}
+	if err := set.CheckBlocks(fm); err != nil {
+		return "pages/" + slug + ".md: " + err.Error(), 400
+	}
+	return "", 0
 }

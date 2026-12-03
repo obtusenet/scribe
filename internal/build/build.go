@@ -24,6 +24,7 @@ import (
 	"github.com/yuin/goldmark/parser"
 	"github.com/yuin/goldmark/renderer"
 
+	"github.com/obtusenet/scribe/internal/addons"
 	"github.com/obtusenet/scribe/internal/config"
 	"github.com/obtusenet/scribe/internal/page"
 	"github.com/obtusenet/scribe/internal/theme"
@@ -135,6 +136,18 @@ func Run(contentDir, outDir string) error {
 		return err
 	}
 
+	// The site's add-ons (scribe-addons(5)).  One that serves the
+	// restricted pages takes the place of site.yaml membership, which
+	// cannot be on beside it: two answers to where a page's text goes.
+	siteAddons, err := addons.Load(contentDir)
+	if err != nil {
+		return fmt.Errorf("build: %w", err)
+	}
+	restricted := siteAddons.Restricted()
+	if restricted != nil && site.MembershipOn() {
+		return fmt.Errorf("build: addons/%s serves the restricted pages, and site.yaml membership is on: one of the two", restricted.Name)
+	}
+
 	th, err := theme.Load(contentDir, site.Theme)
 	if err != nil {
 		return fmt.Errorf("build: %w", err)
@@ -151,8 +164,18 @@ func Run(contentDir, outDir string) error {
 		return err
 	}
 	// A page for a level the site does not have stops the build: built
-	// anyway, it would be public, or nowhere.
+	// anyway, it would be public, or nowhere.  With an add-on serving
+	// the restricted pages the names are the add-on's, and only their
+	// shape is scribe's (page.Parse has checked it).  A block of an
+	// add-on the site has not, or a key it does not declare, stops it
+	// too.
 	for _, p := range pages {
+		if err := siteAddons.CheckBlocks(p.Frontmatter); err != nil {
+			return fmt.Errorf("build: pages/%s.md: %w", p.Slug, err)
+		}
+		if restricted != nil {
+			continue
+		}
 		if err := site.CheckAccess(p.Frontmatter.Access); err != nil {
 			return fmt.Errorf("build: pages/%s.md: %w", p.Slug, err)
 		}
@@ -204,7 +227,7 @@ func Run(contentDir, outDir string) error {
 	}
 	// Membership off: the pages for members are not built at all, and
 	// the site has no levels to write.
-	if !site.MembershipOn() {
+	if !site.MembershipOn() && restricted == nil {
 		public := live[:0:0]
 		for _, p := range live {
 			if p.Frontmatter.Access == nil {
@@ -246,6 +269,9 @@ func Run(contentDir, outDir string) error {
 	}
 	b := &builder{site: site, th: th, contentDir: contentDir, tmp: tmp, live: live, bySlug: bySlug, cp: cp, builtin: builtin}
 	v := newView(site, live)
+	if restricted != nil {
+		v = newRestrictedView(restricted.Restricted.Dir, live)
+	}
 	public, err := b.tree(v, tplHTML)
 	if err != nil {
 		return err

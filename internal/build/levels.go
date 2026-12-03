@@ -49,6 +49,21 @@ func newView(site config.Site, live []page.Page) *view {
 }
 
 // isMembers reports whether the slug is a published members page.
+// newRestrictedView is the view of a site whose restricted pages an
+// add-on serves (scribe-addons(5)): every page with access goes to its
+// directory, the names as they are, for the add-on to read.
+func newRestrictedView(dir string, live []page.Page) *view {
+	v := &view{public: map[string]bool{}, members: map[string][]string{}, dir: dir}
+	for _, p := range live {
+		if p.Frontmatter.Access == nil {
+			v.public[p.Slug] = true
+		} else {
+			v.members[p.Slug] = p.Frontmatter.Access
+		}
+	}
+	return v
+}
+
 func (v *view) isMembers(slug string) bool {
 	_, ok := v.members[slug]
 	return ok

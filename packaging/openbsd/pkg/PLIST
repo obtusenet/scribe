@@ -3,6 +3,7 @@
 @rcscript ${RCDIR}/scribe
 @rcscript ${RCDIR}/scribe_members
 @man man/man1/scribe.1
+@man man/man5/scribe-addons.5
 @man man/man5/scribe-content.5
 @man man/man5/scribe-themes.5
 @man man/man7/scribe-membership.7

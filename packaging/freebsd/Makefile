@@ -69,7 +69,7 @@ post-install:
 	${MKDIR} ${STAGEDIR}${PREFIX}/etc/scribe ${STAGEDIR}${PREFIX}/www/scribe
 	${INSTALL_DATA} ${WRKDIR}/scribe.yaml ${STAGEDIR}${PREFIX}/etc/scribe/scribe.yaml.sample
 	${INSTALL_DATA} ${WRKDIR}/members.yaml ${STAGEDIR}${PREFIX}/etc/scribe/members.yaml.sample
-.for m in scribe.1 scribe-content.5 scribe-themes.5 scribe-membership.7 scribe-api.8 \
+.for m in scribe.1 scribe-content.5 scribe-themes.5 scribe-addons.5 scribe-membership.7 scribe-api.8 \
 	scribe-build.8 scribe-hooks.8 scribe-init.8 scribe-members.8 scribe-page-ids.8 \
 	scribe-serve.8
 	${INSTALL_MAN} ${WRKSRC}/man/${m} ${STAGEDIR}${PREFIX}/share/man/man${m:E}
