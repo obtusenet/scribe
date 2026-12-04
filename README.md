@@ -686,6 +686,12 @@ commit is in the service's log, as `api: <action> <slug>: ...`:
 
 ## Upgrading
 
+The entries before 0.31.0 that are about members describe
+`scribe-members` and `site.yaml`'s `access` and `membership`, as they
+were then.  Since 0.31.0 all of that is populi's: its README and
+`populi-setup(7)` are the reference for members, and its own upgrade
+notes follow on from here.
+
 - **To 0.31.0 (add-ons):** a site without members has nothing to
   change.  The member service, `scribe-members`, is no longer part of
   scribe: it is populi, packaged on its own, with its settings in

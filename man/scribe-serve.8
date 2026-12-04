@@ -172,74 +172,34 @@ is best given its own hostname.
 The examples in
 .Pa examples/web-servers/
 do this.
-.Ss Membership levels
-A site with the members' add-on
-.Pq Xr populi-setup 7
-has its pages for members in one directory,
-.Pa /members/ ,
-each of which only the members whose level reaches it may open.
-That is the web server's to enforce, asking the member service,
-.Xr populi 8 :
+.Ss Restricted pages
+A site with an add-on that serves restricted pages
+.Pq Xr scribe-addons 5 ,
+such as the members' add-on, populi, has those pages in one directory
+of the built site,
+.Pa /<dir>/
+.Pq Cm restricted: dir ,
+with
+.Pa <dir>/.access.json
+naming each page's
+.Cm access .
 .Nm
-does not serve the site.
-The examples named here are populi's, in its
-.Pa examples/web-servers .
-.Bl -bullet -compact
-.It
-Caddy
-.Pq Pa Caddyfile-levels
-and nginx
-.Pq Pa nginx-levels.conf
-ask
-.Pa /membership/check
-for every request in the members' directory,
-.Pa /members/ ,
-by forward-auth, with the path
-asked for in
-.Ql X-Forwarded-Uri ,
-which the web server sets: the visitor's own query or headers never
-choose the check.
+does not serve the site, so guarding that directory is the web
+server's: every request in it is asked of the add-on's program, which
+says who may open the page; a page's uploads,
+.Pa /<dir>/assets/ ,
+get the same headers as
+.Pa /assets/
+and the same answer as the page.
+.Pa .access.json
+is never served.
+How the web server asks, and the examples for Caddy, nginx and
 OpenBSD
-.Xr httpd 8
-.Pq Pa httpd-levels.conf ,
-which cannot ask, hands the members' directory to
-.Xr populi 8
-over FastCGI, and it decides and serves the files.
-.It
-200 serves the file; 401, not signed in, sends the visitor to the
-site's sign-in page
-.Pq the add-on's Cm signin No page ;
-403, signed in and not a member whose level reaches the page, to the
-subscribe
-page
-.Pq its Cm subscribe No page ;
-each with
-.Ql ?referrer=
-and the page asked for.
-Anything else opens nothing.
-.It
-A members page's uploads,
-.Pa /members/assets/ ,
-are sent with the same headers as
-.Pa /assets/ ,
-and need the level like the page.
-.It
-One rule covers every level, so levels come and go in the add-on's
-.Pa membership.yaml
-alone.
-.It
-The member service's
-.Pa /membership/
-and the members' signet's
-.Pa /account/
-.Pq Pa membership.yaml Ns 's Cm service No and Cm signet
-are on the site's host too: the member's cookie must reach them, and
-signet sends a visitor back only to an address on its own host.
-.El
-.Pp
-Members often arrive from a link in mail; the members' signet's
-.Cm cookie_samesite : lax
-keeps them signed in when they do.
+.Xr httpd 8 ,
+are the add-on's: for populi,
+.Xr populi-setup 7 ,
+THE WEB SERVER, and its
+.Pa examples/web-servers .
 .Ss Example with Caddy
 The public site is served from disk and needs no authentication; the editor
 gets its own hostname by default, because the application serves the client at

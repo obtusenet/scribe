@@ -284,11 +284,10 @@ written by `populi init` (see populi's `populi-setup(7)` and
 `man/scribe-addons(5)`): `addon.yaml`, which says where the members'
 pages go (`restricted: dir`) and the slugs of the pages members are
 sent to, by role (`signin`, `signout`, `manage`, `subscribe`, and an
-optional `license`); `membership.yaml`, the levels (`name`, and optionally
-`label`, `includes`, `paid`), `register`, `signet`, `service`, the
-add-ons whose settings the member's page shows (`addons`), and which
-page types are mailed when first published (`mail: types: [page]`, by
-the type's name in `theme.yaml`); `pages/<slug>.md`, the words of the
+optional `license`); `membership.yaml`, the levels and the rest of the
+membership, populi's file, whose keys `populi-setup(7)` describes (a
+page's `access` names the levels' `name`s; `mail: types` names page
+types by their name in `theme.yaml`); `pages/<slug>.md`, the words of the
 pages members are sent to; and `templates/`, what themes write of
 members. Do not write that directory by hand from nothing: run
 `populi init`, then edit it.
