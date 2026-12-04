@@ -281,6 +281,42 @@ main { max-width: var(--page); margin: 0 auto; padding: 1.75rem var(--pad) 3rem;
 .membership-facts dd { margin: 0; overflow-wrap: anywhere; }
 .membership-noscript { color: var(--quiet); }
 
+/* Comments: what scholia, the comments add-on, writes after the article
+ * (scholia/section).  Its scholia.css yields to these: the --scholia-*
+ * properties take the theme's own, so the comments follow its light
+ * and dark; the rest sets them in the theme's look. */
+.scholia, .scholia-thread {
+  --scholia-fg: var(--ink);
+  --scholia-muted: var(--quiet);
+  --scholia-card: transparent;
+  --scholia-border: var(--rule);
+  --scholia-link: var(--link);
+  --scholia-member: var(--link);
+  --scholia-anonymous: var(--quiet);
+  --scholia-radius: 0;
+  --scholia-heading-font: var(--head);
+  --scholia-meta-font: var(--head);
+  --scholia-accent: var(--cobalt);
+  --scholia-accent-fg: var(--on-cobalt);
+  --scholia-input-bg: var(--paper);
+  --scholia-input-border: var(--ink);
+  --scholia-input-radius: 0;
+  --scholia-button-radius: 0;
+}
+/* Until the widget fills it (and without JavaScript), nothing shows. */
+.scholia:empty { display: none; }
+.scholia { max-width: var(--measure); margin-top: 2.5rem; border-top: 3px solid var(--ink); padding-top: .6rem; }
+.type-feature ~ .scholia { margin-inline: auto; }
+.scholia-heading, .scholia-meta, .scholia-label, .scholia-button { font-stretch: condensed; }
+.scholia-heading { font-size: 1.75rem; margin: 0 0 .5rem; }
+.scholia-comment { border-width: 0 0 1px; padding: 1rem 0; margin: 0; }
+.scholia-comment:last-child { border-bottom: 0; }
+.scholia-meta { font-size: 1rem; }
+.scholia-name { font-weight: 700; }
+.scholia-label { font-family: var(--head); font-size: 1rem; }
+.scholia-input { border-width: 2px; }
+.scholia-button { font-family: var(--head); font-size: 1.05rem; font-weight: 700; padding: .45rem 1.2rem; }
+
 @media print {
   html:root:not([data-theme="print"]) { --paper: #fff; --ink: #000; --quiet: #333; --link: #000; --cobalt: #fff; --on-cobalt: #000; --rule: #bbb; --well: #f2f2f2; color-scheme: light; }
   .sections, .scheme, .foot, .skip, .lead-picture { display: none; }

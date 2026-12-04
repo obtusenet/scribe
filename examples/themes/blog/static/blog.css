@@ -282,6 +282,41 @@ main { padding-bottom: 4rem; }
 .membership-facts dd { margin: 0; overflow-wrap: anywhere; }
 .membership-noscript { color: var(--quiet); }
 
+/* Comments: what scholia, the comments add-on, writes after the article
+ * (scholia/section).  Its scholia.css yields to these: the --scholia-*
+ * properties take the theme's own, so the comments follow its light
+ * and dark; the rest sets them in the theme's look. */
+.scholia, .scholia-thread {
+  --scholia-fg: var(--ink);
+  --scholia-muted: var(--quiet);
+  --scholia-card: transparent;
+  --scholia-border: var(--rule);
+  --scholia-link: var(--plum);
+  --scholia-member: var(--plum);
+  --scholia-anonymous: var(--quiet);
+  --scholia-radius: 0;
+  --scholia-heading-font: var(--sans);
+  --scholia-meta-font: var(--sans);
+  --scholia-accent: var(--plum);
+  --scholia-accent-fg: var(--paper);
+  --scholia-input-bg: var(--paper);
+  --scholia-input-radius: 3px;
+  --scholia-button-radius: 1rem;
+}
+/* Until the widget fills it (and without JavaScript), nothing shows. */
+.scholia:empty { display: none; }
+.scholia { margin-top: 3rem; padding-top: 1.25rem; border-top: 1px solid var(--rule); }
+.scholia-heading { font: 600 .95rem/1.5 var(--sans); color: var(--quiet); margin: 0 0 .5rem; }
+.scholia-comment { border-width: 0 0 1px; padding: 1.1rem 0; margin: 0; }
+.scholia-comment:last-child { border-bottom: 0; }
+.scholia-meta { font-size: .85rem; margin-bottom: .35rem; }
+.scholia-body { font-size: 1rem; }
+.scholia-body p { margin-bottom: .7em; }
+.scholia-compose { margin-top: 2rem; }
+.scholia-label, .scholia-note, .scholia-message, .scholia-button, .scholia-input:not(textarea) { font-family: var(--sans); }
+.scholia-label { font-size: .9rem; }
+.scholia-button { font-size: .9rem; padding: .35rem 1.1rem; }
+
 @media print {
   html:root:not([data-theme="print"]) { --paper: #fff; --ink: #000; --quiet: #444; --plum: #000; --rule: #bbb; --well: #f2f2f2; color-scheme: light; }
   .masthead nav, .scheme, .colophon, .skip, .topics { display: none; }

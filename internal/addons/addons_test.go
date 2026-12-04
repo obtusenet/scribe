@@ -60,6 +60,14 @@ func TestLoad(t *testing.T) {
 	if l, _ := a.Data["labels"].(map[string]any); l["basic"] != "Basic" {
 		t.Errorf("data %v", a.Data)
 	}
+	// A choice field, with its choices.
+	c, err := Load(site(t, map[string]string{"scholia": "contract: 1\nfrontmatter: [comments]\nfields: [{key: scholia.comments, label: Comments, kind: choice, choices: /c, info: /i}]\n"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f := c.Get("scholia").Fields[0]; f.Kind != "choice" || f.Choices != "/c" {
+		t.Errorf("choice field %+v", f)
+	}
 	// No addons/: none, and nothing restricted.
 	if s, err := Load(t.TempDir()); err != nil || len(s.List) != 0 || s.Restricted() != nil {
 		t.Errorf("none: %v %v", s, err)
@@ -89,6 +97,9 @@ func TestLoadRefuses(t *testing.T) {
 		"undeclared key":      {map[string]string{"a": "contract: 1\nfields: [{key: a.price, label: P}]\n"}, "a key of frontmatter"},
 		"another's key":       {map[string]string{"a": "contract: 1\nfrontmatter: [price]\nfields: [{key: b.price, label: P}]\n"}, "a key of frontmatter"},
 		"no label":            {map[string]string{"a": "contract: 1\nfrontmatter: [price]\nfields: [{key: a.price}]\n"}, "label is required"},
+		"choice no choices":   {map[string]string{"a": "contract: 1\nfrontmatter: [t]\nfields: [{key: a.t, label: T, kind: choice}]\n"}, "a choice field needs choices"},
+		"an unknown kind":     {map[string]string{"a": "contract: 1\nfrontmatter: [t]\nfields: [{key: a.t, label: T, kind: slider}]\n"}, "a newer scribe may know it"},
+		"flag with choices":   {map[string]string{"a": "contract: 1\nfrontmatter: [t]\nfields: [{key: a.t, label: T, kind: flag, choices: /c}]\n"}, "only a checks or choice field"},
 		"checks no choices":   {map[string]string{"a": "contract: 1\nfrontmatter: [t]\nfields: [{key: a.t, label: T, kind: checks}]\n"}, "needs choices"},
 		"a url elsewhere":     {map[string]string{"a": "contract: 1\nfields: [{key: tags, info: 'https://x/'}]\n"}, "paths on the editor's host"},
 		"info required":       {map[string]string{"a": "contract: 1\nfields: [{key: tags}]\n"}, "adds info"},

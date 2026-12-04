@@ -9,6 +9,7 @@ import {
   blockFields,
   blockKey,
   blockValue,
+  choiceOptions,
   choicesAsLevels,
   ownField,
   withBlockValue,
@@ -77,5 +78,41 @@ describe('asking an add-on', () => {
     await expect(askChoices(info.fields[0])).rejects.toThrow(new AddonSilent('populi did not answer (502)'))
     vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('network') }))
     await expect(askChoices(info.fields[0])).rejects.toThrow('populi did not answer')
+  })
+})
+
+describe('choiceOptions', () => {
+  const choices = [
+    { name: '', label: 'Site default' },
+    { name: 'on', label: 'Enabled', note: 'Readers may comment' },
+    { name: 'off', label: 'Disabled' },
+  ]
+
+  it('selects the "" choice for a page without the key', () => {
+    const { options, selected } = choiceOptions(choices, undefined)
+    expect(selected).toBe('')
+    expect(options.map((o) => o.value)).toEqual(['', 'on', 'off'])
+    expect(options[1]).toEqual({ value: 'on', label: 'Enabled', note: 'Readers may comment' })
+  })
+
+  it('selects the page\'s value', () => {
+    expect(choiceOptions(choices, 'off').selected).toBe('off')
+  })
+
+  it('adds an empty entry when no choice stands for absence', () => {
+    const { options } = choiceOptions(choices.slice(1), undefined)
+    expect(options.map((o) => o.value)).toEqual(['', 'on', 'off'])
+    expect(choiceOptions(choices.slice(1), 'on').options.map((o) => o.value)).toEqual(['on', 'off'])
+  })
+
+  it('keeps a value the choices do not list, as itself', () => {
+    const { options, selected } = choiceOptions(choices, 'default')
+    expect(selected).toBe('default')
+    expect(options[options.length - 1]).toEqual({ value: 'default', label: 'default' })
+  })
+
+  it('holds only the page\'s value while the add-on gives no choices', () => {
+    expect(choiceOptions(undefined, 'on')).toEqual({ options: [{ value: 'on', label: 'on' }], selected: 'on' })
+    expect(choiceOptions(undefined, true).selected).toBe('true')
   })
 })

@@ -818,6 +818,51 @@ rules of a shipped theme's stylesheet.
 Before scribe 0.31.0 every theme carried the script,
 .Pa site-members.js ;
 it is the service's now.
+.Sh COMMENTS
+On a site with scholia, the comments add-on, its
+.Ql scholia/head
+template loads the comments' script, and
+.Ql scholia/section
+writes, after a page's text, the section the script fills.
+The shipped themes write, with nothing on a site without it:
+.Bd -literal -offset indent
+<head>...{{addon "scholia/head" .}}</head>
+
+</article>
+{{addon "scholia/section" .}}
+.Ed
+.Pp
+in their types that take comments:
+.Cm basic Ns 's
+.Cm page ;
+.Cm blog Ns 's
+.Cm page
+and
+.Cm wide ;
+.Cm news Ns 's
+.Cm page ,
+.Cm brief
+and
+.Cm feature ;
+.Cm docs Ns 's
+.Cm page
+and
+.Cm reference ,
+inside the article, after previous and next.
+Scholia decides, for each page, whether it takes comments; on a page
+that takes none, the templates write nothing.
+.Pp
+The comments have the classes
+.Cm scholia-* ,
+and scholia's own stylesheet takes its colours and sizes from the
+custom properties
+.Cm --scholia-* ,
+yielding to any rule of the site's.
+Each shipped theme sets those properties from its own, so the comments
+follow its light and dark, and sets the section in its look; a theme
+of one's own copies the
+.Cm .scholia
+rules of a shipped theme's stylesheet.
 .Sh THE THEMES THAT COME WITH SCRIBE
 .Bl -tag -width Ds
 .It Cm basic

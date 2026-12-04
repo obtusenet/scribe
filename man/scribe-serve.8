@@ -567,12 +567,23 @@ one
 .Dq email,role
 line per user, with
 .Dq *
-for everyone not listed; a third field
-.Dq admin
+for everyone not listed.
+A third field gives more claims, as
+.Dq key=value
+words:
+.Dq members=admin
 gives the claim
 .Li members: admin ,
 which the members' administration panel asks for
-.Pq Xr populi 8 .
+.Pq Xr populi 8 ,
+and
+.Dq comments=moderate
+the claim
+.Li comments: moderate ,
+which scholia's moderation asks for;
+.Dq admin
+alone is
+.Dq members=admin .
 .Pp
 .Pa logout
 is where the editor posts to sign out:

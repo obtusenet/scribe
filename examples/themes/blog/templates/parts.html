@@ -11,7 +11,8 @@
 <script src="/blog.js" defer></script>
 <script src="/site-search.js" defer></script>
 <script src="/site-video.js" defer></script>
-{{- addon "populi/head" .}}{{end}}
+{{- addon "populi/head" .}}
+{{- addon "scholia/head" .}}{{end}}
 
 
 {{/* A page's name: its title, or its slug when it has none. */}}
@@ -67,7 +68,8 @@
 {{- end}}
 </ol>{{end}}
 
-{{/* A post: the shared body of page and wide. */}}
+{{/* A post: the shared body of page and wide, and after it the
+     comments, when the site has scholia and it takes them on the page. */}}
 {{define "post"}}<article class="post{{with .Page.Template}} type-{{.}}{{end}}">
   <header class="post-head">
     {{- if not .Page.Date.IsZero}}
@@ -93,4 +95,5 @@
     <ul>{{range .}}<li><a href="{{tagurl .}}">{{.}}</a></li>{{end}}</ul>
   </footer>
   {{- end}}
-</article>{{end}}
+</article>
+{{addon "scholia/section" .}}{{end}}

@@ -17,7 +17,7 @@ export interface AddonField {
   /** "tags", "access", or "<add-on>.<key>" of the add-on's block. */
   key: string
   label?: string
-  kind?: 'text' | 'checks' | 'flag'
+  kind?: 'text' | 'checks' | 'choice' | 'flag'
   /** Where to ask the choices of a checks field or of access. */
   choices?: string
   /** Where to ask what to say of the field. */
@@ -61,6 +61,29 @@ export function blockValue(blocks: Blocks | undefined, key: string): unknown {
   const k = blockKey(key)
   if (!k) return undefined
   return blocks?.[k[0]]?.[k[1]]
+}
+
+/** An entry of a choice field's menu. */
+export interface ChoiceOption {
+  value: string
+  label: string
+  note?: string
+}
+
+/** A choice field's menu, for the page's value: the add-on's choices in
+ * its order.  The choice named "" stands for the key's absence; with
+ * none, an empty entry stands for it while the page has no value.  A
+ * value the choices do not list (or every value, while the add-on gives
+ * none) is an entry of its own, shown as itself, so a save keeps it.
+ * selected is the entry the page has. */
+export function choiceOptions(choices: Choice[] | undefined, value: unknown): { options: ChoiceOption[]; selected: string } {
+  const selected = value === undefined || value === null ? '' : String(value)
+  const options: ChoiceOption[] = (choices ?? []).map((c) => ({ value: c.name, label: c.label || c.name, ...(c.note ? { note: c.note } : {}) }))
+  if (!options.some((o) => o.value === selected)) {
+    if (selected === '') options.unshift({ value: '', label: '' })
+    else options.push({ value: selected, label: selected })
+  }
+  return { options, selected }
 }
 
 /** Whether a value is nothing, which a block does not keep: an empty

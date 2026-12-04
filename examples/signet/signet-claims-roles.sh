@@ -10,13 +10,15 @@
 # claims.role from the validate answer (scribe-serve(8), "Roles").
 #
 # The file, /etc/signet/scribe-roles.csv unless SCRIBE_ROLES names
-# another, has one "email,role" line per user, and a third field
-# "admin" for one who manages the site's members (the claim
-# members: admin, which populi(8)'s panel asks for):
+# another, has one "email,role" line per user, and a third field of
+# more claims, "key=value" words apart: members=admin for one who
+# manages the site's members (populi(8)'s panel asks for it),
+# comments=moderate for one who moderates the comments (scholia's).
+# "admin" alone is members=admin, as before scribe 0.32.0:
 #
-#   # who,role[,members]
-#   alice@example.com,publisher,admin
-#   bob@example.com,editor
+#   # who,role[,claims]
+#   alice@example.com,publisher,members=admin comments=moderate
+#   bob@example.com,editor,comments=moderate
 #   *,contributor
 #
 # The address is matched without regard to case, and spaces around
@@ -34,8 +36,10 @@
 # not know a contributor.  A role with characters other than letters,
 # digits, "-" and "_" is sent as "invalid", which is also a contributor.
 # The third field is taken from an address's own line only: on the "*"
-# line it would make everyone an administrator of the members, so it is
-# ignored there.  Any value but "admin" gives no members claim.
+# line it would give everyone the claims, so it is ignored there.  A
+# key and a value are letters, digits, "-" and "_"; a word that is not
+# key=value of those, or whose key is "role", is left out, and the
+# first word for a key wins.
 
 roles=${SCRIBE_ROLES:-/etc/signet/scribe-roles.csv}
 
@@ -62,19 +66,39 @@ field() {
 	printf '%s\n' "$2" | cut -d, -f"$1" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//'
 }
 
-role= members=
+role= words=
 if [ -n "$email" ]; then
 	rest=$(line_of "$email")
 	role=$(field 1 "$rest")
-	case $rest in *,*) members=$(field 2 "$rest") ;; esac
+	case $rest in *,*) words=$(field 2 "$rest") ;; esac
 fi
 if [ -z "$role" ]; then
 	role=$(field 1 "$(line_of '*')")
 fi
-[ "$members" = admin ] && admin=',"members":"admin"' || admin=
+
+# The third field's claims, as JSON members, each after a comma.
+claims= seen=' role '
+set -f
+for w in $words; do
+	case $w in
+	admin)	k=members v=admin ;;
+	?*=?*)	k=${w%%=*} v=${w#*=} ;;
+	*)	k= v= ;;
+	esac
+	case $k in ''|*[!A-Za-z0-9_-]*) k= ;; esac
+	case $v in ''|*[!A-Za-z0-9_-]*) k= ;; esac
+	case $seen in *" $k "*) k= ;; esac
+	if [ -z "$k" ]; then
+		echo "signet-claims-roles: $email: \"$w\" is not a claim (key=value): left out" >&2
+		continue
+	fi
+	seen="$seen$k "
+	claims="$claims,\"$k\":\"$v\""
+done
+set +f
 
 if [ -z "$role" ]; then
-	printf '{"type":"claim_response","claims":{%s}}\n' "${admin#,}"
+	printf '{"type":"claim_response","claims":{%s}}\n' "${claims#,}"
 	exit 0
 fi
 case $role in
@@ -83,4 +107,4 @@ case $role in
 	role=invalid
 	;;
 esac
-printf '{"type":"claim_response","claims":{"role":"%s"%s}}\n' "$role" "$admin"
+printf '{"type":"claim_response","claims":{"role":"%s"%s}}\n' "$role" "$claims"

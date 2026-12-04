@@ -3,12 +3,14 @@
 
 # scribe's roles, read by signet-claims-roles.sh at sign-in.
 # One "email,role" line per user; the role is publisher, editor or
-# contributor.  A third field "admin" also lets the user manage the
-# site's members (the panel of populi(8)); it is ignored on the
+# contributor.  A third field gives more claims, "key=value" words
+# apart: members=admin lets the user manage the site's members (the
+# panel of populi(8)), comments=moderate moderate the comments
+# (scholia's); "admin" alone is members=admin.  It is ignored on the
 # "*" line.  "*" is everyone not listed; without it, an address not
 # listed is a publisher.  A change applies at the user's next sign-in.
 #
-# email,role[,members]
-alice@example.com,publisher,admin
-bob@example.com,editor
+# email,role[,claims]
+alice@example.com,publisher,members=admin comments=moderate
+bob@example.com,editor,comments=moderate
 *,contributor

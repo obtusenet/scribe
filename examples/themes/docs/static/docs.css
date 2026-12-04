@@ -296,6 +296,33 @@ ol.chapters-list a::before { content: counter(page) "  "; color: var(--ochre); f
 .membership-facts dd { margin: 0; overflow-wrap: anywhere; }
 .membership-noscript { color: var(--quiet); }
 
+/* Comments: what scholia, the comments add-on, writes after the article
+ * (scholia/section).  Its scholia.css yields to these: the --scholia-*
+ * properties take the theme's own, so the comments follow its light
+ * and dark; the rest sets them in the theme's look. */
+.scholia, .scholia-thread {
+  --scholia-fg: var(--ink);
+  --scholia-muted: var(--quiet);
+  --scholia-card: transparent;
+  --scholia-border: var(--rule);
+  --scholia-link: var(--ochre);
+  --scholia-member: var(--ochre);
+  --scholia-anonymous: var(--quiet);
+  --scholia-radius: 6px;
+  --scholia-accent: var(--ochre);
+  --scholia-accent-fg: var(--paper);
+  --scholia-input-bg: var(--paper);
+  --scholia-input-radius: 4px;
+  --scholia-button-radius: 4px;
+}
+/* Until the widget fills it (and without JavaScript), nothing shows. */
+.scholia:empty { display: none; }
+.scholia { max-width: var(--measure); margin-top: 3rem; }
+.scholia-heading { font-size: 1.45rem; margin: 0 0 1rem; padding-top: .6em; border-top: 1px solid var(--rule); }
+.scholia-comment { padding: .8rem 1rem; margin-bottom: .8rem; }
+.scholia-meta { font-size: .85rem; }
+.scholia-label { font-size: .9rem; }
+
 @media print {
   html:root:not([data-theme="print"]) { --paper: #fff; --side: #fff; --ink: #000; --quiet: #444; --ochre: #000; --rule: #bbb; --well: #f3f3f3; color-scheme: light; }
   .sidebar, .nav-fold, .toc, .scheme, .prevnext, .skip, .anchor, .site-foot { display: none !important; }

@@ -108,6 +108,35 @@ footer.site { border-top: 1px solid var(--rule); padding: 1rem 0 2.5rem; color: 
 .membership-facts dd { margin: 0; overflow-wrap: anywhere; }
 .membership-noscript { color: var(--muted); }
 
+/* Comments: what scholia, the comments add-on, writes after the article
+ * (scholia/section).  Its scholia.css yields to these: the --scholia-*
+ * properties take the theme's own, so the comments follow its light
+ * and dark; the rest sets them in the theme's look. */
+.scholia, .scholia-thread {
+  --scholia-fg: var(--fg);
+  --scholia-muted: var(--muted);
+  --scholia-card: transparent;
+  --scholia-border: var(--rule);
+  --scholia-link: var(--accent);
+  --scholia-member: var(--accent);
+  --scholia-anonymous: var(--muted);
+  --scholia-radius: 6px;
+  --scholia-accent: var(--accent);
+  --scholia-accent-fg: var(--bg);
+  --scholia-input-bg: var(--bg);
+  --scholia-input-radius: 6px;
+  --scholia-button-radius: 6px;
+}
+/* After the article, under a rule, like the footer; each comment is a
+ * row of the list, as the front page lists its pages. */
+/* Until the widget fills it (and without JavaScript), nothing shows. */
+.scholia:empty { display: none; }
+.scholia { margin-top: 2rem; padding-top: .5rem; border-top: 1px solid var(--rule); }
+.scholia-heading { font-size: 1.35rem; margin: 1rem 0 .25rem; }
+.scholia-comment { border-width: 0 0 1px; border-radius: 0; padding: .9rem 0; margin: 0; }
+.scholia-meta { font-size: .9rem; }
+.scholia-compose { margin-top: 1.5rem; }
+
 @media print {
   header.site nav, .skip, footer.site a { display: none; }
   body { background: #fff; color: #000; }

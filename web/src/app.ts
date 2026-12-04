@@ -24,6 +24,7 @@ import {
   askInfo,
   blockFields,
   blockValue,
+  choiceOptions,
   choicesAsLevels,
   ownField,
   withBlockValue,
@@ -102,7 +103,7 @@ interface State {
   addons: AddonsInfo | null
   /** Why the add-ons did not load. */
   addonsError: string
-  /** The choices of Access and of the add-ons' checks fields, by field
+  /** The choices of Access and of the add-ons' checks and choice fields, by field
    * key, as their add-ons gave them. */
   choices: Record<string, Choice[]>
   /** Why an add-on gave no choices for a field, by field key. */
@@ -731,6 +732,27 @@ function renderAddonFields(blocks: Blocks | undefined) {
         }
         row.append(group)
         read = () => [...group.querySelectorAll<HTMLInputElement>('input:checked')].map((b) => b.value)
+      } else if (f.kind === 'choice') {
+        const label = document.createElement('label')
+        label.htmlFor = id
+        label.textContent = f.label ?? f.key
+        cell.append(label)
+        const select = document.createElement('select')
+        select.id = id
+        const { options, selected } = choiceOptions(state.choices[f.key], value)
+        for (const o of options) {
+          const opt = document.createElement('option')
+          opt.value = o.value
+          opt.textContent = o.label
+          if (o.note) opt.title = o.note
+          select.append(opt)
+        }
+        select.value = selected
+        select.addEventListener('change', () => markDirty())
+        row.append(select)
+        // Untouched, the page's value goes back as it was read (a
+        // value by hand that is not text stays what it was).
+        read = () => (select.value === selected ? value : select.value)
       } else {
         const label = document.createElement('label')
         label.htmlFor = id

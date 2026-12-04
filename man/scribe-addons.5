@@ -237,13 +237,31 @@ For a key of the add-on's block:
 (a line of text, the default),
 .Cm checks
 (a box per choice; a list),
+.Cm choice
+(a menu of the choices; one of them, or absent),
 .Cm flag
 (a box; true or absent).
+.Cm choice
+is new in scribe 0.32.0; an earlier scribe refuses it, and the add-on
+with it.
 .It Cm choices
 The address the editor asks for the choices of a
 .Cm checks
+or
+.Cm choice
 field, a path on the editor's host:
 .Dl GET \(-> [{"name", "label", "note"}]
+For a
+.Cm choice
+field, the choice whose
+.Cm name
+is empty stands for the key's absence, as
+.Dq Site default
+might: choosing it takes the key out of the block, and a page without
+the key shows it.
+With no such choice, a page without the key shows an empty entry.
+A value the choices do not list is shown as itself and kept; so is any
+value while the add-on does not answer.
 .Cm access
 is a
 .Cm checks

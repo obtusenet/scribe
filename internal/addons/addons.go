@@ -65,7 +65,8 @@ type Field struct {
 	// not answer.
 	Addon string `yaml:"-" json:"addon"`
 	Label string `yaml:"label,omitempty" json:"label,omitempty"`
-	// Kind, for a key of the add-on's block: text, checks or flag.
+	// Kind, for a key of the add-on's block: text, checks, choice or
+	// flag.
 	Kind    string `yaml:"kind,omitempty" json:"kind,omitempty"`
 	Choices string `yaml:"choices,omitempty" json:"choices,omitempty"`
 	Info    string `yaml:"info,omitempty" json:"info,omitempty"`
@@ -88,7 +89,7 @@ type file struct {
 var (
 	nameRe = regexp.MustCompile(`^[a-z][a-z0-9-]{0,63}$`)
 	keyRe  = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}$`)
-	kinds  = map[string]bool{"text": true, "checks": true, "flag": true}
+	kinds  = map[string]bool{"text": true, "checks": true, "choice": true, "flag": true}
 	// The built site's own directories, which restricted pages may not
 	// take.
 	siteDirs = map[string]bool{"assets": true, "tags": true, "static": true}
@@ -259,11 +260,11 @@ func checkField(a Addon, declared map[string]bool, f Field) error {
 	case strings.TrimSpace(f.Label) == "":
 		return errors.New("label is required")
 	case f.Kind != "" && !kinds[f.Kind]:
-		return errors.New("kind is text, checks or flag")
-	case f.Kind == "checks" && f.Choices == "":
-		return errors.New("a checks field needs choices")
-	case f.Kind != "checks" && f.Choices != "":
-		return errors.New("only a checks field takes choices")
+		return fmt.Errorf("kind %q: this scribe knows text, checks, choice and flag (a newer scribe may know it)", f.Kind)
+	case (f.Kind == "checks" || f.Kind == "choice") && f.Choices == "":
+		return fmt.Errorf("a %s field needs choices", f.Kind)
+	case f.Kind != "checks" && f.Kind != "choice" && f.Choices != "":
+		return errors.New("only a checks or choice field takes choices")
 	}
 	return nil
 }

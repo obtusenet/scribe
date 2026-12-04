@@ -14,7 +14,8 @@
 <script src="/docs.js" defer></script>
 <script src="/site-search.js" defer></script>
 <script src="/site-video.js" defer></script>
-{{- addon "populi/head" .}}{{end}}
+{{- addon "populi/head" .}}
+{{- addon "scholia/head" .}}{{end}}
 
 
 {{/* A page's name: its title, or its slug when it has none. */}}
@@ -138,6 +139,7 @@
 </div>
 {{template "docfoot" .}}
 {{template "prevnext" .}}
+{{addon "scholia/section" .}}
 </article>
 </main>
 </div>

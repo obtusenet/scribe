@@ -11,7 +11,8 @@
 <script src="/news.js" defer></script>
 <script src="/site-search.js" defer></script>
 <script src="/site-video.js" defer></script>
-{{- addon "populi/head" .}}{{end}}
+{{- addon "populi/head" .}}
+{{- addon "scholia/head" .}}{{end}}
 
 
 {{/* A story's name: its headline, or its slug when it has none. */}}
@@ -101,6 +102,7 @@
 {{template "masthead" .}}
 <main id="main">
 {{template "story" .}}
+{{addon "scholia/section" .}}
 </main>
 {{template "footer" .}}
 </body>

@@ -360,9 +360,12 @@ configuration) when the user signs in. It is one string:
 from a file, one `email,role` line per user
 (`/etc/signet/scribe-roles.csv`, or `SCRIBE_ROLES`). A `*` line is the
 role of everyone not listed; without one, an address not listed gets no
-claim and is a publisher. A third field `admin` (`alice@example.com,publisher,admin`)
-also gives the claim `members: admin`, for the members' administration
-panel of populi, the members' add-on. The sample `examples/signet/scribe-roles.csv` makes
+claim and is a publisher. A third field gives more claims, as
+`key=value` words (`alice@example.com,publisher,members=admin comments=moderate`):
+`members: admin` for the members' administration panel of populi, the
+members' add-on, and `comments: moderate` for the comments' moderators
+of scholia, the comments add-on.  `admin` alone is `members=admin`, as
+before 0.32.0. The sample `examples/signet/scribe-roles.csv` makes
 everyone else a contributor. The port puts both in
 `/usr/local/share/examples/scribe/signet/`; install them where signet can use them:
 
@@ -692,6 +695,15 @@ were then.  Since 0.31.0 all of that is populi's: its README and
 `populi-setup(7)` are the reference for members, and its own upgrade
 notes follow on from here.
 
+- **To 0.32.0 (what the comments add-on needs):** nothing to change.
+  An add-on's field may be `kind: choice`, a menu (`scribe-addons(5)`,
+  FIELDS); 0.31.0 refuses an add-on with one.  The shipped themes
+  write `addon "scholia/head"` and, in the types that take comments,
+  `addon "scholia/section"`, with their CSS, which write nothing on a
+  site without scholia; a theme of one's own adds them as
+  `scribe-themes(5)`, COMMENTS, shows.  The claims hook's third field
+  is `key=value` words (`members=admin comments=moderate`); a file
+  that says `admin` works as it did.
 - **To 0.31.0 (add-ons):** a site without members has nothing to
   change.  The member service, `scribe-members`, is no longer part of
   scribe: it is populi, packaged on its own, with its settings in
