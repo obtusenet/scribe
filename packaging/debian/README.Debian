@@ -50,7 +50,7 @@ A site with members
 -------------------
 
 Pages for members, readers who sign up and mail on publish are the
-members' add-on, populi, packaged on its own; its populi(7) has the
+members' add-on, populi, packaged on its own; its populi-setup(7) has the
 steps.
 
 More than one instance

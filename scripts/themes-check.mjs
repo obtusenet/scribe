@@ -100,7 +100,16 @@ const STATES = {
   member: { signed_in: true, email: 'ann@example.com', member: MEMBER, addons: ADDONS },
   relicense: { signed_in: true, email: 'ann@example.com', member: { ...MEMBER, license: false } },
   bounced: { signed_in: true, email: 'ann@example.com', member: { ...MEMBER, mail: true, mail_state: 'bounced', mail_state_at: '2026-12-01T09:00:00Z' } },
+  // populi 0.2.0: a member who chose a paid level and has not paid: the
+  // account page lists the paid levels with their prices.
+  paying: { signed_in: true, email: 'ann@example.com', payments: 'stripe', member: { ...MEMBER, chosen: 'vip' } },
 }
+// Two paid levels, with descriptions as long as Stripe's real ones.
+const PAID_LEVELS = [...LEVELS, { name: 'patron', label: 'Patron', paid: true }]
+const PRICES = { prices: [
+  { level: 'vip', amount: 500, currency: 'usd', interval: 'month', description: 'Every members post, the monthly kit walkthrough video, and early sign-up for classes.' },
+  { level: 'patron', amount: 2500, currency: 'usd', interval: 'month', description: 'Everything VIP has, a printed project card each month, and a seat at the quarterly crop.' },
+] }
 const PAGE_STATES = { 'signin.html': 'joining', 'signout.html': 'member', 'account.html': 'member', 'subscribe.html': 'member', 'license.html': 'relicense' }
 const MEMBER_PAGES = Object.keys(PAGE_STATES)
 async function stubMembers(ctx, origin, opts = {}) {
@@ -115,8 +124,9 @@ async function stubMembers(ctx, origin, opts = {}) {
     if (opts.down) return route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"down"}' })
     const from = path.basename(new URL(req.headers().referer || origin).pathname)
     const state = (opts.state && opts.state()) || PAGE_STATES[from] || 'out'
+    if (what === 'prices') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(state === 'paying' ? PRICES : { prices: [] }) })
     return route.fulfill({ status: 200, contentType: 'application/json',
-      body: JSON.stringify({ ...STATES[state], levels: LEVELS, license: LICENSE }) })
+      body: JSON.stringify({ ...STATES[state], levels: state === 'paying' ? PAID_LEVELS : LEVELS, license: LICENSE }) })
   })
   await ctx.route(`${origin}/scholia/api/settings`, (route) => {
     const req = route.request()
@@ -227,6 +237,52 @@ for (const theme of fs.readdirSync(sites).sort()) {
         }
       }
       await ctx.close()
+    }
+  }
+
+  // The paid levels on the account page (populi 0.2.0): every button
+  // inside the box, and, where there is room for two columns, all as
+  // wide as each other; nothing scrolls sideways; the text is readable.
+  if (levels) {
+    for (const scheme of ['light', 'dark']) {
+      for (const [width, height] of WIDTHS) {
+        const where = `${theme} account.html paid levels ${width}px ${scheme}`
+        const ctx = await browser.newContext({ viewport: { width, height }, colorScheme: scheme })
+        await stubMembers(ctx, origin, { state: () => 'paying' })
+        const page = await ctx.newPage()
+        page.on('pageerror', (e) => fail(`${where}: script error: ${e.message}`))
+        await page.goto(`${origin}/account.html`)
+        const rows = page.locator('#membership .membership-prices li')
+        await rows.nth(1).waitFor({ timeout: 3000 }).catch(() => fail(`${where}: the paid levels are not listed`))
+        const box = await page.evaluate(() => {
+          const list = document.querySelector('#membership .membership-prices')
+          if (!list) return null
+          const r = (e) => e.getBoundingClientRect()
+          return {
+            list: r(list).right,
+            box: r(document.getElementById('membership')).right,
+            buttons: [...list.querySelectorAll('.membership-button')].map((b) => ({ right: r(b).right, width: Math.round(r(b).width) })),
+            described: list.querySelectorAll('.membership-description').length,
+          }
+        })
+        if (box) {
+          for (const b of box.buttons) {
+            if (b.right > box.list + 1 || b.right > box.box + 1) fail(`${where}: a button runs out of the box (${Math.round(b.right)}px, the box ends at ${Math.round(Math.min(box.list, box.box))}px)`)
+          }
+          if (width > 480 && new Set(box.buttons.map((b) => b.width)).size > 1) fail(`${where}: the buttons are not as wide as each other: ${box.buttons.map((b) => b.width).join(', ')}px`)
+          if (box.described !== 2) fail(`${where}: ${box.described} descriptions, want 2`)
+        }
+        const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+        if (wide > 1) fail(`${where}: scrolls sideways by ${wide}px`)
+        const low = await page.evaluate(contrastProbe)
+        if (low.length) fail(`${where}: low contrast: ${low.join('; ')}`)
+        if (shots) {
+          const dir = path.join(shots, theme)
+          fs.mkdirSync(dir, { recursive: true })
+          await page.screenshot({ path: path.join(dir, `account-paid-${width}-${scheme}.png`), fullPage: true })
+        }
+        await ctx.close()
+      }
     }
   }
 

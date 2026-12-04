@@ -30,7 +30,7 @@ Nothing is pushed anywhere.  On another host:
 - **The configuration** is `/etc/scribe/scribe.yaml`.  The image has
   the sample; mount your own over it, read-only.
 - **A site with members** runs populi, the members' add-on, beside it;
-  populi is packaged on its own (`populi(7)`).
+  populi is packaged on its own (`populi-setup(7)`).
 - **The entrypoint** is `scribe`, and the command is
   `serve --config /etc/scribe/scribe.yaml`.  Any other scribe command
   runs the same way:

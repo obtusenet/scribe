@@ -253,7 +253,7 @@ ol.chapters-list a::before { content: counter(page) "  "; color: var(--ochre); f
 }
 
 /* Membership: what the members' script writes on the pages of the
- * members' add-on (populi(7)).  Buttons and fields take the
+ * members' add-on (populi-setup(7)).  Buttons and fields take the
  * text's colour, so they keep its contrast in every scheme. */
 .membership { margin: 2rem 0; padding-top: 1rem; border-top: 1px solid var(--rule); }
 .membership h2 { font-size: 1.15rem; margin: 1.5rem 0 .5rem; }
@@ -282,6 +282,17 @@ ol.chapters-list a::before { content: counter(page) "  "; color: var(--ochre); f
 .membership-error { font-weight: 600; border-left: 3px solid var(--ochre); padding-left: .6rem; }
 .membership-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .3rem 1rem; margin: 1rem 0; }
 .membership-facts dt { color: var(--quiet); }
+/* The paid levels (populi 0.2.0): the names, prices and descriptions
+ * in one column, wrapping; the buttons in the next, all as wide as the
+ * widest.  The first column is minmax(0, 1fr): max-content lets a long
+ * description push the buttons out of the box. */
+.membership-prices { list-style: none; margin: 1rem 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr) max-content; gap: .8rem 1.25rem; align-items: center; }
+.membership-prices li { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; align-items: center; margin: 0; }
+.membership-prices .membership-button { width: 100%; }
+@media (max-width: 30rem) { .membership-prices { grid-template-columns: minmax(0, 1fr); } }
+/* A level's description from the payment provider: under its price,
+ * or beside its choice on the sign-up form. */
+.membership-description { color: var(--quiet); font-size: .9em; line-height: 1.4; margin-top: .15rem; }
 .membership-facts dd { margin: 0; overflow-wrap: anywhere; }
 .membership-noscript { color: var(--quiet); }
 

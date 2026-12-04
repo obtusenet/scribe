@@ -280,7 +280,7 @@ nav:
 | `access`, `membership` | — | Gone since scribe 0.31.0, and an error: members are the add-on `addons/populi` (below). |
 
 **Members are an add-on.** A site with members has `addons/populi/`,
-written by `populi init` (see populi's `populi(7)` and
+written by `populi init` (see populi's `populi-setup(7)` and
 `man/scribe-addons(5)`): `addon.yaml`, which says where the members'
 pages go (`restricted: dir`) and the slugs of the pages members are
 sent to, by role (`signin`, `signout`, `manage`, `subscribe`, and an

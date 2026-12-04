@@ -16,7 +16,7 @@ import (
 // assets/<slug>/), for a list to show beside the page's title.  A
 // members page's files are behind the web server with it, but its
 // picture is written public as well, at /assets/<slug>/ with its sizes,
-// so a list shows it to everyone (populi(7)).
+// so a list shows it to everyone (populi-setup(7)).
 
 // firstImage answers the name of the first image of the page's own
 // files in the body, "" when it has none.

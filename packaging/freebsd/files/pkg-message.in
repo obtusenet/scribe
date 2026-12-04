@@ -26,7 +26,7 @@ scribe is installed; nothing is set up or started.
    Its output goes to /var/log/daemon.log.
 
 A site with members: the members' add-on, populi, is packaged on its
-own; its populi(7) has the steps.
+own; its populi-setup(7) has the steps.
 
 More instances: list them in scribe_profiles; each reads
 %%PREFIX%%/etc/scribe/<name>.yaml and is enabled with

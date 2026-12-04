@@ -489,7 +489,7 @@ site-out/
 
 Everything else is populi's: who the members are, who may open a page
 (the web server asks it), the mail on publish (its hooks), and the
-administration panel.  Its `populi(7)` has the steps, and its
+administration panel.  Its `populi-setup(7)` has the steps, and its
 `examples/web-servers` the web servers' configurations.
 `scribe-addons(5)` is the contract between the two.
 
@@ -635,7 +635,7 @@ On a site with members a hook is told a page's levels and its address
 pages by title and description, and Pagefind indexes the public pages
 only.  The members' add-on brings its own hooks, to check a page's
 levels before it is published and to mail the members after
-(`populi(7)`, HOOKS).
+(`populi-setup(7)`, HOOKS).
 
 ## The content repository
 
@@ -696,7 +696,7 @@ commit is in the service's log, as `api: <action> <slug>: ...`:
   section go into `addons/populi/membership.yaml`, the members'
   directory and the pages' slugs into its `addon.yaml`, and `site.yaml`
   loses both; it lists what is left, and commits nothing (populi's
-  `populi(7)`, MOVING A SITE).  Replace the mail to the
+  `populi-setup(7)`, MOVING A SITE).  Replace the mail to the
   members of `post-publish-notify` with the add-on's hooks,
   `populi-levels` and `populi-mail`, behind `run-parts`.  A theme of
   one's own moves `membership.html` to `templates/addons/populi.html`

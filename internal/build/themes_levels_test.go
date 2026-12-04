@@ -38,7 +38,7 @@ func levelsSampleSite(t *testing.T, name, src string) string {
 		"  - name: basic\n    label: Basic members\n  - name: vip\n    label: VIP\n    includes: [basic]\n")
 	edit(filepath.Join(addon, "addon.yaml"), "  - {role: subscribe, slug: subscribe}\n",
 		"  - {role: subscribe, slug: subscribe}\n  - {role: license, slug: license}\n")
-	// The license is the site's page (populi(7)).
+	// The license is the site's page (populi-setup(7)).
 	b, err := os.ReadFile(filepath.Join("testdata", "populi-license.md"))
 	if err != nil {
 		t.Fatal(err)
