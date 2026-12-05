@@ -695,6 +695,14 @@ were then.  Since 0.31.0 all of that is populi's: its README and
 `populi-setup(7)` are the reference for members, and its own upgrade
 notes follow on from here.
 
+- **To 0.32.1:** nothing to change.  The blog, news and docs themes
+  load their colour scheme line from `static/theme-init.js` instead of
+  an inline script, so a site may send `Content-Security-Policy:
+  script-src 'self'`; a copy of one of them made before can do the same
+  (`scribe-themes(5)`, DARK AND LIGHT).  An add-on that refuses with a
+  JSON `{"error"}` has its words shown under its field, and an
+  add-on's `info` is told the page's whole front matter, as it always
+  was: it ignores the keys it does not know (`scribe-addons(5)`).
 - **To 0.32.0 (what the comments add-on needs):** nothing to change.
   An add-on's field may be `kind: choice`, a menu (`scribe-addons(5)`,
   FIELDS); 0.31.0 refuses an add-on with one.  The shipped themes

@@ -127,6 +127,10 @@ export function blockFields(info: AddonsInfo | null): AddonField[] {
 /** Why an add-on did not answer, for the field. */
 export class AddonSilent extends Error {}
 
+/** An add-on's refusal, in its own words ({"error"} with a status that
+ * is not 2xx), for the field. */
+export class AddonRefused extends Error {}
+
 async function ask<T>(addon: string, url: string, init?: RequestInit): Promise<T> {
   let res: Response
   try {
@@ -134,7 +138,19 @@ async function ask<T>(addon: string, url: string, init?: RequestInit): Promise<T
   } catch {
     throw new AddonSilent(`${addon} did not answer`)
   }
-  if (!res.ok) throw new AddonSilent(`${addon} did not answer (${res.status})`)
+  if (!res.ok) {
+    // An add-on that refuses with {"error": "..."} did answer: its
+    // words are the field's error.  Anything else did not.
+    let said: unknown
+    try {
+      said = await res.json()
+    } catch {
+      said = undefined
+    }
+    const error = (said as { error?: unknown } | undefined)?.error
+    if (typeof error === 'string' && error.trim() !== '') throw new AddonRefused(error)
+    throw new AddonSilent(`${addon} did not answer (${res.status})`)
+  }
   try {
     return (await res.json()) as T
   } catch {

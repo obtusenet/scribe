@@ -8,8 +8,10 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -185,5 +187,39 @@ func TestThemesCarryTheSearchScript(t *testing.T) {
 		if string(got) != string(want) {
 			t.Errorf("themes/%s/static/site-search.js differs from examples/hooks/site-search.js", name)
 		}
+	}
+}
+
+// The themes with the colour scheme button carry the same theme-init.js,
+// and no theme writes an inline script: a site may send
+// Content-Security-Policy: script-src 'self' (scribe-themes(5)).
+func TestThemesNoInlineScript(t *testing.T) {
+	want, err := os.ReadFile(filepath.Join(themeDirs["blog"], "static", "theme-init.js"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"news", "docs"} {
+		got, err := os.ReadFile(filepath.Join(themeDirs[name], "static", "theme-init.js"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(got) != string(want) {
+			t.Errorf("themes/%s/static/theme-init.js differs from blog's", name)
+		}
+	}
+	inline := regexp.MustCompile(`<script(\s[^>]*)?>`)
+	for name, dir := range themeDirs {
+		_ = filepath.WalkDir(filepath.Join(dir, "templates"), func(p string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() {
+				return err
+			}
+			b, _ := os.ReadFile(p)
+			for _, tag := range inline.FindAllString(string(b), -1) {
+				if !strings.Contains(tag, " src=") {
+					t.Errorf("%s: %s: an inline script, %s", name, filepath.Base(p), tag)
+				}
+			}
+			return nil
+		})
 	}
 }

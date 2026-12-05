@@ -3,6 +3,7 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  AddonRefused,
   AddonSilent,
   askChoices,
   askInfo,
@@ -114,5 +115,30 @@ describe('choiceOptions', () => {
   it('holds only the page\'s value while the add-on gives no choices', () => {
     expect(choiceOptions(undefined, 'on')).toEqual({ options: [{ value: 'on', label: 'on' }], selected: 'on' })
     expect(choiceOptions(undefined, true).selected).toBe('true')
+  })
+})
+
+describe('an add-on that refuses', () => {
+  afterEach(() => vi.unstubAllGlobals())
+  const answer = (status: number, body: string, type = 'application/json') =>
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(body, { status, headers: { 'Content-Type': type } })))
+
+  it('shows its {"error"} for a 4xx', async () => {
+    answer(400, '{"error":"comments: unknown value"}')
+    await expect(askChoices(info.fields[0])).rejects.toThrow(new AddonRefused('comments: unknown value'))
+  })
+
+  it('shows its {"error"} for a 5xx too', async () => {
+    answer(503, '{"error":"the database is being moved"}')
+    await expect(askChoices(info.fields[0])).rejects.toThrow(new AddonRefused('the database is being moved'))
+  })
+
+  it('did not answer, without a JSON error', async () => {
+    answer(502, '<html>Bad Gateway</html>', 'text/html')
+    await expect(askChoices(info.fields[0])).rejects.toThrow(new AddonSilent('populi did not answer (502)'))
+    answer(400, '{"error":""}')
+    await expect(askChoices(info.fields[0])).rejects.toThrow(AddonSilent)
+    answer(404, '{"error":{"code":1}}')
+    await expect(askChoices(info.fields[0])).rejects.toThrow(AddonSilent)
   })
 })

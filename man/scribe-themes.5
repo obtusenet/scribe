@@ -608,9 +608,15 @@ and the
 .Cm color-scheme
 property, so form controls and scroll bars follow.
 .It
-A line of script at the top of the head applies a choice kept in
+A small script at the top of the head,
+.Pa static/theme-init.js ,
+loaded without
+.Cm defer ,
+applies a choice kept in
 .Cm localStorage
 before the page is drawn, so there is no flash of the other scheme.
+It is a file, not inline, so a site may send
+.Ql Content-Security-Policy: script-src 'self' .
 .It
 The button is in the page with
 .Cm hidden ;

@@ -273,12 +273,25 @@ an
 .Sy i
 button beside it, or in red under it when it is an error:
 .Dl POST {"slug", "frontmatter"} \(-> {"text", "error"}
+.Cm frontmatter
+is the page's whole front matter as the details have it, saved or not:
+scribe's keys (title, date, id, tags, access...) and every add-on's
+block, not only this add-on's.
+An add-on reads what it needs and ignores the keys it does not know;
+one that refuses an unknown key refuses every real page.
 It is asked when the page is opened and when the field changes.
 .El
 .Pp
-The editor asks with the user's session, on the editor's host; an add-on
-that does not answer is said so beside the field, and the page can
-still be edited and saved.
+The editor asks with the user's session, on the editor's host.
+An answer that is not 2xx but has a JSON body with a string
+.Cm error
+is the add-on's refusal: its text is shown in red under the field, as
+.Cm info Ns 's
+.Cm error
+is.
+Any other failure (no answer, or a status without such a body) is said
+so beside the field.
+Either way the page can still be edited and saved.
 What the add-on says is advice: whatever must be refused is refused by
 its hooks, on the server
 .Pq Sx HOOKS .

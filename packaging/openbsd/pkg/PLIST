@@ -62,6 +62,7 @@ share/examples/scribe/themes/blog/static/blog.css
 share/examples/scribe/themes/blog/static/blog.js
 share/examples/scribe/themes/blog/static/site-search.js
 share/examples/scribe/themes/blog/static/site-video.js
+share/examples/scribe/themes/blog/static/theme-init.js
 share/examples/scribe/themes/blog/templates/
 share/examples/scribe/themes/blog/templates/addons/
 share/examples/scribe/themes/blog/templates/addons/populi.html
@@ -80,6 +81,7 @@ share/examples/scribe/themes/docs/static/docs.css
 share/examples/scribe/themes/docs/static/docs.js
 share/examples/scribe/themes/docs/static/site-search.js
 share/examples/scribe/themes/docs/static/site-video.js
+share/examples/scribe/themes/docs/static/theme-init.js
 share/examples/scribe/themes/docs/templates/
 share/examples/scribe/themes/docs/templates/addons/
 share/examples/scribe/themes/docs/templates/addons/populi.html
@@ -98,6 +100,7 @@ share/examples/scribe/themes/news/static/news.css
 share/examples/scribe/themes/news/static/news.js
 share/examples/scribe/themes/news/static/site-search.js
 share/examples/scribe/themes/news/static/site-video.js
+share/examples/scribe/themes/news/static/theme-init.js
 share/examples/scribe/themes/news/templates/
 share/examples/scribe/themes/news/templates/addons/
 share/examples/scribe/themes/news/templates/addons/populi.html
